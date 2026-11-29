@@ -113,6 +113,10 @@ a quick preview of the whole film.
    ahead of any render longer than a few minutes and its `after` command when the render ends, also when it fails or
    is stopped. Watch the first minutes with `nvidia-smi --query-gpu=power.draw,enforced.power.limit,temperature.gpu
    --format=csv -l 10`.
+   One render at a time. Start a long render only when `nvidia-smi --query-gpu=utilization.gpu,memory.used
+   --format=csv` shows an idle card, and start nothing else on the GPU (a preview of the same film, a second
+   Blender, a TTS model) until it ends. A render another session started beside a 40 s film took its frames from
+   7 s to 35 s and then blue-screened the laptop. Renders resume, so waiting costs less than sharing.
 8. **Score it on the film's clock.** `film.py` writes `timeline.json` with every landing, the wave, the lights and the
    dive; `score.py` puts a sound on each in its own material (stone, hollow wood, paper, metal). Find the music
    track's swell and pass `--offset` so it lands on the reveal.
