@@ -1,6 +1,6 @@
 """A neighbourhood park from its cleaned CAD drawing (tools/site_prep.py -> site.json), photoreal, in Blender.
 
-  blender -b --factory-startup -P houses/park/build.py -- --site <site.json> [--assets <manifest.json>] \
+  blender -b --factory-startup -P houses/park/build.py -- --site <site.json> [--assets <manifest.json> | --no-assets] \
       [--shots top,hero,play] [--res 960x540] [--samples 32] [--blend out.blend]
   ... --film [--fps 60] [--frames 0,174-630] : the one-shot film from the top frame down to the oblique view
       (<out>/film/f####.png + film.json); the drawing-to-3D wipe over its first frame is left to compositing.
@@ -29,7 +29,12 @@ for i, a in enumerate(argv):
     if a.startswith("--"):
         OPTS[a[2:]] = argv[i + 1] if i + 1 < len(argv) and not argv[i + 1].startswith("--") else True
 SITE = json.load(open(OPTS["site"], encoding="utf-8"))
-MAN = json.load(open(OPTS["assets"], encoding="utf-8")) if OPTS.get("assets") and os.path.exists(OPTS["assets"]) else {}
+# The tree, shrub, texture and sky library: --assets <manifest.json>, else the one kept in ~/.blueprint/park-library
+# (made once, reused by every park). --no-assets builds the plain trunk-and-crown stand-ins on purpose.
+LIB = os.path.join(os.path.expanduser("~"), ".blueprint", "park-library", "manifest.json")
+ASSETS = None if OPTS.get("no-assets") else OPTS.get("assets") or (LIB if os.path.exists(LIB) else None)
+assert ASSETS is None or os.path.exists(ASSETS), f"asset manifest not found: {ASSETS}"  # this used to mean stand-in trees, silently
+MAN = json.load(open(ASSETS, encoding="utf-8")) if ASSETS else {}
 OUT = OPTS.get("out", os.path.join(os.environ.get("BLUEPRINT_OUT", "blueprint-out"), "park"))
 os.makedirs(OUT, exist_ok=True)
 SHOTS = [s for s in str(OPTS.get("shots", "top,hero,play")).split(",") if s]

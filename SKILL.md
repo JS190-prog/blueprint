@@ -149,7 +149,13 @@ read together into one scene, not one stage per sheet.
 
    A hatch on a paving sheet is paving. It is never a bed.
 4. **Assets.** A manifest gives each species a model (a decimated `.blend` LOD, scaled to the table's H), the
-   texture maps and an HDRI. Facilities come from `facilities.py` and `facility_types.json`: one type per block,
+   texture maps and an HDRI. Choosing, decimating and measuring the models is the slow part (about 20 minutes for
+   12 species), so it is done once: `build.py` reads `--assets <manifest.json>`, else
+   `~/.blueprint/park-library/manifest.json` when that exists, and every park reuses it. Keep the library out of
+   temp folders, which get cleaned; a manifest that is named but missing stops the build. The build prints
+   `N trees (M from models)`: when M is short, add only the missing species to the library (`make/` beside the
+   manifest holds the scripts and notes of how its models were made). `--no-assets` gives stand-in trees for a first
+   layout check. Facilities come from `facilities.py` and `facility_types.json`: one type per block,
    built to the block's own outline (rounded outlines round play equipment are safety zones, not pads).
 5. **Stills.** `blender -b --factory-startup -P houses/park/build.py -- --site site.json --look look.json --assets
    manifest.json --shots top,hero,play --res 960x540 --samples 32`. `top` is an ortho camera at 18 px/m that matches
