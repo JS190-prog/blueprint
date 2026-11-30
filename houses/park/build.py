@@ -4,6 +4,11 @@
       [--shots top,hero,play] [--res 960x540] [--samples 32] [--blend out.blend]
   ... --film [--fps 60] [--frames 0,174-630] : the one-shot film from the top frame down to the oblique view
       (<out>/film/f####.png + film.json); the drawing-to-3D wipe over its first frame is left to compositing.
+  ... --top cx,cy,width_m,rot_deg : the top camera's frame, when the drawing is laid out differently (a vertical film)
+  ... --variants "ground=facilities+planting+trees;all=" : each still once per variant, with the named groups hidden
+      (trees, planting, facilities, curbs, lawn, rubber) -> park_<shot>_<variant>.png. For a build shown layer by layer.
+  ... --paths paths.json [--only name,name] : camera moves, {"name": {"dur": s, "keys": [{"t", "T", "D", "p", "h", "w"}]}}
+      (T target, D distance, p pitch down, h heading, w width in metres at the target) -> <out>/<name>/f####.png
 
 Plan metres are world metres (x right, y up, z up, origin at the site window's lower-left corner). What the drawing
 does not say is set here with a reason: surface heights, curb size, hedge height, which outlined area is what.
@@ -307,7 +312,7 @@ def fade_far(m, centre, r0, r1, dark):
 # over to the deck's dark stage.
 apron = [(-700, -700), (W + 700, -700), (W + 700, H + 700), (-700, H + 700)]
 slab("apron", apron, -0.27, -0.02, M["ground"], M["ground"])
-fade_far(M["ground"], (W / 2, H / 2, 0), 45, 90, (0.004, 0.004, 0.004))
+fade_far(M["ground"], (W / 2, H / 2, 0), 45, 90, tuple(float(v) for v in str(OPTS.get("far", "0.004,0.004,0.004")).split(",")))  # --far r,g,b: an eye-level shot wants a hazy plain, not a black band on the horizon
 
 # surfaces: the regions the curbs close off (site.json zones, tools/site_prep.py). What each kind is comes from the
 # park's look file (--look): {"kinds": {"planted": "lawn", "hatched": "pavers", "open": "pavers"},
@@ -480,16 +485,20 @@ def camera(name, loc, target, lens):
     return o
 
 
+TOP = [float(v) for v in str(OPTS.get("top", f"17.25,44,{1920 / 18},90")).split(",")]  # centre x, y, metres across the frame, rotation
+
+
 def top():
-    """The intro reel's drawing frame, exactly: plan (x, y) -> screen (960 + (y-44)*18, 540 + (x-17.25)*18) px."""
+    """The intro reel's drawing frame, exactly: plan (x, y) -> screen (960 + (y-44)*18, 540 + (x-17.25)*18) px.
+    --top moves it: rotation 0 puts plan +y up the screen (a vertical frame)."""
     cd = bpy.data.cameras.new("top")
     cd.type = "ORTHO"
     cd.sensor_fit = "HORIZONTAL"
-    cd.ortho_scale = 1920 / 18
+    cd.ortho_scale = TOP[2]
     cd.clip_end = 600
     o = link(bpy.data.objects.new("cam_top", cd), ROOT)
-    o.location = (17.25, 44.0, 120.0)
-    o.rotation_euler = (0, 0, math.pi / 2)  # screen right = plan +y, screen up = plan -x
+    o.location = (TOP[0], TOP[1], 120.0)
+    o.rotation_euler = (0, 0, math.radians(TOP[3]))  # 90: screen right = plan +y, screen up = plan -x
     return o
 
 
@@ -563,8 +572,68 @@ for _x, _y in ((0.0, 0.0), (34.5, 88.0), (17.25, 44.0)):
     _sy = 540 - _c.y / -_c.z * _lens / 36 * 1920
     assert abs(_sx - (960 + (_y - 44) * 18)) < 3 and abs(_sy - (540 + (_x - 17.25) * 18)) < 3, (_x, _y, _sx, _sy)
 
+def pose(k):
+    """Camera (location, rotation, lens, clip_start) for one key {T, D, p, h, w}, as film_pose builds it."""
+    p, h = math.radians(k["p"]), math.radians(k["h"])
+    fh = Vector((math.cos(h), math.sin(h), 0))
+    f = Vector((fh.x * math.cos(p), fh.y * math.cos(p), -math.sin(p)))
+    up = Vector((fh.x * math.sin(p), fh.y * math.sin(p), math.cos(p)))
+    R = Matrix((f.cross(up), up, -f)).transposed()
+    return Vector(k["T"]) - f * k["D"], R, 36 * k["D"] / k["w"], max(0.1, k["D"] - 250)
+
+
+def path_key(keys, t):
+    """The key at time t: between two keys everything eases together, the field of view linearly in angle."""
+    keys = sorted(keys, key=lambda k: k["t"])
+    a = max((k for k in keys if k["t"] <= t), key=lambda k: k["t"], default=keys[0])
+    b = min((k for k in keys if k["t"] > t), key=lambda k: k["t"], default=a)
+    u = smoother((t - a["t"]) / (b["t"] - a["t"])) if b is not a else 0.0
+    if b is not a and b.get("ease") == "linear":
+        u = (t - a["t"]) / (b["t"] - a["t"])
+    fov = [2 * math.atan(k["w"] / 2 / k["D"]) for k in (a, b)]
+    w = a["w"] + (b["w"] - a["w"]) * u
+    return {"T": Vector(a["T"]).lerp(Vector(b["T"]), u), "w": w, "D": w / 2 / math.tan((fov[0] + (fov[1] - fov[0]) * u) / 2),
+            "p": a["p"] + (b["p"] - a["p"]) * u, "h": a["h"] + (b["h"] - a["h"]) * u}
+
+
+def paths(spec, only):
+    cd = bpy.data.cameras.new("path")
+    cd.sensor_fit = "HORIZONTAL"
+    cd.sensor_width = 36
+    cd.clip_end = 5000
+    o = link(bpy.data.objects.new("cam_path", cd), ROOT)
+    scene.camera = o
+    scene.render.use_persistent_data = True
+    for name, sh in spec.items():
+        if only and name not in only:
+            continue
+        d = os.path.join(OUT, name)
+        os.makedirs(d, exist_ok=True)
+        n = round(sh["dur"] * FPS)
+        step = int(OPTS.get("step", 1))
+        for fr in range(0, n + 1, step):
+            out = os.path.join(d, f"f{fr:04d}.png")
+            if os.path.exists(out) and os.path.getsize(out) > 0:   # resume: a crashed render picks up where it stopped
+                continue
+            loc, R, lens, near = pose(path_key(sh["keys"], fr / FPS))
+            o.matrix_world = Matrix.Translation(loc) @ R.to_4x4()
+            cd.lens, cd.clip_start = lens, near
+            scene.render.filepath = out
+            t1 = time.time()
+            bpy.ops.render.render(write_still=True)
+            print(f"{name} frame {fr}/{n} lens {lens:.0f} mm in {time.time() - t1:.1f} s", flush=True)
+
+
+GROUPS = {"trees": lambda: list(C_TREE.objects), "planting": lambda: list(C_PLANT.objects), "facilities": lambda: list(C_FAC.objects),
+          "curbs": lambda: [o for o in C_GROUND.objects if o.name.startswith("curb")],
+          "lawn": lambda: [o for o in C_GROUND.objects if o.name.endswith("_lawn")],
+          "rubber": lambda: [o for o in C_GROUND.objects if "_rubber" in o.name]}
+
 if OPTS.get("blend"):
     bpy.ops.wm.save_as_mainfile(filepath=OPTS["blend"])
+if OPTS.get("paths"):
+    paths(json.load(open(OPTS["paths"], encoding="utf-8")), set(str(OPTS["only"]).split(",")) if OPTS.get("only") else None)
+    SHOTS = []
 if OPTS.get("film"):
     spec = str(OPTS.get("frames", f"0,{round(MOVE[0] * FPS)}-{round(MOVE[1] * FPS)}"))
     fr = []
@@ -576,9 +645,16 @@ if OPTS.get("film"):
         fr += list(range(int(lo), int(hi or lo) + 1, int(step)))
     film(fr)
     SHOTS = []
+VARIANTS = [v.partition("=")[::2] for v in str(OPTS["variants"]).split(";")] if OPTS.get("variants") else [("", "")]
 for s in SHOTS:
     scene.camera = SHOT[s]()
-    scene.render.filepath = os.path.join(OUT, f"park_{s}.png")
-    t1 = time.time()
-    bpy.ops.render.render(write_still=True)
-    print(f"rendered {s} in {time.time() - t1:.1f} s -> {scene.render.filepath}")
+    for vname, hidden in VARIANTS:
+        off = {o for g in hidden.split("+") if g for o in GROUPS[g]()}
+        for o in off:
+            o.hide_render = True
+        scene.render.filepath = os.path.join(OUT, f"park_{s}{'_' + vname if vname else ''}.png")
+        t1 = time.time()
+        bpy.ops.render.render(write_still=True)
+        for o in off:
+            o.hide_render = False
+        print(f"rendered {s} {vname} in {time.time() - t1:.1f} s -> {scene.render.filepath}")
