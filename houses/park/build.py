@@ -178,7 +178,7 @@ M = {
     "shrub": material("shrub_leaves", (0.10, 0.22, 0.06), 0.7, "shrub", 0.5, bump=1.0, var=0.3),
     "ground": material("surround", (0.03, 0.03, 0.029), 0.95, None, 2.0, var=0.06),  # dark asphalt: the park reads first
     "bark": material("trunk", (0.20, 0.15, 0.11), 0.9, None, 0.3, bump=1.0),
-    "stake": material("stake_pole", (0.50, 0.38, 0.23), 0.8, None, 0.2, bump=0.6, var=0.15),  # peeled softwood pole
+    "stake": material("stake_pole", (0.33, 0.24, 0.14), 0.8, None, 0.2, bump=0.6, var=0.15),  # peeled pole, kept dark (KDS 4.3.1(3))
     "wrap": material("stake_wrap", (0.36, 0.29, 0.18), 0.95, None, 0.05, bump=1.0),          # jute band under the tie
 }
 
