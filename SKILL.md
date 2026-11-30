@@ -172,6 +172,17 @@ read together into one scene, not one stage per sheet.
    manifest holds the scripts and notes of how its models were made). `--no-assets` gives stand-in trees for a first
    layout check. Facilities come from `facilities.py` and `facility_types.json`: one type per block,
    built to the block's own outline (rounded outlines round play equipment are safety zones, not pads).
+   **Stakes.** Every tree the standards say to stake gets one, at the model's trunk foot, chosen by the quantity
+   table's height and by where the tree stands (KDS 34 40 10:2024 4.3.1, LHCS 34 40 10:2020 3.1.9 and table
+   3.1-3, KCS 34 40 10:2024 3.1.5): under 2 m none; 2.0-2.5 m two posts and a crosspiece (2각지주); above that a
+   leaning tripod (삼발이, poles at 70 degrees, small / medium / large to 4 m / 5 m / over) for a tree in a bed,
+   and a triangle stake (삼각지주) for a tree standing in paving up to 4.5 m; the tie at half the tree's height
+   with a 15 cm buffer band bound above and below. The build prints the count per type. When the set has a
+   staking detail or the project's own specification says otherwise, that wins: put `"stakes": {"<species>":
+   "two" | "triangle" | "tripod" | "none"}` (or `"stakes": false`) in `look.json` with the sheet as the reason;
+   `--no-stakes` leaves them all out. The standards leave pole thickness and depth to the design documents, so
+   those are set in `build.py` with a reason each. Guy wires, linked stakes for groves and buried anchors are not
+   built: say so when the drawing calls for them.
 5. **Stills.** `blender -b --factory-startup -P houses/park/build.py -- --site site.json --look look.json --assets
    manifest.json --shots top,hero,play --res 960x540 --samples 32`. `top` is an ortho camera at 18 px/m that matches
    a 1920x1080 plan drawing of the same window; change `film_pose`'s `FILM_A` and `top()` together if your drawing

@@ -4,6 +4,7 @@
       [--shots top,hero,play] [--res 960x540] [--samples 32] [--blend out.blend]
   ... --film [--fps 60] [--frames 0,174-630] : the one-shot film from the top frame down to the oblique view
       (<out>/film/f####.png + film.json); the drawing-to-3D wipe over its first frame is left to compositing.
+  ... --no-stakes : leave out the tree stakes (two posts, triangle stake in paving or leaning tripod, by KDS / LHCS 34 40 10)
   ... --top cx,cy,width_m,rot_deg : the top camera's frame, when the drawing is laid out differently (a vertical film)
   ... --variants "ground=facilities+planting+trees;all=" : each still once per variant, with the named groups hidden
       (trees, planting, facilities, curbs, lawn, rubber) -> park_<shot>_<variant>.png. For a build shown layer by layer.
@@ -20,6 +21,7 @@ import json
 import math
 import os
 import random
+import re
 import sys
 import time
 
@@ -176,6 +178,8 @@ M = {
     "shrub": material("shrub_leaves", (0.10, 0.22, 0.06), 0.7, "shrub", 0.5, bump=1.0, var=0.3),
     "ground": material("surround", (0.03, 0.03, 0.029), 0.95, None, 2.0, var=0.06),  # dark asphalt: the park reads first
     "bark": material("trunk", (0.20, 0.15, 0.11), 0.9, None, 0.3, bump=1.0),
+    "stake": material("stake_pole", (0.50, 0.38, 0.23), 0.8, None, 0.2, bump=0.6, var=0.15),  # peeled softwood pole
+    "wrap": material("stake_wrap", (0.36, 0.29, 0.18), 0.95, None, 0.05, bump=1.0),          # jute band under the tie
 }
 
 
@@ -374,8 +378,128 @@ def tree_src(species):
     pts = [o.matrix_world @ Vector(b) for o in new if o.type == "MESH" for b in o.bound_box]
     mn = Vector((min(p.x for p in pts), min(p.y for p in pts), min(p.z for p in pts)))
     mx = Vector((max(p.x for p in pts), max(p.y for p in pts), max(p.z for p in pts)))
-    _src[species] = (c, mn, mx)
+    # where the trunk meets the ground: the stakes lean on the trunk, and a leaning or one-sided model has its trunk
+    # well off the middle of its bounding box
+    low = [o.matrix_world @ v.co for o in new if o.type == "MESH" for v in o.data.vertices]
+    low = [p for p in low if p.z < mn.z + 0.03 * (mx.z - mn.z)] or [Vector(((mn.x + mx.x) / 2, (mn.y + mx.y) / 2, mn.z))]
+    foot = Vector((sum(p.x for p in low) / len(low), sum(p.y for p in low) / len(low), mn.z))
+    _src[species] = (c, mn, mx, foot)
     return _src[species]
+
+
+# Staking, from the official texts (kcsc.re.kr; the quotes and revisions are in the staking evidence pack):
+#   KDS 34 40 10:2024 4.3.1   trees of 2 m and over are staked, under 2 m only when needed (so not here);
+#                             two posts (2각지주) for 1.2 - 2.5 m; a triangle stake (삼각지주) for trees planted in
+#                             paved places, 1.2 - 4.5 m; a leaning tripod (삼발이) where firm support is needed or the
+#                             root collar is 20 cm and over; dark, natural material
+#   LHCS 34 40 10:2020        table 3.1-3 sizes the tripod by height: small to 4 m, medium to 5 m, large over 5 m;
+#                             3.1.9: tripod poles at 70 degrees; the tie about half the tree's height, adjusted to
+#                             the species; a 15 cm buffer band on the trunk, bound above and below
+#   KCS 34 40 10:2024 3.1.5   a buffer between stake and bark; two or more ties where poles cross the trunk
+# So: under 2 m none; 2.0 - 2.5 m two posts; above that a triangle stake where the tree stands in paving and is no
+# taller than 4.5 m, else a leaning tripod. Guy wires, linked stakes for groves and buried anchors are not built:
+# say so when the drawing asks for them. look.json overrides the choice with the sheet as its reason:
+# "stakes": {"<species>": "two" | "triangle" | "tripod" | "none"} or "stakes": false.
+# The standards leave pole sizes and depth to the design documents, so these are set here:
+#   poles        6 cm, 8 cm from 3.5 m; tripod 6 / 8 / 10 cm for small / medium / large; crosspieces 4.5 cm
+#   two posts    0.3 m either side of the trunk; triangle posts lean in at 80 degrees
+#   trunk        the sheet's calliper (B or R in the size, in cm); 8 cm when the table has none
+_pole = None
+STAKES = LOOK.get("stakes", {})
+BEDS = [z["pts"] for z in SITE.get("zones", []) if LOOK.get("zones", {}).get(str(z["id"]), kinds[z["kind"]]) in ("lawn", "soil")]
+
+
+def in_bed(x, y):
+    """True when (x, y) lies in a planted zone; a tree anywhere else stands in paving."""
+    def inside(pts):
+        hit = False
+        for (x0, y0), (x1, y1) in zip(pts, pts[1:] + pts[:1]):
+            if (y0 > y) != (y1 > y) and x < x0 + (y - y0) * (x1 - x0) / (y1 - y0):
+                hit = not hit
+        return hit
+    return any(inside([tuple(q[:2]) for q in pts]) for pts in BEDS)
+
+
+def stake_rule(h, size, paved):
+    """The standards' choice by tree height (m), the quantity table's size text and where the tree stands."""
+    root = re.search(r"R\s*(\d+(?:\.\d+)?)", size or "")
+    if h < 2.0:
+        return None
+    if h <= 2.5:
+        return "two"
+    if paved and h <= 4.5 and not (root and float(root.group(1)) >= 20):
+        return "triangle"
+    return "tripod"
+
+
+assert [stake_rule(*c) for c in ((1.8, "", False), (2.0, "", False), (2.5, "H2.5xR6", True), (3.0, "H3.0xB8", False),
+                                 (3.0, "H3.0xB8", True), (4.5, "", True), (5.0, "", True), (4.0, "H4.0xR20", True))] \
+    == [None, "two", "two", "tripod", "triangle", "triangle", "tripod", "tripod"]
+
+
+def stake_kind(species, h, size, x, y):
+    """-> 'two', 'triangle', 'tripod' or None for one tree: the look file's override, else the standards' rule."""
+    if OPTS.get("no-stakes") or STAKES is False:
+        return None
+    if species in STAKES:
+        assert STAKES[species] in ("two", "triangle", "tripod", "none"), STAKES[species]
+        return None if STAKES[species] == "none" else STAKES[species]
+    return stake_rule(h, size, not in_bed(x, y))
+
+
+def stake(kind, x, y, h, size, yaw):
+    """Build one tree's stake at the trunk foot (x, y); -> its objects, linked to the tree collection."""
+    global _pole
+    if _pole is None:
+        bpy.ops.mesh.primitive_cylinder_add(vertices=12, radius=1, depth=1)
+        _pole = bpy.context.object.data
+        bpy.data.objects.remove(bpy.context.object)
+        _pole.materials.append(M["stake"])
+    m = re.search(r"[BR]\s*(\d+(?:\.\d+)?)", size or "")
+    trunk = (float(m.group(1)) if m else 8.0) / 200
+    tie = 0.5 * h
+    r = (0.03 if h <= 4.0 else 0.04 if h <= 5.0 else 0.05) if kind == "tripod" else 0.03 if h < 3.5 else 0.04
+    axis, out = Vector((x, y, Z_BED)), []
+
+    def bar(name, lo, hi, radius, mat=None):
+        o = bpy.data.objects.new(name, _pole)
+        o.location = (lo + hi) / 2
+        o.rotation_mode = "QUATERNION"
+        o.rotation_quaternion = (hi - lo).to_track_quat("Z", "Y")
+        o.scale = (radius, radius, (hi - lo).length)
+        if mat:                                                      # one shared cylinder: its own material on the object
+            o.material_slots[0].link = "OBJECT"
+            o.material_slots[0].material = mat
+        out.append(o)
+        return o
+
+    up, sink = Vector((0, 0, tie)), 0.05                             # the feet go 5 cm into the bed
+    dirs = [Vector((math.cos(yaw + k * 2 * math.pi / 3), math.sin(yaw + k * 2 * math.pi / 3), 0)) for k in range(3)]
+    if kind == "tripod":
+        run = (tie + sink) / math.tan(math.radians(70))             # 70 degrees: LHCS 34 40 10 3.1.9(2)
+        for d in dirs:
+            bar("stake_pole", axis - Vector((0, 0, sink)) + d * (trunk + r + run), axis + up + d * (trunk + r), r)
+    elif kind == "triangle":
+        top = max(0.2, 2 * trunk + 0.08)                             # the trunk stands clear inside the crosspieces
+        run = (tie + sink) / math.tan(math.radians(80))
+        tops = [axis + up + d * top for d in dirs]
+        for d, t in zip(dirs, tops):
+            bar("stake_pole", axis - Vector((0, 0, sink)) + d * (top + run), t, r)
+        for k in range(3):
+            bar("stake_cross", tops[k] - Vector((0, 0, 0.06)), tops[(k + 1) % 3] - Vector((0, 0, 0.06)), 0.0225)
+    else:
+        d = dirs[0]
+        posts = [axis + d * 0.3, axis - d * 0.3]
+        for q in posts:
+            bar("stake_pole", q - Vector((0, 0, sink)), q + up + Vector((0, 0, 0.08)), r)
+        side = Vector((-d.y, d.x, 0)) * (trunk + 0.0225)             # the crosspiece passes beside the trunk
+        bar("stake_cross", posts[0] + up + side - d * 0.08, posts[1] + up + side + d * 0.08, 0.0225)
+    bar("stake_wrap", axis + up - Vector((0, 0, 0.11)), axis + up + Vector((0, 0, 0.04)), trunk + 0.012, M["wrap"])  # 15 cm band
+    for dz in (-0.09, 0.02):                                         # bound above and below
+        bar("stake_tie", axis + up + Vector((0, 0, dz - 0.008)), axis + up + Vector((0, 0, dz + 0.008)), trunk + 0.017, M["bark"])
+    for o in out:
+        C_TREE.objects.link(o)
+    return out
 
 
 FALLBACK_TINT = {"홍단풍": (0.35, 0.07, 0.05), "청단풍": (0.18, 0.30, 0.06), "스트로브잣나무": (0.07, 0.16, 0.08),
@@ -410,15 +534,19 @@ def fallback_tree(t, h, crown):
         C_TREE.objects.link(o)
 
 
-n_model = 0
+n_model, n_stake = 0, {}
 for t in SITE["trees"]:
     h = t["h"] or 3.5
     crown = max(t["crown"], 1.0)
     src = tree_src(t["species"]) if t["species"] else None
+    kind = stake_kind(t["species"], h, t.get("size"), t["x"], t["y"])
+    n_stake[kind] = n_stake.get(kind, 0) + 1
     if not src:
         fallback_tree(t, h, crown)
+        if kind:
+            stake(kind, t["x"], t["y"], h, t.get("size"), rng.uniform(0, 2 * math.pi))
         continue
-    c, mn, mx = src
+    c, mn, mx, foot = src
     s = h / (mx.z - mn.z) * rng.uniform(0.94, 1.06)  # nursery stock of one size still differs a little
     e = bpy.data.objects.new(t["species"], None)
     e.instance_type = "COLLECTION"
@@ -431,6 +559,9 @@ for t in SITE["trees"]:
     e.scale = (s, s, s)
     C_TREE.objects.link(e)
     n_model += 1
+    if kind:
+        base = e.location + R @ (Vector((foot.x, foot.y, mn.z)) * s)      # the trunk's foot in the park
+        stake(kind, base.x, base.y, h, t.get("size"), rng.uniform(0, 2 * math.pi))
 
 # ---------------------------------------------------------------- facilities
 fac_py = os.path.join(HERE, "facilities.py")
@@ -440,7 +571,7 @@ if os.path.exists(fac_py) and os.path.exists(types_json) and not OPTS.get("no-fa
     import facilities  # noqa: E402
 
     facilities.build(SITE, json.load(open(types_json, encoding="utf-8")), C_FAC)
-print(f"built in {time.time() - t0:.1f} s: {len(SITE['trees'])} trees ({n_model} from models), {len(bpy.data.objects)} objects")
+print(f"built in {time.time() - t0:.1f} s: {len(SITE['trees'])} trees ({n_model} from models, stakes {dict((k or "none", v) for k, v in n_stake.items())}), {len(bpy.data.objects)} objects")
 
 # ---------------------------------------------------------------- light: sky and a morning sun
 SUN_AZ = float(OPTS.get("sun_az", 140))  # degrees from plan +x, counter-clockwise: light across the long axis
