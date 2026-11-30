@@ -74,6 +74,9 @@ a quick preview of the whole film.
    the cameras) goes into `plan.json` with one line of reason each, and anything that is the person's call (storey
    height, a named finish) is asked before building. Read the notes against use: a wide opening onto a balcony is a
    door down to the floor even when the sheet says "window height 1,200" for every opening.
+   When two sheets (or a label and the geometry) give different values for the same dimension, write down both with
+   where each one is and what it affects, and ask which one holds: never take the newer file name, the average or a
+   rescale of the whole drawing. Keep building whatever does not depend on it.
 2. **Pin the look with 3-4 references.** Write image-model prompts for the views you will render (one high view, one
    room, one detail) and let the person generate them. They decide the materials, the light and the furniture.
 3. **Build it the way a carpenter would.** Footings, sills, joists, posts, plates, tie beams, rafters, roof panels,
@@ -97,6 +100,11 @@ a quick preview of the whole film.
    never says how to fix. Fix the high ones that are a value (light, camera, colour) or a small change of form, leave
    cloth folds and extra props for later, ask the person where a finding argues with the drawing, and stop after two
    rounds or when only low findings are left. After every camera change look at the frame's outer 15% again.
+   When the same finding ("looks CG", "flat") is still there after a fix, stop turning the same value. Decide first
+   whether it is light and material, form and asset, or post: hold the camera and the geometry, change one thing
+   (one tree or one sofa swapped for a real asset, one material), and say beforehand what the render should show if
+   that guess is right. A simple form or a poor asset is not cured by light. Passing resolution and geometry checks
+   is a different fact from passing as a photo; report them separately.
 5. **Pick the light last, and show both.** Blue hour reads moody and can read gloomy; a bright day after rain (a low
    sun, wet boards, a pale sky) reads open. `build.py --look day|dusk` switches the whole scene.
 6. **Film it building itself.** Open on the input: the sketch as a textured plane mapped so its plan is the real
@@ -124,6 +132,9 @@ a quick preview of the whole film.
    (`houses/apartment/narration.json`: `{"at": "dive", "dt": 0.6, "say": "..."}` or `{"t": 0.3, ...}`) and pass
    `--narration`: each line is spoken by the local Qwen voice, cached, brought to -17 LUFS, and the music and action
    sounds duck under it. A warning names any line that runs into the next one; shorten it or move it.
+   With the news-explainer-video runner (`tts_local.py`), digits, units and Latin words in a line are turned into
+   spoken Hangul before synthesis (`12개` → 열두 개, `Have a daily AI` → 해브 어 데일리 에이아이); preview with
+   `python -I <that skill>/scripts/pron.py check narration.json` and respell any word it marks as a guess.
 9. **Check frames, not code.** Contact sheets every second of the film at low resolution before the long render.
 
 ## A park from landscape drawings
