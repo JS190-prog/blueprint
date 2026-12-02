@@ -416,6 +416,7 @@ scene.render.use_persistent_data = True
 scene.render.filepath = os.path.join(OUTDIR, "f_")
 scene.render.image_settings.file_format = "PNG"
 print(f"set up in {time.time() - t_start:.1f} s; frames {scene.frame_start}-{scene.frame_end} step {scene.frame_step}", flush=True)
+G["lookkit"].autofocus(scene, cam, OPTS)  # --fstop: the lens follows the middle of the frame
 if OPTS.get("blend"):
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(os.path.join(os.environ.get("BLUEPRINT_OUT", "blueprint-out"), "villa"), "film.blend"))
 if OPTS.get("stills"):

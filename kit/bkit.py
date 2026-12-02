@@ -19,6 +19,9 @@ import bmesh
 import bpy
 from mathutils import Euler, Matrix, Vector, noise
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
+import lookkit  # noqa: E402
+
 ASSET_DIR = os.environ.get("BLUEPRINT_ASSETS", os.path.join(os.path.expanduser("~"), ".blueprint", "polyhaven"))
 ASSETS = json.load(open(os.path.join(ASSET_DIR, "assets.json"))) if os.path.exists(os.path.join(ASSET_DIR, "assets.json")) else {}
 OPTS = {}
@@ -84,6 +87,7 @@ def setup(opts, samples=256, res="1920x1080"):
     except TypeError:
         pass
     scene.view_settings.exposure = float(opts.get("exposure", 0.0))
+    lookkit.clamp(scene, opts)  # --clamp: a lower ceiling on bounced light per sample (fireflies)
     ROOT = scene.collection
     random.seed(int(opts.get("seed", 7)))
     return scene
@@ -731,6 +735,7 @@ def camera(name, loc, target, lens, shift_y=0.0, shift_x=0.0):
     ROOT.objects.link(co)
     co.location = loc
     co.rotation_euler = (Vector(target) - Vector(loc)).to_track_quat("-Z", "Y").to_euler()
+    lookkit.focus(co, target, OPTS)  # --fstop: focus where the camera looks
     return co
 
 

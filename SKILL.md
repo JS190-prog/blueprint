@@ -69,6 +69,13 @@ takes out the denoiser's boil with a motion-compensated temporal filter and adds
 (it dithers sky banding away before the encoder; `--vignette 0.15` for a soft corner, `--no-stabilise` for grain only).
 Look at a few finished frames next to the raw ones before using them.
 
+Three options every `build.py` and `film.py` takes, all off unless given (`tools/lookkit.py`): `--clamp 4` lowers the
+ceiling on bounced light per sample from Blender's 10 (fewer fireflies, a little less light in a room lit by bounced
+sun: compare the two stills); `--fstop 2.8` gives the camera a focus, on its target in a still and on the middle of the
+frame in a film (`--focus <m>` fixes a still's distance); the villa takes `--haze 8000`, air you can see 8 km through.
+At a house's lenses and distances an honest f-stop blurs only what is near the lens, and haze shows only over hundreds
+of metres: they are for close shots and for big sites, not a reason to open the lens to f/1.
+
 ## Building a new house
 
 1. **Read the input into numbers, never into a mood.** A sketch: trust its dimension labels over its pixels (an image
@@ -234,6 +241,8 @@ asset, the Blender ones run with `blender -b --factory-startup --python-exit-cod
   `--preflight`, `--stop`, `--status`.
 - `frameqc.py`: per-frame checks of a frames folder (gaps, damaged PNGs, sizes, fireflies; warnings for black frames,
   clipped white, flashes and jumps; `--flicker` measures boil).
+- `lookkit.py`: `clamp`, `focus`, `autofocus` and `haze` for a scene script (`--clamp`, `--fstop`, `--haze <visibility m>`):
+  the haze is one camera-only slab of scattering air, so lighting and render noise stay as they were.
 - `finish.py`: temporal stabilise, optional vignette and frame-seeded grain into a new folder, resumable. Add it to a
   long render job as a `finish` step ahead of the assembly.
 

@@ -124,6 +124,10 @@ stack up. Around it:
   `frames.json` (and plan, script, site files) and exits before rendering, a few seconds each. The job file gives each
   stage that command as `dry`, and `longrender.py` runs every stage still to do this way before touching the GPU and stops
   naming each failure (`--preflight` alone runs just this). Run it once by hand right after writing `frames.json`, too.
+- **Distance needs air.** A site seen from above ends in ground as crisp at 800 m as at 80 m. `lookkit.haze(scene, OPTS)`
+  just before the render (`--haze 8000`) fades things to the world's own horizon colour by distance: at 8 km visibility the
+  far ground softens and the towers 400 m away keep their contrast; at 3 km the towers themselves go grey (measured on a
+  six-tower site). Measure the cost of a frame on the GPU before a long render.
 - **A wait has a limit; the job does not.** The tool that waits for the job in the background stops after 2 hours. When it
   stops, read the status file at once and set a new wait if the job is still running; a stopped wait says nothing about
   the job. The failure above sat unseen for an hour that way.

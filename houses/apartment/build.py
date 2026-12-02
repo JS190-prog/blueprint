@@ -88,6 +88,11 @@ for look in ("AgX - Medium High Contrast", "Medium High Contrast"):
     except TypeError:
         pass
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tools"))
+import lookkit  # noqa: E402
+
+lookkit.clamp(scene, OPTS)  # --clamp: a lower ceiling on bounced light per sample (fireflies)
+
 ROOT = scene.collection
 INTERIOR = bpy.data.collections.new("interior_only")  # ceiling, pendant: off in the dollhouse
 ROOT.children.link(INTERIOR)
@@ -999,6 +1004,7 @@ def camera(name, loc, target, lens, shift_y=0.0):
     o = link(bpy.data.objects.new(name, cd))
     o.location = loc
     o.rotation_euler = (Vector(target) - Vector(loc)).to_track_quat("-Z", "Y").to_euler()
+    lookkit.focus(o, target, OPTS)  # --fstop: focus where the camera looks
     return o
 
 

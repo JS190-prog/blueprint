@@ -81,6 +81,10 @@ for look in (((OPTS["look"],) if "look" in OPTS else ()) + ("AgX - Punchy", "Pun
     except TypeError:
         pass
 scene.view_settings.exposure = float(OPTS.get("exposure", 0.0))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tools"))
+import lookkit  # noqa: E402
+
+lookkit.clamp(scene, OPTS)  # --clamp: a lower ceiling on bounced light per sample (fireflies)
 
 ROOT = scene.collection
 STAGE = ["misc"]  # which build wave an object lands in (a film reads PARTS)
@@ -1373,6 +1377,7 @@ def camera(name, loc, target, lens, shift_y=0.0, shift_x=0.0):
     ROOT.objects.link(co)
     co.location = loc
     co.rotation_euler = (Vector(target) - Vector(loc)).to_track_quat("-Z", "Y").to_euler()
+    lookkit.focus(co, target, OPTS)  # --fstop: focus where the camera looks
     return co
 
 
@@ -1390,6 +1395,7 @@ SHOT = {
     # ref 4: wide side view, the whole house on its cliff
     "side": dict(loc=vec("side_loc", (34.0, 30.0, 2.0)), target=vec("side_at", (-2.0, -8.0, 0.0)), lens=30, shift_y=0.06, sun=float(OPTS.get("side_sun", 160))),
 }
+lookkit.haze(scene, OPTS, ROOT)  # --haze <visibility m>: the cliff and the sea horizon seen through air
 print(f"built in {time.time() - t0:.1f} s, {len(PARTS)} parts")
 if OPTS.get("blend"):
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "villa.blend"))

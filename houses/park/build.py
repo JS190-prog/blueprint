@@ -79,6 +79,10 @@ scene.cycles.transparent_max_bounces = 24  # leaf cards stack many alpha layers
 scene.render.resolution_x, scene.render.resolution_y = RES
 scene.render.resolution_percentage = 100
 scene.render.image_settings.file_format = "PNG"
+sys.path.insert(0, os.path.join(HERE, "..", "..", "tools"))
+import lookkit  # noqa: E402
+
+lookkit.clamp(scene, OPTS)  # --clamp: a lower ceiling on bounced light per sample (fireflies)
 try:
     scene.view_settings.view_transform = "Khronos PBR Neutral"  # AgX turns warm light beige (SKILL.md rules)
 except TypeError:
@@ -613,6 +617,7 @@ def camera(name, loc, target, lens):
     o = link(bpy.data.objects.new(name, cd), ROOT)
     o.location = loc
     o.rotation_euler = (Vector(target) - Vector(loc)).to_track_quat("-Z", "Y").to_euler()
+    lookkit.focus(o, target, OPTS)  # --fstop: focus where the camera looks (hero, play)
     return o
 
 
