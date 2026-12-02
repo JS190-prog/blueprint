@@ -127,5 +127,12 @@ stack up. Around it:
 - **A wait has a limit; the job does not.** The tool that waits for the job in the background stops after 2 hours. When it
   stops, read the status file at once and set a new wait if the job is still running; a stopped wait says nothing about
   the job. The failure above sat unseen for an hour that way.
-- The film says what it is: "an expected look made from the notice and the site plan, which may differ from the real
-  thing", once near the start and once in the description (see `news-explainer-video`).
+- **The film says what it is at the end, not at the start.** The first line starts the story (where the complex is, then
+  the question the film answers); the last line says once, plainly, that the sources are still thin and part of it is
+  an estimate, with "an expected look made from the notice and the site plan, which may differ from the real thing" on
+  screen over that shot, and the same once in the description (see `news-explainer-video`). A presale film that spent
+  its second and third lines (about 10 s) on why it was built in 3D and that it may differ started its story late.
+- **Moving or dropping a line need not mean a new render.** Each clip is cut from its rendered film in script order, so
+  when an opening line goes, the next line of the same film takes `"start": <frames to skip>` and the frames already
+  rendered stay usable; the render job counts a clip's length as its first `start` plus its lines, the way the
+  assembler does. Only a clip whose lines change length renders again.
