@@ -1,0 +1,100 @@
+# An apartment complex from its sale documents
+
+A presale film of a real, unbuilt complex (four blocks, 379 homes, three unit types) was made from the sale notice, the
+site plan and the unit plans: the blocks rise in building order, the finished complex, the person's unit, then a
+furnished home. These are the things the person corrected or the build had to refuse. Read this before the first
+render; the general method stays in `SKILL.md`.
+
+## 1. A real complex follows its own documents first
+
+Order of sources for how a home looks: the complex's official unit plan (sheet drawings show the sash split, sills and
+railings), then its official VR tour, then model-house visitor photos read only as measurements (a sill height, a
+cabinet run), never shipped in the film. Another complex by the same builder is not a source: its split-pane windows
+were set aside.
+
+- **No full-glass curtain walls on a Korean apartment.** The person's first look at a facade built with floor-to-ceiling
+  glass: "no such window exists". The official plan showed double sliding sashes, a living-room split of 1:2, bedrooms
+  1:1, and a rail only where the sill is low. The values (`sill`, `head`, `split`, `rail`) sit in the unit's
+  `plan.json` for the interior and in the facade module's table for the outside: both carry them, so change both.
+- **A sill under 1.1 m needs a rail** (rail at least 1.2 m high, bars at most 10 cm apart; Regulation on Housing
+  Construction Standards, art. 18). The build asserts it for every window.
+- **The kitchen window sits low and wide directly under the wall cabinets, and the cabinets run to the wall's end.** The
+  person asked "is the kitchen window placement realistic? check", and the official VR tour settled it: the first model
+  had split the cabinets around a window. Measured there: window 1.12-1.54 m, cabinet underside 1.58 m. The build now
+  stops when no window is found in the kitchen wall or when it does not clear the worktop and the cabinets. Three causes
+  were found and are the checklist for any hidden window: (a) the cabinet run was cut at the window, (b) the tile panel
+  covered the window's lowest 38 cm, (c) a wall made of several strips made `snap()` take a neighbouring thin strip's
+  thickness and the window sat 10 cm too deep.
+- Where a window's height is a guess (the plan shows position and width only), say "estimate" in the plan file and in
+  the report.
+
+## 2. The construction film follows the real order
+
+Excavation, then the retaining wall (CIP piles, cap beam), staged digging with walers, anchors and corner struts,
+basement slabs, tower crane, gang-form frames floor by floor, windows, painting from the top down, the crane taken
+down, hoarding removed, then paving and trees. The person asked for exactly this (2026-11-30) instead of floors that
+stack up. Around it:
+
+- Equipment that is seen working: excavators on the benches, dump trucks carrying spoil out, mixer trucks and a pump at
+  the pours, a hoist, a site office, material yards. Hoarding stands until the crane is down and has a gap at the gate.
+- **Put the hoist on the face that looks at the camera** (the person's instruction, 2026-11-30).
+- **Trucks are booked, not animated by eye.** `houses/tower/traffic.py` in the project keeps a booking list where no two
+  vehicles may touch (0.25 m added round every body), separates the way in from the way out, treats standing trucks,
+  material and the crane as obstacles, runs its own check when started alone, and is imported by both the route
+  planner and the scene builder, so the two cannot disagree.
+- **Never show parked cars where the excavation can still be seen.** A roof lifted off a car park so that earth walls
+  showed read as "cars parked in a dig". Parked cars appear only inside a finished interior.
+- **Vehicle speed has to look real.** A camera-follow car played at 2.7x read as over 90 km/h, and even the original
+  35 km/h looked fast: 0.20 m a frame at 24 fps (17.28 km/h) reads as driving. The build asserts the car stays at least
+  0.2 m from parked cars and the camera (finished: 0.41 m and 1.35 m). Lowering the speed changes the frame count, so
+  the length table of section 5 must follow.
+
+## 3. Cars and furniture from licensed assets
+
+- **Real shapes, licensed.** Cars: a CC BY 4.0 car pack, retouched (body colour as object colour, plates without text,
+  a lit hatch for the car the camera follows), with kinds and paint colours in written ratios. Furniture: CC BY pieces and
+  Poly Haven CC0 pieces. Every CC BY piece's title, author, link, licence and what was changed go into the film's
+  `credits`, and **the upload description carries them**; the CC0 ones only need the merge into the shared asset list.
+- **What was not taken, and why:** a sofa whose description says it copies a real product; a chair whose page and file
+  disagree on the licence; a chair that resembles a famous design; a bed from a furniture brand; a wall clock with a
+  visible trademark; Sketchfab "public domain" pieces whose real terms were Standard; car models in Poly Haven that
+  were covered cars only; a car set that looked like toys. Filter Sketchfab by `license=cc0` or `by` and check that a
+  file can be downloaded without a login before planning on it.
+- **Soft goods are cloth simulations** (beds, sofa): a sheet pinned along the wall side, pillows and cushions inflated
+  apart and then placed by measured contact distance (inflated cloth that touches a body is thrown across the room), a
+  sofa seat made as foam without any simulation. A texture that carries a colour (a blue duvet came from a rough-linen
+  image) is replaced by a pattern-only material.
+- **An overlap check stops the build**: furniture overlapping a wall or another piece by 12 mm or more (armchair and
+  plant were caught this way). A scene file loaded from a `.blend` also holds its copy-source collections: skip them, or
+  the copies are placed too (an armchair and a plant stood overlapped in front of the kitchen).
+- **Small rooms are furnished differently** (the person: make the two small bedrooms unlike each other), and what does
+  not suit the room is changed or removed: the leather chair became one that matches the living-room sofa, the TV left
+  the master bedroom. Realism goes to every visible piece, desks and chairs included ("the same goes for desks"), not
+  only beds and sofas.
+
+## 4. One clock for the length of every scene
+
+- A sentence's length comes from the spoken, tidied narration, written once into one file (`frames.json`). Scenes are
+  rendered to those lengths and the assembler stops when a clip's frame count differs. **Never stretch or freeze a clip
+  to fit a sentence.** The first cut had a scene stretched 4.42x, eight scenes that were still photographs, and
+  information cameras that stopped on arrival: 27.8% of neighbouring frames were still. Rendering real in-between frames,
+  a walk-through instead of a photograph, and a camera that keeps drifting after it arrives brought it to 0.4%.
+- When a sentence changes, the order is: narration, `frames` file, re-render only the scenes whose length changed,
+  assemble.
+- **Measure it:** mean absolute difference of 8-bit luma between neighbouring frames, in the caption-free band
+  (720p: rows 140-579); a pair under 0.12 is still. The finished cut had 13 of 4,748 pairs (0.27%).
+
+## 5. The long render
+
+(Persistent data, the HDRI sun cap and coplanar black dots are in "Rules that cost a day" in `SKILL.md`.)
+
+- **First-frame cost per scene family sizes the whole render.** At 1920x1080 and 32 samples on an RTX 5050 laptop: tower
+  7.4 s, car park 9.3 s, home interior 9.8 s, exterior 9.8 s, information cards 2.1 s a frame. For 5,218 frames that
+  gave 10 h 24 min by first frame and 5 h 51 min by scaling the 720p intervals by the pixel ratio (2.25); tell the
+  person the range (6 to 10.7 h with preparation and encoding). The real first seven frames averaged 5.8 s.
+- **A long 1080p render is a resumable scheduled job**: one task, a status file with the phase and the ETA, a stop
+  request file (it stops after the current frame, or after the running tool returns while encoding) and reuse of every
+  valid frame or clip already on disk. It logs a "SLOW" line with the cooling mode when the average of the last 20
+  frames passes twice that of the first 20. Start it only on an idle GPU; after a reboot, start the same task again.
+- The film says what it is: "an expected look made from the notice and the site plan, which may differ from the real
+  thing", once near the start and once in the description (see `news-explainer-video`).

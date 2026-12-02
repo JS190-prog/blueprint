@@ -1,6 +1,6 @@
 ---
 name: blueprint
-description: Turn a floor plan (an image or a DWG/DXF drawing), a pen sketch or a few reference images into a photoreal 3D house in Blender, then a film of it building itself. Every footing, post, board, tatami mat, shoji strip and roof panel is its own object, stills are matched against references, and the film opens on the input itself, assembles the house part by part on top of it, brings it to life and walks inside. Use when someone wants a plan, a sketch, a brochure page or a description of a house, an apartment, a villa or a room turned into 3D, renders, a walk-through, a "build" video or an architecture visualisation. 한국어 요청도 이 스킬이다 — "스케치로 3D 집 만들어줘", "분양 평면도(이미지)로 3D 아파트", "참고 사진처럼 집 지어줘", "집이 조립되는 영상", "도면 위에 집이 지어지는 영상", "건축 조립 애니메이션", "평면도로 집 안 걸어 들어가는 영상", "3D 집 렌더와 내레이션 영상", "DWG·DXF 도면으로 조립 영상", "CAD 평면도로 집이 지어지는 영상", "조경 도면으로 정원·공원 3D 영상". DWG/DXF 도면으로 실내 렌더 한 장만 만드는 일은 cad-interior-render가 맡는다.
+description: Turn a floor plan (an image or a DWG/DXF drawing), a pen sketch or a few reference images into a photoreal 3D house in Blender, then a film of it building itself. Every footing, post, board, tatami mat, shoji strip and roof panel is its own object, stills are matched against references, and the film opens on the input itself, assembles the house part by part on top of it, brings it to life and walks inside. Use when someone wants a plan, a sketch, a brochure page or a description of a house, an apartment, a villa or a room turned into 3D, renders, a walk-through, a "build" video or an architecture visualisation. 한국어 요청도 이 스킬이다 — "스케치로 3D 집 만들어줘", "분양 평면도(이미지)로 3D 아파트", "참고 사진처럼 집 지어줘", "집이 조립되는 영상", "도면 위에 집이 지어지는 영상", "건축 조립 애니메이션", "평면도로 집 안 걸어 들어가는 영상", "3D 집 렌더와 내레이션 영상", "DWG·DXF 도면으로 조립 영상", "CAD 평면도로 집이 지어지는 영상", "조경 도면으로 정원·공원 3D 영상", "분양·청약 단지 3D 영상(공사 과정부터 집 안까지)". DWG/DXF 도면으로 실내 렌더 한 장만 만드는 일은 cad-interior-render가 맡는다.
 ---
 
 # Blueprint
@@ -196,8 +196,21 @@ read together into one scene, not one stage per sheet.
    - **Compositing:** the line drawing turning into the 3D is done in compositing, over the static first frame. For
      example, a wipe with the plan's lines lingering behind its edge, ending in an alpha fade to whatever comes next.
 
+## An apartment complex that is not built yet
+
+A presale film (the blocks built in construction order, the finished complex, one unit, a furnished home) has its own
+rules in [references/apartment-complex.md](references/apartment-complex.md): windows and kitchens follow the
+complex's official documents (no glass curtain walls), site trucks are booked so they never touch, parked cars only
+in a finished interior, licensed cars and furniture with credits, every scene's length from one narration clock
+(never stretch or freeze a clip), and the long 1080p render as a resumable scheduled job. Read it before the first render.
+
 ## Rules that cost a day each to learn
 
+- **`scene.render.use_persistent_data = True`** on a film render: over twice as fast with the same frames (compared on
+  three stretches of a construction film with animated parts: no pixel differed by more than 40 of 255).
+- **A sky HDRI has its own sun.** Cap it (Vector Math MINIMUM with 2.0) and let the Sun lamp cast the only shadows, or
+  shadows double and bright dots appear.
+- **Overlapping faces on one plane give black dots.** Offset them.
 - **Specular keeps far ground grey.** A dark ground still reads grey at a grazing angle because it reflects the sky.
   Fade the specular out with the colour.
 
