@@ -51,13 +51,23 @@ paving), see "A park from landscape drawings" below.
 ```
 blender -b --factory-startup -P houses/courtyard/build.py -- tatami engawa corner --samples 192 --res 1920x1080
 blender -b --factory-startup -P houses/courtyard/film.py -- --res 1920x1080 --samples 64
-python houses/courtyard/hud.py --frames blueprint-out/courtyard/film --out blueprint-out/courtyard/silent.mp4
+python tools/frameqc.py blueprint-out/courtyard/film --text
+python tools/finish.py blueprint-out/courtyard/film blueprint-out/courtyard/finished
+python houses/courtyard/hud.py --frames blueprint-out/courtyard/finished --out blueprint-out/courtyard/silent.mp4
 python tools/music.py --film blueprint-out/courtyard/silent.mp4 --score houses/courtyard/score.py --plan houses/courtyard/music_plan.json --out blueprint-out/courtyard/final.mp4
 ```
 
-`film.py` resumes: frames already on disk are skipped, so a crashed render picks up where it stopped (delete any
-empty placeholder first). `--stills 0,6,13` renders single moments for checks, `--step 3 --res 480x270 --samples 6`
+`film.py` resumes (`longrender.resume_frames`): frames already on disk at the render's size are skipped and a frame a
+crash cut short is deleted and rendered again, so running the same line again picks up where it stopped; `--overwrite`
+renders everything again. A folder holding frames of another size is refused, so give a preview its own folder:
+`--stills 0,6,13` renders single moments for checks, `--step 3 --res 480x270 --samples 6 --out blueprint-out/<house>/preview`
 a quick preview of the whole film.
+
+After the render, before captions: `frameqc.py` fails on missing or damaged frames and on fireflies and names black
+frames, blown-out white and frames that flash or jump (pass `--cuts` with the first frame of each new shot); `finish.py`
+takes out the denoiser's boil with a motion-compensated temporal filter and adds a fine grain fixed by the frame number
+(it dithers sky banding away before the encoder; `--vignette 0.15` for a soft corner, `--no-stabilise` for grain only).
+Look at a few finished frames next to the raw ones before using them.
 
 ## Building a new house
 
@@ -219,7 +229,12 @@ asset, the Blender ones run with `blender -b --factory-startup --python-exit-cod
   with 45 s previews of each candidate track. The cue-sheet mix of `music.py --film` is unchanged.
 - `stillness.py`: the share of still frame pairs in a caption-free band of a finished cut (under 0.12 mean luma difference).
 - `longrender.py`: the long render as a resumable job from a JSON file of stages (status file with phase and ETA, stop file,
-  reuse of valid frames and clips, SLOW line, idle-GPU wait); `--plan`, `--smoke`, `--stop`, `--status`.
+  reuse of valid frames and clips, SLOW line, idle-GPU wait, a crashed renderer started again on what is missing up to
+  `retries` times); `--plan`, `--smoke`, `--stop`, `--status`.
+- `frameqc.py`: per-frame checks of a frames folder (gaps, damaged PNGs, sizes, fireflies; warnings for black frames,
+  clipped white, flashes and jumps; `--flicker` measures boil).
+- `finish.py`: temporal stabilise, optional vignette and frame-seeded grain into a new folder, resumable. Add it to a
+  long render job as a `finish` step ahead of the assembly.
 
 ## Rules that cost a day each to learn
 

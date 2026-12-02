@@ -431,5 +431,9 @@ if OPTS.get("stills"):
         bpy.ops.render.render(write_still=True)
     print(f"stills in {time.time() - t_start:.1f} s")
 elif not OPTS.get("no-render"):
+    sys.path.insert(0, os.path.join(HERE, "..", "..", "tools"))
+    import longrender  # noqa: E402
+
+    longrender.resume_frames(scene, OUTDIR, OPTS.get("overwrite"))  # frames on disk are skipped, damaged ones rendered again
     bpy.ops.render.render(animation=True)
     print(f"rendered in {time.time() - t_start:.1f} s")

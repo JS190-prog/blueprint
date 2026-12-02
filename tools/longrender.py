@@ -22,6 +22,7 @@ job.json (paths are relative to the job file; {out}, {work} and {tools} are repl
      "eta_reserve_seconds": 600,                                     # added to the ETA for preparation and encoding
      "cooling_status": ["pwsh", "-NoProfile", "-File", "cooling.ps1"],   # its output goes into the SLOW line (optional)
      "expected_total": 5218,                                         # the stages' frames must add up to this (optional)
+     "retries": 2,                                                   # renderer crashes a stage survives (default 2; a stage may say its own)
      "inputs": ["script.json", "frames.json"],                       # hashed into work/inputs.json: a changed input stops the job
      "stages": [
        {"name": "tower", "count": 1234, "seconds": 7.4,              # seconds: a guess of a frame, until real ones are known
@@ -40,6 +41,11 @@ Blender's path as above, `import longrender`):
         # total: the frames the scene has (stops with an error when the job says otherwise); folder and pattern: where the
         # frames go, as the stage says; set_frame(n): poses frame n (1-based). It renders only the frames the job asks for,
         # prints one `FINAL_FRAME [n, seconds]` line per frame and stops between frames when the stop file exists.
+
+A renderer that exits with an error after saving at least one new frame is started again on the frames still missing,
+after waiting for an idle GPU, up to `retries` times (a GPU driver reset or an out-of-memory crash halfway through a
+night's render); one that fails before saving any frame stops the job at once, since running it again would fail the
+same way.
 
 The scene's own command line decides the rest (resolution, samples, `--final`): the job does not look inside it. Each stage
 runs with BLUEPRINT_OUT={out}, PYTHONUTF8=1 and BLUEPRINT_RENDER_WORK={"total", "missing", "stop"} in its environment.
@@ -97,6 +103,37 @@ def render_frames(scene, total, folder, pattern, set_frame):
         bpy.ops.render.render(write_still=True)
         os.replace(os.path.join(partial, name), os.path.join(folder, name))
         print(FRAME_EVENT + json.dumps([frame, time.monotonic() - start]), flush=True)
+
+
+def resume_frames(scene, folder, overwrite=False, prefix="f_"):
+    """For a scene script that renders with bpy.ops.render.render(animation=True) (the houses' film.py): pick up where
+    an earlier render stopped. Frames already in `folder` at this render's size are kept and skipped; a frame a crash cut
+    short (or an empty placeholder of an older run) is deleted first; a folder holding frames of another size is refused,
+    since a preview's frames would otherwise be kept as if they were final. overwrite=True renders every frame again."""
+    os.makedirs(folder, exist_ok=True)
+    pct = scene.render.resolution_percentage / 100
+    size = (int(scene.render.resolution_x * pct), int(scene.render.resolution_y * pct))
+    scene.render.use_overwrite = bool(overwrite)
+    scene.render.use_placeholder = False
+    if overwrite:
+        return 0
+    broken, other, kept = [], [], 0
+    for name in sorted(os.listdir(folder)):
+        if name.startswith(prefix) and name.endswith(".png"):
+            got = png_size(os.path.join(folder, name))
+            if got is None:
+                broken.append(name)
+            elif got != size:
+                other.append(name)
+            else:
+                kept += 1
+    if other:
+        raise RuntimeError(f"{folder} holds {len(other)} frames that are not {size[0]}x{size[1]} (first {other[0]}): "
+                           "render into another --out or pass --overwrite")
+    for name in broken:
+        os.remove(os.path.join(folder, name))
+    print(f"resume: {kept} frames kept, {len(broken)} damaged removed in {folder}", flush=True)
+    return len(broken)
 
 
 # ---------------------------------------------------------------- files
@@ -245,6 +282,7 @@ class Job:
         out = {"name": name, "count": int(s["count"]), "seconds": float(s.get("seconds", 10.0)),
                "frames": self.resolve(s["frames"]), "pattern": s.get("pattern", "f_%04d.png"),
                "clip": self.resolve(s["clip"]) if s.get("clip") else None, "crf": int(s.get("crf", 18)),
+               "retries": int(s.get("retries", self.spec.get("retries", 2))),
                "env": {k: self.token(str(v)) for k, v in (s.get("env") or {}).items()}}
         fill = {"frames": out["frames"], "pattern": out["pattern"], "count": str(out["count"]), "name": name}
         out["command"] = [self.token(str(a), **fill) for a in s["command"]] if s.get("command") else None
@@ -378,11 +416,23 @@ class Render:
         if missing:
             if not stage["command"]:
                 raise RuntimeError(f"{name}: {len(missing)} frames are missing and the stage has no command")
-            self.gpu_wait()
-            self.update(phase="rendering")
-            env = dict(os.environ, BLUEPRINT_OUT=job.out, PYTHONUTF8="1", **stage["env"],
-                       BLUEPRINT_RENDER_WORK=json.dumps({"total": stage["count"], "missing": missing, "stop": self.stop}))
-            self.checked(stage["command"], env=env, frame_done=saved)
+            for attempt in range(stage["retries"] + 1):
+                self.gpu_wait()
+                self.update(phase="rendering")
+                env = dict(os.environ, BLUEPRINT_OUT=job.out, PYTHONUTF8="1", **stage["env"],
+                           BLUEPRINT_RENDER_WORK=json.dumps({"total": stage["count"], "missing": missing, "stop": self.stop}))
+                before = item["frames_done"]
+                code = self.run(stage["command"], env=env, frame_done=saved)
+                if not code:
+                    break
+                new = item["frames_done"] - before
+                if not new or attempt == stage["retries"]:
+                    why = "before saving a frame" if not new else f"after {attempt} retries"
+                    raise RuntimeError(f"{name}: {stage['command'][0]} exited {code} {why}; see {self.logfile}")
+                missing = [i for i in missing if not valid_png(os.path.join(stage["frames"], stage["pattern"] % i), job.size)]
+                item["frames_done"] = count - len(missing)
+                self.log(f"{name}: renderer exited {code} after {new} new frames; retry {attempt + 1}/{stage['retries']} on {len(missing)}")
+                self.update()
             for index in missing:
                 if not valid_png(os.path.join(stage["frames"], stage["pattern"] % index), job.size):
                     raise RuntimeError(f"{name}: missing or invalid PNG {index}")
@@ -521,11 +571,20 @@ import os, sys, time, types
 sys.path.insert(0, {tools!r})
 import longrender
 folder, count, delay, size = sys.argv[1], int(sys.argv[2]), float(sys.argv[3]), [int(v) for v in sys.argv[4].split("x")]
+crash_after, marker = (int(sys.argv[5]), sys.argv[6]) if len(sys.argv) > 6 else (None, None)
+calls = [0]
+def set_frame(n):
+    calls[0] += 1
+    if crash_after is not None and calls[0] > crash_after and (marker == "always" or not os.path.exists(marker)):
+        if marker != "always":
+            open(marker, "w").close()
+        os._exit(3)  # a crash: no clean exit, the frame being rendered is lost
+    time.sleep(delay)
 scene = types.SimpleNamespace(render=types.SimpleNamespace(filepath=""))
 def render(write_still=True):
     open(scene.render.filepath, "wb").write(longrender._png_bytes(*size))
 sys.modules["bpy"] = types.SimpleNamespace(ops=types.SimpleNamespace(render=types.SimpleNamespace(render=render)))
-longrender.render_frames(scene, count, folder, "f_%04d.png", lambda n: time.sleep(delay))
+longrender.render_frames(scene, count, folder, "f_%04d.png", set_frame)
 '''
 
 
@@ -542,6 +601,23 @@ def selftest():
         assert not valid_png(p, (64, 36))
         open(p, "wb").write(good[:30] + b"\x00" + good[31:])
         assert not valid_png(p, (64, 36)) and not valid_png(os.path.join(tmp, "none.png"), (64, 36))
+    # resume_frames: a cut-short frame and an empty placeholder go, whole frames stay, a preview's frames are refused
+    import types
+
+    with tempfile.TemporaryDirectory() as tmp:
+        scene = types.SimpleNamespace(render=types.SimpleNamespace(resolution_x=128, resolution_y=72, resolution_percentage=50,
+                                                                   use_overwrite=True, use_placeholder=True))
+        for name, data in (("f_0001.png", good), ("f_0002.png", good[:-20]), ("f_0003.png", b""), ("still_1.png", b"")):
+            open(os.path.join(tmp, name), "wb").write(data)
+        assert resume_frames(scene, tmp) == 2 and sorted(os.listdir(tmp)) == ["f_0001.png", "still_1.png"]
+        assert scene.render.use_overwrite is False and scene.render.use_placeholder is False
+        scene.render.resolution_percentage = 100
+        try:
+            resume_frames(scene, tmp)
+            raise AssertionError("a folder of other-size frames must be refused")
+        except RuntimeError as exc:
+            assert "not 128x72" in str(exc)
+        assert resume_frames(scene, tmp, overwrite=True) == 0 and scene.render.use_overwrite is True and os.path.exists(os.path.join(tmp, "f_0001.png"))
     # nvidia-smi's csv, and what counts as idle
     text = "utilization.gpu [%], memory.used [MiB]\n3 %, 700 MiB\n"
     assert gpu_stats(text) == [(3, 700)] and gpu_idle(gpu_stats(text)) and not gpu_idle([(30, 100)]) and not gpu_idle([(0, 4000)]) and not gpu_idle([])
@@ -631,6 +707,23 @@ def selftest():
         json.dump(spec(0.0, 40, 3), open(job_path, "w"))
         assert cli().returncode == 0 and read_json(status)["state"] == "done"
         assert len(read_json(status)["stages"]["a"]["first_samples"]) >= 3  # the pace of the first run was kept
+        # a renderer that crashes halfway is started again on what is missing; one that crashes at once is not retried
+        def crash_job(after, marker, retries=2):
+            shutil.rmtree(os.path.join(tmp, "out"), ignore_errors=True)
+            shutil.rmtree(os.path.join(tmp, "work"), ignore_errors=True)
+            data = spec(0.0, 6, 3)
+            data.pop("finish"), data.pop("final")
+            data["retries"] = retries
+            data["stages"][0]["command"] += [str(after), marker]
+            json.dump(data, open(job_path, "w"))
+            return cli(), open(os.path.join(tmp, "work", "render.log"), encoding="utf-8").read()
+        r, log3 = crash_job(2, os.path.join(tmp, "crashed-once"))
+        assert r.returncode == 0 and "a: renderer exited 3 after 2 new frames; retry 1/2 on 4" in log3, log3[-1500:]
+        assert read_json(status)["stages"]["a"]["frames_done"] == 6 and read_json(status)["state"] == "done"
+        r, log4 = crash_job(0, "always")
+        assert r.returncode == 1 and "retry" not in log4 and "before saving a frame" in read_json(status)["last_error"], log4[-800:]
+        r, log5 = crash_job(1, "always", retries=1)  # one frame each time: two attempts, then it gives up
+        assert r.returncode == 1 and log5.count("retry 1/1") == 1 and "after 1 retries" in read_json(status)["last_error"], log5[-800:]
     print("longrender selftest ok")
 
 

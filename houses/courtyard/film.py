@@ -774,10 +774,6 @@ scene.render.use_motion_blur = not OPTS.get("noblur")
 scene.render.motion_blur_shutter = 0.5
 scene.render.use_persistent_data = True
 scene.cycles.adaptive_threshold = float(OPTS.get("adaptive", 0.03))  # the denoiser cleans what this leaves
-# resumable: frames already on disk are skipped, a frame being rendered leaves a placeholder (render_film.ps1 clears the
-# empty ones a crash leaves behind before it starts Blender again)
-scene.render.use_overwrite = bool(OPTS.get("overwrite"))
-scene.render.use_placeholder = not OPTS.get("overwrite")
 scene.render.filepath = os.path.join(OUTDIR, "f_")
 scene.render.image_settings.file_format = "PNG"
 print(f"set up in {time.time() - t_start:.1f} s; frames {scene.frame_start}-{scene.frame_end} step {scene.frame_step}", flush=True)
@@ -790,5 +786,9 @@ if OPTS.get("stills"):
         bpy.ops.render.render(write_still=True)
     print(f"stills in {time.time() - t_start:.1f} s")
 elif not OPTS.get("no-render"):
+    sys.path.insert(0, os.path.join(HERE, "..", "..", "tools"))
+    import longrender  # noqa: E402
+
+    longrender.resume_frames(scene, OUTDIR, OPTS.get("overwrite"))  # frames on disk are skipped, damaged ones rendered again
     bpy.ops.render.render(animation=True)
     print(f"rendered in {time.time() - t_start:.1f} s")
