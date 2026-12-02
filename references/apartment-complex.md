@@ -91,6 +91,13 @@ stack up. Around it:
   a walk-through instead of a photograph, and a camera that keeps drifting after it arrives brought it to 0.4%.
 - When a sentence changes, the order is: narration, `frames` file, re-render only the scenes whose length changed,
   assemble.
+- **A scene timed line by line takes its lines from this script, never from the film it was copied from.** An
+  information card that moves on at each narration line (money, supply, dates, limits) was ported from the previous
+  film with that film's 2-3-3-3 lines while the new script had 1-2-3-2: its checks were rendered at 16:20 on default
+  lengths, the clock was written at 17:15, and the card failed only when the 1080p job reached it. When a builder is
+  ported, rewrite its phases for the new lines (which sentences, in which order; a clip's lines need not be next to each
+  other in the film) and keep an assert that the count matches. Check frames taken before the clock was written prove
+  nothing about the scenes: after every `frames` write, build every scene against it (`--dry`, below).
 - **Measure it:** mean absolute difference of 8-bit luma between neighbouring frames, in the caption-free band
   (720p: rows 140-579); a pair under 0.12 is still (`python tools/stillness.py cut.mp4`). The finished cut had 13 of
   4,748 pairs (0.27%).
@@ -113,5 +120,12 @@ stack up. Around it:
   the cooling mode when the average of the last 20 frames passes twice that of the first 20. It starts a stage only on an
   idle GPU; after a crash or a reboot, run the same line again. `--plan` shows what is left, `--smoke` renders two frames
   of the first stage somewhere else first.
+- **Preflight before the first frame.** Every scene script takes `--dry`: it builds the scene against the current
+  `frames.json` (and plan, script, site files) and exits before rendering, a few seconds each. The job file gives each
+  stage that command as `dry`, and `longrender.py` runs every stage still to do this way before touching the GPU and stops
+  naming each failure (`--preflight` alone runs just this). Run it once by hand right after writing `frames.json`, too.
+- **A wait has a limit; the job does not.** The tool that waits for the job in the background stops after 2 hours. When it
+  stops, read the status file at once and set a new wait if the job is still running; a stopped wait says nothing about
+  the job. The failure above sat unseen for an hour that way.
 - The film says what it is: "an expected look made from the notice and the site plan, which may differ from the real
   thing", once near the start and once in the description (see `news-explainer-video`).

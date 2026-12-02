@@ -230,7 +230,8 @@ asset, the Blender ones run with `blender -b --factory-startup --python-exit-cod
 - `stillness.py`: the share of still frame pairs in a caption-free band of a finished cut (under 0.12 mean luma difference).
 - `longrender.py`: the long render as a resumable job from a JSON file of stages (status file with phase and ETA, stop file,
   reuse of valid frames and clips, SLOW line, idle-GPU wait, a crashed renderer started again on what is missing up to
-  `retries` times); `--plan`, `--smoke`, `--stop`, `--status`.
+  `retries` times, every stage still to do built once without rendering before the first frame); `--plan`, `--smoke`,
+  `--preflight`, `--stop`, `--status`.
 - `frameqc.py`: per-frame checks of a frames folder (gaps, damaged PNGs, sizes, fireflies; warnings for black frames,
   clipped white, flashes and jumps; `--flicker` measures boil).
 - `finish.py`: temporal stabilise, optional vignette and frame-seeded grain into a new folder, resumable. Add it to a
@@ -256,3 +257,7 @@ asset, the Blender ones run with `blender -b --factory-startup --python-exit-cod
   in the opening, then pulls back into the room.
 - **Films run a length that is not round** (18-25 s), and each house gets its own.
 - **Images in the repo:** only what the person owns or CC0. A brochure plan stays with the person who brought it.
+- **Build every stage before a long render renders any.** Each scene script takes `--dry` (build the scene against the
+  current inputs, then exit before the first frame) and the long render runs all of them first (`longrender.py` stage
+  `dry`). A scene copied from another film with that film's narration lines built in failed in 5 seconds, three and a
+  half hours into a night render, and sat failed for an hour after the wait for the job had timed out.

@@ -3,6 +3,7 @@ every valid frame and clip already on disk, a SLOW warning, and a wait for an id
 
     python tools/longrender.py job.json --plan          # the stages and their frames, nothing rendered
     python tools/longrender.py job.json --smoke         # the first stage's first 2 frames into a scratch folder, no finish steps
+    python tools/longrender.py job.json --preflight     # every stage still to render built once without rendering, then stop
     python tools/longrender.py job.json                 # the whole job; after a crash, a reboot or a stop, run the same line again
     python tools/longrender.py job.json --stop          # ask a running job to stop after the current frame (or the running tool)
     python tools/longrender.py job.json --status        # the status file, tidied
@@ -30,6 +31,7 @@ job.json (paths are relative to the job file; {out}, {work} and {tools} are repl
         "clip": "{out}/tower/tower.mp4",                              # optional: the frames are encoded to this (crf 18)
         "command": ["blender", "-b", "--factory-startup", "--python-exit-code", "1",
                     "--python-expr", "import sys; sys.path.insert(0, r'{tools}')", "-P", "scene.py", "--", "--final"],
+        "dry": ["blender", "-b", "--factory-startup", "--python-exit-code", "1", "-P", "scene.py", "--", "--dry"],
         "env": {}}],
      "finish": [{"name": "assemble", "command": ["python", "assemble.py"], "skip_if_exists": "{out}/final.mp4"}],
      "final": {"path": "{out}/final.mp4", "frames": 4749}}          # must decode with this many frames at the job's size and fps
@@ -41,6 +43,13 @@ Blender's path as above, `import longrender`):
         # total: the frames the scene has (stops with an error when the job says otherwise); folder and pattern: where the
         # frames go, as the stage says; set_frame(n): poses frame n (1-based). It renders only the frames the job asks for,
         # prints one `FINAL_FRAME [n, seconds]` line per frame and stops between frames when the stop file exists.
+
+Preflight: before the first frame, every stage that is not already complete runs its `dry` command, which builds the scene
+against the current inputs and exits without rendering (a few seconds each). Any failure stops the job there, before the
+GPU is touched, naming every stage that failed. A scene whose own logic cannot take the lengths it is given (a card ported
+from another film that expects three narration lines where this script has two) otherwise fails only when its turn comes,
+hours into the night: that is what cost a presale film three and a half hours. A stage without `dry` is logged as not
+checked. `--preflight` runs this check alone.
 
 A renderer that exits with an error after saving at least one new frame is started again on the frames still missing,
 after waiting for an idle GPU, up to `retries` times (a GPU driver reset or an out-of-memory crash halfway through a
@@ -286,6 +295,7 @@ class Job:
                "env": {k: self.token(str(v)) for k, v in (s.get("env") or {}).items()}}
         fill = {"frames": out["frames"], "pattern": out["pattern"], "count": str(out["count"]), "name": name}
         out["command"] = [self.token(str(a), **fill) for a in s["command"]] if s.get("command") else None
+        out["dry"] = [self.token(str(a), **fill) for a in s["dry"]] if s.get("dry") else None
         assert out["count"] > 0 and "%" in out["pattern"], s
         return out
 
@@ -383,6 +393,25 @@ class Render:
             return capture([self.job.token(str(a)) for a in cmd], cwd=self.job.dir)
         except (OSError, subprocess.CalledProcessError) as exc:
             return f"status unavailable ({exc})"
+
+    def preflight(self):
+        """Run the `dry` command of every stage not yet complete, all of them, and fail naming those that exited non-zero."""
+        job, bad = self.job, []
+        self.update(stage="preflight", phase="preflight")
+        for stage in job.stages:
+            name, count = stage["name"], self.data["stages"][stage["name"]]["frames_total"]
+            if stage["clip"] and valid_video(stage["clip"], count, job.size, job.fps) or \
+                    all(valid_png(os.path.join(stage["frames"], stage["pattern"] % i), job.size) for i in range(1, count + 1)):
+                continue
+            if not stage["dry"]:
+                self.log(f"preflight {name}: no dry command, not checked")
+                continue
+            code = self.run(stage["dry"], env=dict(os.environ, BLUEPRINT_OUT=job.out, PYTHONUTF8="1", **stage["env"]))
+            self.log(f"preflight {name}: {'ok' if not code else f'exited {code}'}")
+            if code:
+                bad.append(name)
+        if bad:
+            raise RuntimeError(f"preflight failed: {', '.join(bad)}; see {self.logfile}")
 
     def render(self, stage):
         job, name = self.job, stage["name"]
@@ -513,7 +542,7 @@ def keep_awake(render):
             render.log("WARNING: could not request system wakefulness")
 
 
-def run_job(job):
+def run_job(job, preflight_only=False):
     os.makedirs(job.work, exist_ok=True)
     held = lock(os.path.join(job.work, "run.lock"))
     if held is None:
@@ -530,6 +559,12 @@ def run_job(job):
             if not job.smoke:
                 keep_awake(render)
             bind_inputs(job)
+            if not job.smoke:
+                render.preflight()
+            if preflight_only:
+                render.update(state="done", stage="preflight", phase="complete")
+                render.log("PREFLIGHT OK")
+                return 0
             for stage in job.stages:
                 render.render(stage)
             if not job.smoke:
@@ -636,13 +671,14 @@ def selftest():
         open(fake, "w").write(FAKE_RENDERER.format(tools=HERE))
         py = sys.executable
 
-        def spec(delay, a_count=6, b_count=5):
+        def spec(delay, a_count=6, b_count=5, b_dry=0):
             return {"work": "work", "out": "out", "size": [64, 36], "fps": 24, "gpu": False, "eta_reserve_seconds": 5, "expected_total": a_count + b_count,
                     "inputs": ["input.txt"],
                     "stages": [{"name": "a", "count": a_count, "seconds": 1.0, "frames": "{out}/a/frames", "clip": "{out}/a/a.mp4",
                                 "command": [py, "-I", fake, "{frames}", "{count}", str(delay), "64x36"]},
                                {"name": "b", "count": b_count, "seconds": 1.0, "frames": "{out}/b/frames",
-                                "command": [py, "-I", fake, "{frames}", "{count}", str(delay), "64x36"]}],
+                                "command": [py, "-I", fake, "{frames}", "{count}", str(delay), "64x36"],
+                                "dry": [py, "-c", f"import sys; sys.exit({b_dry})"]}],
                     "finish": [{"name": "copy", "command": [py, "-c", "import shutil; shutil.copy(r'{out}/a/a.mp4', r'{out}/final.mp4')"], "skip_if_exists": "{out}/final.mp4"}],
                     "final": {"path": "{out}/final.mp4", "frames": a_count}}
 
@@ -659,6 +695,18 @@ def selftest():
 
         plan = cli("--plan")
         assert plan.returncode == 0 and "a" in plan.stdout and "Render frames 11;" in plan.stdout, plan
+        # preflight: a stage whose dry build fails stops the job before any frame of any stage; --preflight alone renders nothing
+        job_path = write(0.0, b_dry=3)
+        r = cli()
+        st = read_json(os.path.join(tmp, "work", "status.json"))
+        assert r.returncode == 1 and "preflight failed: b" in st["last_error"] and not os.path.exists(os.path.join(tmp, "out", "a", "frames")), (st, r.stdout)
+        log0 = open(os.path.join(tmp, "work", "render.log"), encoding="utf-8").read()
+        assert "preflight a: no dry command, not checked" in log0 and "preflight b: exited 3" in log0, log0[-800:]
+        job_path = write(0.0)
+        r = cli("--preflight")
+        log0 = open(os.path.join(tmp, "work", "render.log"), encoding="utf-8").read()
+        assert r.returncode == 0 and "preflight b: ok" in log0 and "PREFLIGHT OK" in log0 and not os.path.exists(os.path.join(tmp, "out", "a", "frames")), log0[-800:]
+        shutil.rmtree(os.path.join(tmp, "work"))
         r = cli()
         assert r.returncode == 0, (r.stdout, r.stderr, open(os.path.join(tmp, "work", "render.log")).read()[-1500:])
         st = read_json(os.path.join(tmp, "work", "status.json"))
@@ -733,6 +781,7 @@ def main():
     mode = ap.add_mutually_exclusive_group()
     mode.add_argument("--plan", action="store_true", help="print the stages and what is already valid, render nothing")
     mode.add_argument("--smoke", action="store_true", help="the first stage's first 2 frames into a scratch folder")
+    mode.add_argument("--preflight", action="store_true", help="build every stage still to render without rendering, then stop")
     mode.add_argument("--stop", action="store_true", help="ask the running job to stop")
     mode.add_argument("--status", action="store_true", help="print the status file")
     ap.add_argument("--selftest", action="store_true")
@@ -758,7 +807,7 @@ def main():
         return 0
     if a.smoke:
         job.stages = [dict(job.stages[0], clip=None)]  # a smoke run never writes a clip, wherever the job says it goes
-    sys.exit(run_job(job))
+    sys.exit(run_job(job, preflight_only=a.preflight))
 
 
 if __name__ == "__main__":
