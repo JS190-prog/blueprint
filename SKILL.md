@@ -204,6 +204,23 @@ complex's official documents (no glass curtain walls), site trucks are booked so
 in a finished interior, licensed cars and furniture with credits, every scene's length from one narration clock
 (never stretch or freeze a clip), and the long 1080p render as a resumable scheduled job. Read it before the first render.
 
+Tools for it, all in `tools/` (each file's docstring has the options; each has a `--selftest` that needs no GPU and no
+asset, the Blender ones run with `blender -b --factory-startup --python-exit-code 1 -P tools/<name>.py -- --selftest`):
+
+- `traffic.py`: site trucks along rounded paths, booked so no two bodies touch (pure Python, imported by the route planner
+  and the scene builder alike).
+- `softkit.py` (Blender): beds, sofa and armchair as cloth simulations, one `.blend` of named parts per item, from an items
+  JSON (a plan's own furniture rectangles work as they are).
+- `carkit.py` (Blender): a licensed car pack retouched into `cars.blend` (body colour from the object's colour, blank plates,
+  a lit car); it refuses to run without the pack's licence file and writes the changes the description's credit must name.
+- `clock.py`: the narration clock. Tidies the spoken takes, writes every scene's length in frames into one `frames.json`,
+  and `check` refuses a clip whose frame count differs. Also reading overrides, caption wrapping and a fixed-gain voice level.
+- `music.py bed`: a quiet music bed under the voice (18 LU below it, one fixed gain), repeated on the beat with crossfades,
+  with 45 s previews of each candidate track. The cue-sheet mix of `music.py --film` is unchanged.
+- `stillness.py`: the share of still frame pairs in a caption-free band of a finished cut (under 0.12 mean luma difference).
+- `longrender.py`: the long render as a resumable job from a JSON file of stages (status file with phase and ETA, stop file,
+  reuse of valid frames and clips, SLOW line, idle-GPU wait); `--plan`, `--smoke`, `--stop`, `--status`.
+
 ## Rules that cost a day each to learn
 
 - **`scene.render.use_persistent_data = True`** on a film render: over twice as fast with the same frames (compared on

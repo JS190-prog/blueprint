@@ -22,7 +22,7 @@ The tidied takes go to --tidy (default: `tidy/` next to --out) and are made agai
 frames.json: {"fps": 24, "scenes": {id: frames}, "sets": {name: [frames, ...]}}; it is only rewritten when the numbers
 change, so an untouched file tells the scenes that nothing changed.
 
-Reading overrides (--reading): {"59A": "oh nine A"}: the text the voice is given, where the converter would read a word
+Reading overrides (--reading): {"84T": "eighty-four tee"}: the text the voice is given, where the converter would read a word
 wrongly. Captions keep the written form, and the take is named by the spoken form.
 
 What tidy does to a take (the numbers are the finished project's and are the defaults, every one an option):
@@ -279,9 +279,9 @@ def selftest():
     with tempfile.TemporaryDirectory() as tmp:
         voice = os.path.join(tmp, "voice")
         os.makedirs(voice)
-        reading = {"59A": "fifty-nine A"}
-        say = "One, two. Three 59A."
-        assert read(say, reading) == "One, two. Three fifty-nine A."
+        reading = {"84T": "eighty-four tee"}
+        say = "One, two. Three 84T."
+        assert read(say, reading) == "One, two. Three eighty-four tee."
         assert take_of(say, voice, reading) != take_of(say, voice) and take_of("x", voice) == take_of("x", voice)
         # a take: word, 0.80 s pause at a comma, word, 1.0 s pause at a stop, word, silence, then a breath
         parts = [(0.30, "s"), (0.50, "v"), (0.80, "s"), (0.50, "v"), (1.00, "s"), (0.50, "v"), (0.25, "s"), (0.40, "b"), (0.30, "s")]

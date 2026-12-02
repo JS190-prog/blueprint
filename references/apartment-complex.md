@@ -38,10 +38,12 @@ stack up. Around it:
 - Equipment that is seen working: excavators on the benches, dump trucks carrying spoil out, mixer trucks and a pump at
   the pours, a hoist, a site office, material yards. Hoarding stands until the crane is down and has a gap at the gate.
 - **Put the hoist on the face that looks at the camera** (the person's instruction, 2026-11-30).
-- **Trucks are booked, not animated by eye.** `houses/tower/traffic.py` in the project keeps a booking list where no two
-  vehicles may touch (0.25 m added round every body), separates the way in from the way out, treats standing trucks,
-  material and the crane as obstacles, runs its own check when started alone, and is imported by both the route
-  planner and the scene builder, so the two cannot disagree.
+- **Trucks are booked, not animated by eye.** `tools/traffic.py` keeps a booking list where no two vehicles may touch
+  (0.25 m added round every body), separates the way in from the way out, treats standing trucks, material and the crane
+  as obstacles (book them as trips too, or as kinds of your own with `set_bodies`), runs its own check with
+  `python tools/traffic.py --selftest`, and is imported by both the route planner and the scene builder, so the two
+  cannot disagree. Body sizes, the pump's outrigger width, the mixer queue (11 m) and the speed (8 m a frame) are module
+  values of the finished project: assign your own for another site.
 - **Never show parked cars where the excavation can still be seen.** A roof lifted off a car park so that earth walls
   showed read as "cars parked in a dig". Parked cars appear only inside a finished interior.
 - **Vehicle speed has to look real.** A camera-follow car played at 2.7x read as over 90 km/h, and even the original
@@ -52,9 +54,12 @@ stack up. Around it:
 ## 3. Cars and furniture from licensed assets
 
 - **Real shapes, licensed.** Cars: a CC BY 4.0 car pack, retouched (body colour as object colour, plates without text,
-  a lit hatch for the car the camera follows), with kinds and paint colours in written ratios. Furniture: CC BY pieces and
-  Poly Haven CC0 pieces. Every CC BY piece's title, author, link, licence and what was changed go into the film's
-  `credits`, and **the upload description carries them**; the CC0 ones only need the merge into the shared asset list.
+  a lit hatch for the car the camera follows), with kinds and paint colours in written ratios: `tools/carkit.py` does the
+  retouching (pack, its licence file and a kinds table as arguments; it stops without the licence file and writes
+  `cars.credits.json` with the changes). Furniture: CC BY pieces and Poly Haven CC0 pieces. Every CC BY piece's title,
+  author, link, licence and what was changed go into the film's `credits`, and **the upload description carries them**; the
+  CC0 ones only need the merge into the shared asset list. The assets are downloaded by the person and kept outside this
+  repository, with their licence files.
 - **What was not taken, and why:** a sofa whose description says it copies a real product; a chair whose page and file
   disagree on the licence; a chair that resembles a famous design; a bed from a furniture brand; a wall clock with a
   visible trademark; Sketchfab "public domain" pieces whose real terms were Standard; car models in Poly Haven that
@@ -62,8 +67,9 @@ stack up. Around it:
   file can be downloaded without a login before planning on it.
 - **Soft goods are cloth simulations** (beds, sofa): a sheet pinned along the wall side, pillows and cushions inflated
   apart and then placed by measured contact distance (inflated cloth that touches a body is thrown across the room), a
-  sofa seat made as foam without any simulation. A texture that carries a colour (a blue duvet came from a rough-linen
-  image) is replaced by a pattern-only material.
+  sofa seat made as foam without any simulation (`tools/softkit.py`: an items JSON of beds, sofas and armchairs in, one
+  `.blend` of named parts per item out, about 40 s for a bed on the CPU). A texture that carries a colour (a blue duvet came
+  from a rough-linen image) is replaced by a pattern-only material.
 - **An overlap check stops the build**: furniture overlapping a wall or another piece by 12 mm or more (armchair and
   plant were caught this way). A scene file loaded from a `.blend` also holds its copy-source collections: skip them, or
   the copies are placed too (an armchair and a plant stood overlapped in front of the kitchen).
@@ -74,15 +80,23 @@ stack up. Around it:
 
 ## 4. One clock for the length of every scene
 
-- A sentence's length comes from the spoken, tidied narration, written once into one file (`frames.json`). Scenes are
-  rendered to those lengths and the assembler stops when a clip's frame count differs. **Never stretch or freeze a clip
+- A sentence's length comes from the spoken, tidied narration, written once into one file (`frames.json`;
+  `python tools/clock.py frames script.json --voice voice/ --out frames.json`). Scenes are rendered to those lengths and the
+  assembler stops when a clip's frame count differs (`python tools/clock.py check frames.json s01=clip.mp4 ...`). Tidying
+  trims the silence round the words, caps a pause at 0.30 s at a comma and 0.45 s between two sentences, cuts the breath
+  after a sentence, and fades the ends; the voice then gets one fixed gain, never loudnorm. A word the converter reads
+  wrongly gets a reading override (`--reading`), the caption keeps the written form. **Never stretch or freeze a clip
   to fit a sentence.** The first cut had a scene stretched 4.42x, eight scenes that were still photographs, and
   information cameras that stopped on arrival: 27.8% of neighbouring frames were still. Rendering real in-between frames,
   a walk-through instead of a photograph, and a camera that keeps drifting after it arrives brought it to 0.4%.
 - When a sentence changes, the order is: narration, `frames` file, re-render only the scenes whose length changed,
   assemble.
 - **Measure it:** mean absolute difference of 8-bit luma between neighbouring frames, in the caption-free band
-  (720p: rows 140-579); a pair under 0.12 is still. The finished cut had 13 of 4,748 pairs (0.27%).
+  (720p: rows 140-579); a pair under 0.12 is still (`python tools/stillness.py cut.mp4`). The finished cut had 13 of
+  4,748 pairs (0.27%).
+- **Music under the voice** is a fixed-gain bed 18 LU below it, so the pauses are never silent (`python tools/music.py bed
+  track.mp3 --film cut.mp4 --out beds/`): a commercial track fades out and ends in silence, so each repeat crosses over
+  2.5 s into the start of the track at a point where the beats line up. A licensed track, credited in the description.
 
 ## 5. The long render
 
@@ -92,9 +106,12 @@ stack up. Around it:
   7.4 s, car park 9.3 s, home interior 9.8 s, exterior 9.8 s, information cards 2.1 s a frame. For 5,218 frames that
   gave 10 h 24 min by first frame and 5 h 51 min by scaling the 720p intervals by the pixel ratio (2.25); tell the
   person the range (6 to 10.7 h with preparation and encoding). The real first seven frames averaged 5.8 s.
-- **A long 1080p render is a resumable scheduled job**: one task, a status file with the phase and the ETA, a stop
-  request file (it stops after the current frame, or after the running tool returns while encoding) and reuse of every
-  valid frame or clip already on disk. It logs a "SLOW" line with the cooling mode when the average of the last 20
-  frames passes twice that of the first 20. Start it only on an idle GPU; after a reboot, start the same task again.
+- **A long 1080p render is a resumable job** (`tools/longrender.py job.json`; a scheduled task if you like, but not
+  required): one job file lists the stages (frames, clip, the Blender command, a first guess of seconds a frame), and the
+  job keeps a status file with the phase and the ETA, a stop request file (it stops after the current frame, or after the
+  running tool returns while encoding) and reuses every valid frame or clip already on disk. It logs a "SLOW" line with
+  the cooling mode when the average of the last 20 frames passes twice that of the first 20. It starts a stage only on an
+  idle GPU; after a crash or a reboot, run the same line again. `--plan` shows what is left, `--smoke` renders two frames
+  of the first stage somewhere else first.
 - The film says what it is: "an expected look made from the notice and the site plan, which may differ from the real
   thing", once near the start and once in the description (see `news-explainer-video`).
