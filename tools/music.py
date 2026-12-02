@@ -17,9 +17,25 @@ and lifted --fx-db over that. Ambience files (tools/sfx_fetch.py gets CC0 ones) 
 --narration lines.json adds a voice-over from a local Qwen3-TTS clone (tools/voice.py), each line on the film's
 clock, with the music and action sounds ducked under it.
 The video stream is copied as it is. The key is never printed.
+
+A narrated film with no cue sheet (a presale or explainer cut: the voice is the film) gets a music bed instead:
+
+    python tools/music.py bed track.mp3 [more.mp3 ...] --film cut_with_voice.mp4 --out beds/ [--under 18] [--preview 45]
+    python -I tools/music.py bed --selftest
+
+One steady, quiet level from start to end, so the pauses between lines are never silent: for each track beds/<name>.wav
+is the track repeated for as long as the film, UNDER LU (18) below the voice's -14 LUFS, with one fixed gain (a ducker
+would pump in the pauses). A commercial track fades out at its end and ends in silence, so the repeat does not start
+from the end: `loop_point` finds where the track begins to die away and, in the stretch before that, the place whose
+beats line up with the track's first four seconds, and each repeat is crossfaded XFADE (2.5) s into the start of the
+track there. A track that rings on to its end has no such place and stops the tool with an error. The film's voice is
+kept as it is: beds/<name>.mp4 is the first --preview seconds (default 45) of --film with that track under it (`MIX`),
+every track at the same loudness, to choose from. Use `bed()` and `MIX` to put the chosen one under the whole film.
+A track must be a licensed one; its credit goes in the description.
 """
 import argparse
 import json
+import math
 import os
 import re
 import subprocess
@@ -89,6 +105,135 @@ def gaps(path, start, dur):
     err = subprocess.run([FF, "-hide_banner", "-ss", f"{start}", "-t", f"{dur}", "-i", path, "-af", "silencedetect=noise=-35dB:d=0.25",
                           "-f", "null", "-"], capture_output=True, text=True).stderr
     return re.findall(r"silence_start: ([\d.]+)", err)
+
+
+UNDER = 18.0  # LU below the voice
+VOICE_LUFS = -14.0  # the voice of a narrated cut (tools/clock.py `level`)
+XFADE = 2.5  # seconds a repeat is crossfaded into the start of the track
+MIX = "amix=inputs=2:normalize=0:duration=first,aresample=192000,alimiter=limit=0.72:attack=2:release=60:level=false,aresample=48000"
+
+
+def loop_point(x, sr=8000, xfade=XFADE):
+    """mono samples x (floats) -> (second the track begins to die away, second to cross over to its start) or None (it rings on to the end).
+
+    A commercial track fades at the end and carries silence, so a plain repeat leaves a hole. The crossing point is
+    searched in the stretch before the fade, where the onsets of the next 4 s correlate best with the first 4 s of the
+    track (after 0.5 s), so the beats line up; on a tie the later one wins (more of the original is used)."""
+    hop = sr // 100  # 10 ms
+    env = [math.sqrt(sum(v * v for v in x[i:i + hop]) / hop) for i in range(0, len(x) - hop + 1, hop)]
+    db = [20 * math.log10(e + 1e-6) for e in env]
+    sm = [sum(db[max(0, i - 25):i + 25]) / len(db[max(0, i - 25):i + 25]) for i in range(len(db))]
+    loud = sorted(d for d in sm if d > -60)
+    if not loud:
+        return None
+    ref = loud[len(loud) // 2] - 4  # more than 4 dB under the track's median is dying away
+    end = max(i for i, d in enumerate(sm) if d >= ref)
+    if len(sm) - end < 60:  # loud to within 0.6 s of the end: leave it alone
+        return None
+    on = [0.0] + [max(0.0, math.log(env[i] + 1e-4) - math.log(env[i - 1] + 1e-4)) for i in range(1, len(env))]
+    L, lead, span = 400, 50, int(xfade * 100)
+    tmpl = on[lead:lead + L]
+    tm = sum(tmpl) / L
+    tmpl = [t - tm for t in tmpl]
+    tn = math.sqrt(sum(t * t for t in tmpl)) or 1.0
+    best = None
+    for s in range(max(lead + L, end - span - 350), end - span + 1):
+        seg = on[s + lead:s + lead + L]
+        if len(seg) < L:
+            break
+        sm_ = sum(seg) / L
+        seg = [v - sm_ for v in seg]
+        c = sum(a * b for a, b in zip(seg, tmpl)) / ((math.sqrt(sum(v * v for v in seg)) or 1.0) * tn)
+        if best is None or c >= best[0] - 1e-9:
+            best = (c, s)
+    return (end / 100, best[1] / 100) if best else None
+
+
+def mono_samples(path, sr=8000):
+    import array
+
+    raw = subprocess.run([FF, "-v", "error", "-i", path, "-ac", "1", "-ar", str(sr), "-f", "f32le", "-"], capture_output=True, check=True).stdout
+    return array.array("f", raw)
+
+
+def bed(track, secs, dst, *, under=UNDER, voice_lufs=VOICE_LUFS, xfade=XFADE, keep_flat=False):
+    """The track repeated for secs seconds at voice_lufs - under LUFS with one fixed gain, written to dst (24-bit wav)."""
+    point = loop_point(mono_samples(track), xfade=xfade)
+    assert point, f"{track}: it does not fade at the end, so there is no point to repeat it from"
+    cut, over = point[1], xfade
+    seams = [cut * k for k in range(1, int((secs - 1e-6) // cut) + 1)]
+    inp, chain, last = ["-i", track], f"[0:a]atrim=0:{cut + over:.2f},asetpts=N/SR/TB[a0]", "a0"
+    for k in range(1, len(seams) + 1):
+        inp += ["-i", track]
+        chain += f";[{k}:a]atrim=0:{cut + over:.2f},asetpts=N/SR/TB[b{k}];[{last}][b{k}]acrossfade=d={over}:c1=qsin:c2=qsin[a{k}]"
+        last = f"a{k}"
+    flat = dst + ".flat.wav"
+    subprocess.run([FF, "-v", "error", "-y", *inp, "-filter_complex", f"{chain};[{last}]atrim=0:{secs:.6f},aresample=48000,aformat=channel_layouts=stereo[o]",
+                    "-map", "[o]", "-c:a", "pcm_s16le", flat], check=True)
+    have = voice.seconds(flat)
+    assert abs(have - secs) < 0.01, (track, have, secs)
+    gain = voice_lufs - under - voice.lufs(flat)
+    subprocess.run([FF, "-v", "error", "-y", "-i", flat, "-af", f"volume={gain:.2f}dB,afade=t=in:d=0.4,afade=t=out:st={secs - 1.5:.3f}:d=1.5",
+                    "-c:a", "pcm_s24le", dst], check=True)
+    if not keep_flat:
+        os.remove(flat)
+    print(f"{os.path.basename(track)}: repeats at {', '.join(f'{x:.2f}' for x in seams)} s, {over} s crossfades, {voice_lufs - under:.0f} LUFS")
+    return dst
+
+
+def bed_selftest():
+    import array
+    import tempfile
+
+    sr = 8000
+    # 24 s of a 120 bpm kick (every 0.5 s) over a hum, dying away from 17 s, silent from 20 s
+    x = array.array("f")
+    for i in range(24 * sr):
+        t = i / sr
+        phase = t % 0.5
+        v = 0.5 * math.sin(2 * math.pi * 60 * phase) * math.exp(-phase * 14) + 0.05 * math.sin(2 * math.pi * 220 * t)
+        v *= 1.0 if t < 17 else max(0.0, 1 - (t - 17) / 3.0) ** 2
+        x.append(v)
+    point = loop_point(x)
+    assert point and 16 < point[0] < 20, point
+    assert abs(point[1] / 0.5 - round(point[1] / 0.5)) < 0.021, point  # the seam is on a beat
+    loud = array.array("f", (0.3 * math.sin(2 * math.pi * 110 * i / sr) for i in range(12 * sr)))
+    assert loop_point(loud) is None  # it rings to the end: no seam is looked for
+    with tempfile.TemporaryDirectory() as tmp:
+        track, out = os.path.join(tmp, "t.wav"), os.path.join(tmp, "bed.wav")
+        subprocess.run([FF, "-v", "error", "-y", "-f", "f32le", "-ar", str(sr), "-ac", "1", "-i", "-", track], input=x.tobytes(), check=True)
+        bed(track, 50.0, out)
+        assert abs(voice.seconds(out) - 50.0) < 0.05 and abs(voice.lufs(out) - (VOICE_LUFS - UNDER)) < 1.0, (voice.seconds(out), voice.lufs(out))
+        # the bed is never silent after its fade-in: the repeats do not carry the track's silent end
+        err = subprocess.run([FF, "-hide_banner", "-i", out, "-af", "silencedetect=noise=-70dB:d=0.5", "-f", "null", "-"], capture_output=True, text=True).stderr
+        assert "silence_start" not in err, err[-300:]
+    print(f"music bed selftest ok: seam at {point[1]:.2f} s, fade from {point[0]:.2f} s")
+
+
+def bed_main(argv):
+    ap = argparse.ArgumentParser(prog="music.py bed", description="a quiet music bed under a narrated film, repeated on the beat")
+    ap.add_argument("tracks", nargs="*")
+    ap.add_argument("--film", help="the cut with its voice (its length sets the bed's; used for the previews)")
+    ap.add_argument("--out", help="folder for beds/<name>.wav and <name>.mp4")
+    ap.add_argument("--under", type=float, default=UNDER, help="LU below the voice (default 18)")
+    ap.add_argument("--voice-lufs", type=float, default=VOICE_LUFS, help="the voice's level in the film (default -14)")
+    ap.add_argument("--xfade", type=float, default=XFADE, help="seconds a repeat is crossfaded (default 2.5)")
+    ap.add_argument("--preview", type=float, default=45.0, help="seconds of film in each preview (default 45)")
+    ap.add_argument("--selftest", action="store_true")
+    a = ap.parse_args(argv)
+    if a.selftest:
+        return bed_selftest()
+    if not (a.tracks and a.film and a.out):
+        ap.error("give at least one track, --film and --out")
+    os.makedirs(a.out, exist_ok=True)
+    total = voice.seconds(a.film)
+    for track in a.tracks:
+        name = os.path.basename(track).split(".")[0]
+        wav = bed(track, total, os.path.join(a.out, name + ".wav"), under=a.under, voice_lufs=a.voice_lufs, xfade=a.xfade)
+        n = min(a.preview, total)
+        subprocess.run([FF, "-v", "error", "-y", "-i", a.film, "-i", wav, "-filter_complex", f"[0:a][1:a]{MIX},atrim=0:{n},afade=t=out:st={n - 1.5}:d=1.5[a]",
+                        "-map", "0:v", "-map", "[a]", "-t", f"{n}", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart",
+                        os.path.join(a.out, name + ".mp4")], check=True)
 
 
 def main():
@@ -173,4 +318,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    if sys.argv[1:2] == ["bed"]:
+        bed_main(sys.argv[2:])
+    else:
+        main()
