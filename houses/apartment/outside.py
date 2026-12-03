@@ -395,20 +395,26 @@ def _distant_tree(batch, x, y, species):
     radius, height, slot, lobes, low = (
         (3.7, 10.0, 6, 6, 0.55), (3.1, 11.2, 4, 6, 0.52),
         (2.13, 11.7, 6, 5, 0.55), (3.25, 8.65, 14, 6, 0.67),
-        (2.8, 9.0, 14, 3, 0.60),
+        (2.8, 9.0, 14, 16, 0.60),
     )[species]
     fork = (x + 0.13, y - 0.09, GROUND + height * 0.39)
     _limb(batch, (x, y, GROUND), fork, 0.25 if species != 2 else 0.19, 0.15)
     _limb(batch, fork, (x - 0.19, y + 0.18, GROUND + height * 0.80), 0.16, 0.055)
-    sides, rings = (7, 3) if species == 4 else (10, 4)
+    sides, rings = (6, 2) if species == 4 else (10, 4)
+    core = 0.42 if species == 4 else 0.62
     _lobe(batch, rng, x - 0.18, y + 0.15, GROUND + height * 0.77,
-          radius * 0.62, radius * 0.58, height * (0.16 if species == 3 else 0.23), slot, sides, rings)
+          radius * core, radius * (core - 0.04), height * (0.16 if species == 3 else 0.23), slot, sides, rings)
     for j in range(lobes - 1):
         t = j * tau / (lobes - 1) + rng.uniform(-0.25, 0.25)
         offset = rng.uniform(0.39, 0.60) * radius
         cx, cy = x + offset * cos(t), y + offset * sin(t)
         h = GROUND + height * (low + rng.uniform(0, 0.19))
         r = radius * rng.uniform(0.43, 0.61)
+        if species == 4:
+            offset = rng.uniform(0.19, 0.74)
+            cx, cy = x + radius * offset * cos(t), y + radius * offset * sin(t)
+            h = GROUND + height * (0.88 - 0.37 * offset + rng.uniform(-0.09, 0.06))
+            r = radius * rng.uniform(0.24, 0.40)
         _lobe(batch, rng, cx, cy, h, r, r * rng.uniform(0.75, 1.04),
               height * rng.uniform(0.095, 0.145) * (1.55 if species == 2 else 1), slot, sides, rings)
         if j in (0, 2, 4):
@@ -426,8 +432,8 @@ def _tree(batch, x, y, species, near):
          (-0.95, -0.25, 6.95, 1.42, 1.25, 1.7, 27), (0.12, 1.1, 7.05, 1.45, 1.4, 1.65, 26)),
         ((0.05, 0.12, 9.8, 0.98, 0.88, 2.1, 33), (-0.21, 0.1, 7.6, 1.09, 1.3, 2.05, 39),
          (0.25, -0.2, 5.6, 1.28, 1.33, 1.6, 36)),
-        ((0.34, -0.35, 9.55, 1.35, 1.22, 0.64, 29), (-0.72, 0.1, 8.1, 2.28, 1.38, 0.65, 39),
-         (0.97, -0.42, 6.4, 2.1, 1.6, 0.57, 36), (-1.75, 0.75, 5.3, 1.48, 1.15, 0.56, 22)),
+        ((0.34, -0.35, 9.37, 1.47, 1.07, 1.06, 29), (-0.61, 0.18, 8.02, 2.38, 1.47, 1.17, 39),
+         (0.79, -0.42, 6.77, 2.23, 1.63, 1.09, 36), (-1.22, 0.62, 5.59, 1.81, 1.27, 0.92, 26)),
         ((0.1, 0.12, 5.52, 1.63, 1.57, 1.38, 37), (-1.2, 0.45, 4.72, 1.18, 1.48, 1.1, 27),
          (1.11, -0.45, 4.55, 1.45, 1.17, 1.04, 27)),
     )[species]
@@ -442,22 +448,32 @@ def _tree(batch, x, y, species, near):
         _limb(batch, elbow, end, 0.06, 0.024)
 
     light = [0.0] * len(batch[0])
+    if species == 3:
+        clouds += ((-0.36, 0.14, 8.73, 1.14, 0.88, 0.75, 12), (0.24, 0.66, 7.42, 1.40, 0.93, 0.77, 16),
+                   (-0.58, -0.45, 6.15, 1.13, 1.01, 0.71, 14))
     for ox, oy, z, rx, ry, rz, count in clouds:
         count = count if near else round(count * 0.78)
         phase = rng.uniform(0, tau)
+        if species == 3:
+            yaw = rng.uniform(0, tau)
+            c, s = cos(yaw), sin(yaw)
         for i in range(count):
             u = 1 - 2 * (i + rng.random()) / count
             t = phase + i * 2.399963 + rng.uniform(-0.32, 0.32)
             r = rng.uniform(0.54, 0.99) * (0.92 + 0.1 * sin(3 * t + u * 4))
             span = sqrt(1 - u * u) * r
             px, py, pz = ox + rx * span * cos(t), oy + ry * span * sin(t), z + rz * u * r
+            if species == 3:
+                dx, dy = px - ox, py - oy
+                px, py = ox + dx * c - dy * s, oy + dx * s + dy * c
+                pz -= 0.52 * span * span
             a = rng.uniform(0.31, 0.49) * (1 if near else 1.08)
             spin = rng.uniform(0, tau)
             points = [(x + px + a * cos(s) * rng.uniform(0.76, 1.16),
                        y + py - a * sin(s) * rng.uniform(0.76, 1.16), GROUND + pz + a * rng.uniform(-0.46, 0.46))
                       for j in range(5) for s in (spin + j * tau / 5,)]
             points.extend((x + px + a * rng.uniform(-0.48, 0.48), y + py + a * rng.uniform(-0.48, 0.48),
-                           GROUND + pz + sign * a * rng.uniform(0.52, 0.96) * (0.65 if species == 3 else 1))
+                            GROUND + pz + sign * a * rng.uniform(0.52, 0.96))
                           for sign in (-1, 1))
             _surface(batch, points, 22 + species,
                      [(i, (i + 1) % 5, 6) for i in range(5)] + [(5, (i + 1) % 5, i) for i in range(5)])
@@ -623,38 +639,50 @@ def _street(G, rng, dx, dy, materials, buildings, templates, contact):
             for sx in (-9.5, 0, 9.5):
                 _plane(batch, px + sx, px + sx + 0.10, py - 5.1, py + 5.1, z + 0.24, 3)
             break
-    detail = hypot(dx, dy) < 265
     contacts = _batch()
-    species_rng = Random(8171 + 31 * dx + dy)
+    tree_rng = Random(8171 + 31 * dx + dy)
 
-    def plant(tx, ty, species, scale, yaw):
+    def plant(tx, ty, species):
         distance = hypot(tx - CENTRE[0], ty - CENTRE[1])
-        if distance <= 350:
-            if not detail:
-                species = species_rng.randrange(5)
-            elif species_rng.random() < 0.18:
-                species = 4
-            key = ("tree", species, distance < 155)
-        else:
-            key = ("tree", 4)
-        _instance(G, templates, key, tx, ty, materials, scale, yaw)
-        _tree_contact(contacts, tx, ty, z + 0.183, scale[0], scale[2], species if len(key) == 3 else None)
+        key = ("tree", species, distance < 155) if distance <= 350 else ("tree", species)
+        size, height = tree_rng.uniform(0.8, 1.2), tree_rng.uniform(0.8, 1.2)
+        _instance(G, templates, key, tx, ty, materials, (size, size, height), tree_rng.uniform(0, tau))
+        _tree_contact(contacts, tx, ty, z + 0.183, size, height, species)
 
-    for i in range(-35, 38, 9):
-        for tx, ty in ((x + i, y + 39.7), (x - 39.7, y + i - 1.8),
-                       (x + i, y - 39.7), (x + 39.7, y + i)):
-            if clear(tx, ty, 3.5, 3.5):
-                size = rng.uniform(0.89, 1.04)
-                species = rng.randrange(4) if detail else 4
-                plant(tx + rng.uniform(-1.3, 1.3), ty, species,
-                      (size, size, rng.uniform(0.83, 1.07)), rng.uniform(0, tau))
-    for i in range(12):
-        tx, ty = x + rng.uniform(-35, 35), y + rng.uniform(-35, 35)
-        if clear(tx, ty, 4.5, 4.5):
-            occupied.append((tx, ty, 2, 2))
-            size = rng.uniform(0.92, 1.11)
-            plant(tx, ty, rng.randrange(4) if detail else 4,
-                  (size, size, rng.uniform(0.90, 1.10)), rng.uniform(0, tau))
+    for along_x, edge, shift in ((True, 39.7, 0), (False, -39.7, -1.8),
+                                 (True, -39.7, 0), (False, 39.7, 0)):
+        row = []
+        for i in range(-35, 38, 9):
+            along = i + shift + tree_rng.uniform(-2.7, 2.7)
+            across = edge + tree_rng.uniform(-0.6, 0.6)
+            tx, ty = (x + along, y + across) if along_x else (x + across, y + along)
+            if clear(tx, ty, 3.5, 3.5) and tree_rng.randrange(7):
+                row.append((tx, ty))
+        species = None
+        while row:
+            species = tree_rng.choice([s for s in range(5) if s != species])
+            count = tree_rng.choice([len(row), *range(4, len(row) - 3)])
+            for tx, ty in row[:count]:
+                plant(tx, ty, species)
+            del row[:count]
+    for _ in range(2):
+        count = tree_rng.randint(3, 7)
+        for _ in range(12):
+            cx, cy = x + tree_rng.uniform(-30, 30), y + tree_rng.uniform(-30, 30)
+            group = []
+            for _ in range(count * 5):
+                angle, radius = tree_rng.uniform(0, tau), tree_rng.uniform(2, 11)
+                tx, ty = cx + radius * cos(angle), cy + radius * sin(angle)
+                if (max(abs(tx - x), abs(ty - y)) <= 35 and clear(tx, ty, 4.5, 4.5)
+                        and all(hypot(tx - gx, ty - gy) >= 4.5 for gx, gy in group)):
+                    group.append((tx, ty))
+                    if len(group) == count:
+                        for gx, gy in group:
+                            occupied.append((gx, gy, 2, 2))
+                            plant(gx, gy, tree_rng.randrange(5))
+                        break
+            if len(group) == count:
+                break
     shrubs = _batch()
     for off in (-36, 35):
         for a in range(-35, 36, 8):
@@ -801,19 +829,30 @@ def add(G):
     park = _batch()
     park_contacts = _batch()
     park_rng = Random(613)
+
+    def park_y(t):
+        return 426 + cy + 13 * sin(t / 125) + 6 * cos(t / 68)
+
     for dx in range(-550, 550, 22):
-        a, b = (cy + 426 + 13 * sin(t / 125) + 6 * cos(t / 68) for t in (dx, dx + 22))
+        a, b = park_y(dx), park_y(dx + 22)
         for l, r, h, slot in ((-29, 52, 0.03, 2), (-13, -10, 0.09, 18),
                               (-3, 30, 0.07, 17), (35, 37, 0.09, 18)):
             z = GROUND + h
             _quad(park, ((cx + dx, a + l, z), (cx + dx, a + r, z),
                          (cx + dx + 22, b + r, z), (cx + dx + 22, b + l, z)), slot)
-        for edge in (-24, 43):
-            for _ in range(park_rng.randrange(1, 4)):
-                size = park_rng.uniform(0.82, 1.15)
-                tx, ty = cx + dx + park_rng.uniform(0, 22), a + edge + park_rng.uniform(-5, 5)
-                _instance(G, templates, ("tree", 4), tx, ty, streets, (size, size, size), park_rng.uniform(0, tau))
-                _tree_contact(park_contacts, tx, ty, GROUND + 0.035, size, size)
+    for edge in (-24, 43):
+        centre = park_rng.uniform(-530, -510)
+        while centre <= 530:
+            count = park_rng.randint(3, 7)
+            gaps = [park_rng.uniform(3.6, 6.0) for _ in range(count - 1)]
+            dx = centre - sum(gaps) / 2
+            for gap in (0, *gaps):
+                dx += gap
+                size, height = park_rng.uniform(0.8, 1.2), park_rng.uniform(0.8, 1.2)
+                tx, ty = cx + dx, park_y(dx) + edge + park_rng.uniform(-4.5, 4.5)
+                _instance(G, templates, ("tree", 4), tx, ty, streets, (size, size, height), park_rng.uniform(0, tau))
+                _tree_contact(park_contacts, tx, ty, GROUND + 0.035, size, height)
+            centre += park_rng.uniform(43, 66)
     _mesh(G, "outside riverside park", park, streets)
     _contacts(G, "outside riverside tree contacts", park_contacts, contact)
     woods = [_material(G, "wooded hillside", (0.027, 0.052, 0.025), 0.03, grass=True)]
