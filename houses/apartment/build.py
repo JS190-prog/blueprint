@@ -1103,15 +1103,16 @@ def pendant(f):
     x, y = f["at"]
     src, mn, mx = model_src("modern_ceiling_lamp_01")
     hgt = mx.z - mn.z
-    place("modern_ceiling_lamp_01", x, y, z=1.62, coll=INTERIOR)
-    cyl("pendant_cord", x, y, 0.004, 1.62 + hgt, H, M["black"], bevel=0.0, coll=INTERIOR)
+    low = 1.82  # the shade's underside: above a standing eye (the film walks at 1.62), or it hangs in every view
+    place("modern_ceiling_lamp_01", x, y, z=low, coll=INTERIOR)
+    cyl("pendant_cord", x, y, 0.004, low + hgt, H, M["black"], bevel=0.0, coll=INTERIOR)
     ld = bpy.data.lights.new("pendant_light", "POINT")
     ld.energy = 35
     ld.color = (1.0, 0.8, 0.58)
     ld.shadow_soft_size = 0.08
     lo = link(bpy.data.objects.new("pendant_light", ld), INTERIOR)
     p = P(x, y)
-    lo.location = (p.x, p.y, 1.62 + 0.08)
+    lo.location = (p.x, p.y, low + 0.08)
 
 
 SOFT = os.environ.get("BLUEPRINT_SOFT", os.path.join(os.path.expanduser("~"), ".blueprint", "soft"))
