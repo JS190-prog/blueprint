@@ -88,7 +88,8 @@ a slow rise and fall, and patchy colour in world space. Wear is the smallest of 
 Then the furniture: a sofa or a bed made of rounded boxes is the first thing that says render. Sew them once with
 `tools/softkit.py --items houses/<house>/plan.json --key furniture --out ~/.blueprint/soft` (cloth on the CPU, a few
 minutes); the apartment's `build.py` uses what it finds there (`BLUEPRINT_SOFT`) and falls back to boxes. And leave
-things out: a board and fruit on the worktop, a photo, a basket.
+things out: a board and fruit on the worktop, a basket. Pictures hang on
+walls: a frame stood on a low cabinet reads as left on the floor from across the room.
 
 ## Building a new house
 

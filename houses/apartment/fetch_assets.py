@@ -13,7 +13,7 @@ UA = {"User-Agent": "plan3d-asset-fetch"}
 MODELS = ["modern_arm_chair_01", "mid_century_lounge_chair", "modern_wooden_cabinet", "coffee_table_round_01",
           "modern_ceiling_lamp_01", "potted_plant_01", "potted_plant_02", "potted_plant_04", "ceramic_vase_01",
           "decorative_book_set_01", "exterior_aircon_unit", "outdoor_table_chair_set_01", "hanging_picture_frame_02",
-          "wooden_cutting_board", "lemon", "food_apple_01", "wooden_bowl_01", "standing_picture_frame_02", "wicker_basket_01"]
+          "wooden_cutting_board", "lemon", "food_apple_01", "wooden_bowl_01", "wicker_basket_01"]
 TEXTURES = ["herringbone_parquet", "marble_01", "wood_floor_deck", "oak_veneer_01", "wool_boucle", "rough_linen",
             "curly_teddy_natural", "long_white_tiles"]
 HDRI = ["kloofendal_48d_partly_cloudy_puresky"]

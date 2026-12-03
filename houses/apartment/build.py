@@ -1119,11 +1119,11 @@ for s_ in (-1, 1):
         bo_ = box(nm_, bx_ - w_ / 2, bx_ + w_ / 2, by_ - 0.11, by_ + 0.11, 0.36 + zz_, 0.36 + zz_ + t_, mat_, bevel=0.002)
         bo_.rotation_euler = (0, s_ * 0.05 if nm_ == "book_pages" else 0.0, -0.5)
         bo_.location.z += 0.004 if nm_ == "book_pages" else 0.0
-# what a kitchen in use has out: a board and lemons by the sink, a bowl of apples; a photo by the television, a basket
+# what a kitchen in use has out: a board and lemons by the sink, a bowl of apples; a basket by the sofa
 for mid_, x_, y_, z_, yaw_ in (("wooden_cutting_board", 9.15, 14.56, 0.9, 8), ("lemon", 8.84, 14.62, 0.9, 40), ("lemon", 8.93, 14.5, 0.9, 200),
                                ("wooden_bowl_01", 10.05, 14.55, 0.9, 0), ("food_apple_01", 10.01, 14.53, 0.925, 0),
                                ("food_apple_01", 10.1, 14.58, 0.925, 130), ("food_apple_01", 10.06, 14.5, 0.93, 250),
-                               ("standing_picture_frame_02", 10.57, 18.35, 0.5, 165), ("wicker_basket_01", 7.5, 16.98, 0.0, 20)):
+                               ("wicker_basket_01", 7.5, 16.98, 0.0, 20)):
     if mid_ in ASSETS:  # fetched since: an older asset folder simply has a barer room
         place(mid_, x_, y_, z=z_, yaw=yaw_)
 
