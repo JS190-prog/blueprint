@@ -121,14 +121,15 @@ def orbit(t):
 
 
 EYE = 1.62
-LAND = V3(9.95, 19.35, EYE)
+LAND = V3(9.92, 19.06, EYE)
 D_P0, D_T0, _ = orbit(T_ORBIT)
 D_P1, D_P2 = V3(9.1, 24.5, 11.0), V3(9.95, 19.8, 3.4)
-D_T1, D_T2, D_T3 = V3(9.4, 18.5, 0.0), V3(9.95, 17.4, 0.7), V3(9.97, 15.2, 1.45)
+D_T1, D_T2, D_T3 = V3(9.4, 18.5, 0.0), V3(9.95, 17.4, 0.7), V3(7.7, 16.55, 1.35)
 
 # up past the coffee table and the dining table to the kitchen, then a turn round to the room
-WALK = [(9.95, 19.35), (10.05, 18.2), (10.06, 17.2), (10.2, 16.4), (10.45, 15.45)]
-END_LOOK = V3(7.0, 19.9, 1.2)  # turned round at the kitchen: the table, the sofa and the sunlit corner window
+WALK = [(9.92, 19.06), (9.92, 17.55), (9.98, 17.03), (10.19, 16.5),
+        (10.24, 15.85), (10.19, 15.43), (10.13, 15.72), (10.22, 16.65)]
+END_LOOK = V3(7.25, 19.8, 1.25)
 
 
 def catmull(pts, n=24):
@@ -200,32 +201,16 @@ def cam_at(t):
     frac, sp = prof(x)
     s = frac * L_WALK
     pos = at_s(s)
-    ahead = at_s(s + 1.1) if s + 1.1 <= L_WALK else at_s(L_WALK) + (at_s(L_WALK) - at_s(L_WALK - 0.3)).normalized() * (s + 1.1 - L_WALK)
-    d = (ahead - pos)
-    d.z = 0
-    d = d.normalized()
     # a glance left at the dining table and the kitchen window on the way up
-    tw = t - T_SETTLE
-    yaw = math.radians(28) * math.exp(-((tw - 1.6) / 0.8) ** 2)
-    d = Matrix.Rotation(yaw, 3, "Z") @ d
-    # from the dive's last look into the walk
-    k0 = smoother(tw / 0.7)
-    d0 = (D_T3 - LAND)
-    d0.z = 0
-    d = d0.normalized().lerp(d, k0).normalized()
-    # at the kitchen, turn left round to the room: the yaw swings counter-clockwise through the dining table to the sofa
-    k1 = smoother((t - (T_WALK_END - 4.0)) / 4.4)
-    yaw_f = math.atan2(d.y, d.x)
-    e = END_LOOK - pos
-    yaw_e = math.atan2(e.y, e.x)
-    while yaw_e < yaw_f:
-        yaw_e += 2 * math.pi
-    while yaw_e - yaw_f > 2 * math.pi:
-        yaw_e -= 2 * math.pi
-    yw = yaw_f + (yaw_e - yaw_f) * k1
-    pitch = -0.087 + ((END_LOOK.z - pos.z) / max(0.1, Vector((e.x, e.y)).length) + 0.087) * k1
+    start = D_T3 - LAND
+    yw = math.radians(hermite([(T_SETTLE, math.degrees(math.atan2(start.y, start.x))),
+                               (17.5, 123), (18.8, 111), (20.1, 117), (20.65, 131),
+                               (21.3, 169), (22.0, 218), (22.75, 232)], t))
+    pitch = hermite([(T_SETTLE, start.z / start.xy.length), (17.5, -0.09), (18.75, -0.10),
+                     (19.45, -0.14), (20.15, -0.16), (21.3, -0.10), (22.0, -0.09), (22.75, -0.09)], t)
     d = Vector((math.cos(yw), math.sin(yw), 0))
     tgt = pos + Vector((d.x, d.y, pitch)) * 3.0
+    tgt = tgt.lerp(END_LOOK, smoother((t - 22.1) / (T_WALK_END - 22.1)))
     # the head of someone walking: up and down once a step, sideways once a stride
     ph = s / STEP
     r = d.cross(Vector((0, 0, 1))).normalized()
@@ -362,6 +347,76 @@ for o in list(G["OUTSIDE"].all_objects):  # the town appears with the room, when
     o.keyframe_insert("hide_render", frame=1)
     o.hide_render = False
     o.keyframe_insert("hide_render", frame=f_inside)
+
+
+def check_camera():
+    nx, ny = 16, 9
+    total = nx * ny
+    lamp_meshes = set(G["_models"]["modern_ceiling_lamp_01"][0].all_objects)
+    plan = G["PLAN"]
+    lamps = [P(*item["at"]) for item in plan["furniture"] if item["type"] == "pendant"]
+    rects = [tuple(r[k] for k in ("x0", "x1", "y0", "y1")) for r in
+             G["WALLS"]["walls"] + [item for item in plan["furniture"] if "x0" in item and item["type"] != "rug"]]
+    rects.append(plan["kitchen"]["run"])
+    origin = P(0, 0)
+    offences = []
+    min_clear, min_lamp = math.inf, math.inf
+    for f in range(f_inside, NF + 1):
+        pos = CAM[f - 1][0]
+        x, y = pos.x - origin.x, origin.y - pos.y
+        clear = min(math.hypot(max(x0 - x, 0, x - x1), max(y0 - y, 0, y - y1)) for x0, x1, y0, y1 in rects)
+        lamp = min((pos.xy - p).length for p in lamps)
+        min_clear, min_lamp = min(min_clear, clear), min(min_lamp, lamp)
+        if clear < 0.45 or lamp < 0.9:
+            offences.append(f"{T(f):.2f}s clearance {clear:.3f}m, pendant {lamp:.3f}m")
+
+    peak = [0, 0, 0]
+    saved_frame = scene.frame_current
+    settled = False
+    for f in range(f_inside, NF + 1, 6):
+        if not settled:
+            scene.frame_set(f)
+            dg = bpy.context.evaluated_depsgraph_get()
+            tr, br, bl, tl = cd.view_frame(scene=scene)
+            settled = T(f) >= T_DIVE
+        pos, q, _, _ = CAM[f - 1]
+        hits = [0, 0, 0]
+        edge = [False, False, False]
+        tv_face_on = True
+        for i in range(nx):
+            u = (i + 0.5) / nx
+            top, bottom = tl.lerp(tr, u), bl.lerp(br, u)
+            for j in range(ny):
+                ray = q @ top.lerp(bottom, (j + 0.5) / ny).normalized()
+                hit, at, normal, _, obj, matrix = scene.ray_cast(dg, pos, ray)
+                if not hit:
+                    continue
+                hits[0] += (at - pos).length < 0.8
+                if obj.name.startswith("pendant") or obj in lamp_meshes:
+                    k = 1
+                elif obj.name.split(".")[0] == "tv_picture":
+                    k = 2
+                    if not hits[k]:
+                        centre = matrix @ ((Vector(obj.bound_box[0]) + Vector(obj.bound_box[6])) / 2)
+                        tv_face_on = abs(normal.dot((pos - centre).normalized())) >= math.cos(math.pi / 4)
+                else:
+                    continue
+                hits[k] += 1
+                edge[k] |= i in (0, nx - 1) or j in (0, ny - 1)
+        near, pendant, tv = (n / total for n in hits)
+        peak = [max(a, b) for a, b in zip(peak, (near, pendant, tv))]
+        # The pendant hangs at eye height: walking past, it crosses the frame whole or leaves by a corner, and only
+        # a lamp filling the view is a fault. Looking down to avoid it tilted every wall (tried, dropped).
+        if near > 0.35 or pendant > 0.10 or (tv > 0.04 and (edge[2] or not tv_face_on)):
+            offences.append(f"{T(f):.2f}s near {near:.1%}, pendant {pendant:.1%}, TV {tv:.1%}")
+    scene.frame_set(saved_frame)
+    print(f"CAMERA CHECK: {len(offences)} offences; peak near {peak[0]:.1%}, pendant {peak[1]:.1%}, TV {peak[2]:.1%}; "
+          f"minimum clearance {min_clear:.3f}m, pendant distance {min_lamp:.3f}m")
+    for offence in offences:
+        print(f"  {offence}")
+
+
+check_camera()
 
 # ---------------------------------------------------------------- timeline for the sound
 steps = []
