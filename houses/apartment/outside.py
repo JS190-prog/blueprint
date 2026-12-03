@@ -724,25 +724,6 @@ def _instance(G, templates, key, x, y, materials, scale=(1, 1, 1), yaw=0):
                 _distant_tree(batch, x, y, key[1])
             else:
                 light = _tree(batch, x, y, key[1], key[2])
-        elif key[0] in ("bus", "van"):
-            bus = key[0] == "bus"
-            half, width, top = (5.25, 1.26, 3.18) if bus else (2.55, 1.02, 2.32)
-            for axle in (-half * 0.62, half * 0.67):
-                for side in (-1, 1):
-                    wx = x + side * (width - 0.15)
-                    _box(batch, wx - 0.19, wx + 0.19, y + axle - 0.39, y + axle + 0.39,
-                         GROUND, GROUND + 0.73, 5)
-            _box(batch, x - width, x + width, y - half, y + half, GROUND + 0.45, GROUND + top,
-                 19 if bus else 8 + key[1])
-            _box(batch, x - width - 0.02, x + width + 0.02, y - half - 0.025, y - half + 1.23,
-                 GROUND + top - 0.91, GROUND + top - 0.15, 7)
-            if bus:
-                for i in range(5):
-                    a = y - half + 1.46 + 1.64 * i
-                    _box(batch, x - width - 0.02, x + width + 0.02, a, a + 1.43,
-                         GROUND + 1.73, GROUND + 2.94, 7)
-                _box(batch, x - width + 0.25, x + width - 0.25, y - 1.03, y + 1.68,
-                     GROUND + top, GROUND + top + 0.21, 9)
         elif kit is None:
             _car(batch, x, y, 8 + key[1], key[1])
         obj = _mesh(G, f"outside {key[0]} {key[1]}", batch, materials, origin=(x, y))
@@ -816,11 +797,7 @@ def _street(G, rng, dx, dy, materials, buildings, templates, contact):
         _box(batch, px - 2.9, px + 2.9, py - 0.86, py - 0.82, z + 0.65, z + 2.7, 7)
         _box(batch, px - 2.3, px + 1.75, py - 0.77, py - 0.24, z + 0.60, z + 0.73, 5)
         _box(batch, px + 2.15, px + 2.78, py - 0.75, py - 0.67, z + 0.79, z + 2.49, 19)
-        vehicle = "bus" if dx in (-4, -104) else "van"
-        _instance(G, templates, (vehicle, 0), px, y + 44.9, materials, yaw=tau / 4)
         _instance(G, templates, ("car", 2), x - 16, y + 47.8, materials, yaw=-tau / 4)
-        length, width = (5.50, 1.51) if vehicle == "bus" else (2.80, 1.26)
-        _patch(batch, px + 0.18, y + 44.78, z + 0.034, length, width, 1, 0, 21)
         _patch(batch, x - 15.82, y + 47.68, z + 0.034, 2.34, 1.10, 1, 0, 21)
     for i in range(7):
         for sign in (-1, 1):
