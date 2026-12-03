@@ -86,6 +86,13 @@ def _material(G, name, colour, haze=0.0, foliage=False, grass=False, canopy=Fals
         links.new(noise.outputs["Fac"], grain.inputs[2])
         links.new(grain.outputs[0], nodes["Principled BSDF"].inputs["Base Color"])
     if haze:
+        _haze(G, mat)
+    return mat
+
+
+def _haze(G, mat):
+    """Air between the flat and the surface: the further off, the more of the horizon's colour."""
+    if True:
         nodes, links = mat.node_tree.nodes, mat.node_tree.links
         air = nodes.new("ShaderNodeEmission")
         air.inputs["Color"].default_value = (*HAZE, 1)
@@ -111,7 +118,93 @@ def _material(G, name, colour, haze=0.0, foliage=False, grass=False, canopy=Fals
         links.new(nodes["Principled BSDF"].outputs[0], mix.inputs[1])
         links.new(air.outputs[0], mix.inputs[2])
         links.new(mix.outputs[0], nodes["Material Output"].inputs["Surface"])
-    return mat
+    return mix
+
+
+# Photo-scanned trees (fetch_assets.py TREES) stand in for the modelled ones near the flat, by species.
+SCANNED = ("jacaranda_tree", "jacaranda_tree", "island_tree_02", "pine_sapling_small", "fir_sapling")
+_scans = {}
+
+
+def _scanned(G, species):
+    """The scanned tree for a species, stood on its trunk and sized to it; None when the asset is not on disk."""
+    name = SCANNED[species]
+    if name not in _scans:
+        _scans[name] = _scan_mesh(G, name)
+    mesh = _scans[name]
+    if mesh is None:
+        return None
+    key = (name, species)
+    if key not in _scans:
+        bpy = G["bpy"]
+        radius, height = TREE_SIZES[species]
+        w, h = mesh["blueprint_size"]
+        # one scale for both: a spreading tree fitted to the height alone would stand in the road
+        k = sqrt((height / h) * (2 * radius / w)) * (1.18 if species < 2 else 1.0)
+        obj = bpy.data.objects.new(f"outside tree scan {species}", mesh)
+        obj["blueprint_fit"] = k
+        _scans[key] = obj
+    return _scans[key]
+
+
+def _scan_mesh(G, name):
+    bpy, Vector, Matrix = G["bpy"], G["Vector"], G["Matrix"]
+    path = G["ASSETS"].get(name)
+    if not isinstance(path, str) or not G["os"].path.exists(path):
+        return None
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=path)
+    new = [o for o in bpy.data.objects if o not in before]
+    bpy.context.view_layer.update()
+    # saplings come several to a file: the tallest one
+    obj = max((o for o in new if o.type == "MESH"), key=lambda o: o.dimensions.z)
+    mesh = obj.data
+    mesh.transform(obj.matrix_world)
+    for o in new:
+        bpy.data.objects.remove(o)
+    n = len(mesh.vertices)
+    co = [0.0] * (3 * n)
+    mesh.vertices.foreach_get("co", co)
+    xs, ys, zs = co[0::3], co[1::3], co[2::3]
+    z0, z1 = min(zs), max(zs)
+    foot = [i for i in range(n) if zs[i] < z0 + 0.03 * (z1 - z0)]
+    cx, cy = sum(xs[i] for i in foot) / len(foot), sum(ys[i] for i in foot) / len(foot)
+    mesh.transform(Matrix.Translation((-cx, -cy, -z0)))
+    mesh["blueprint_size"] = (max(max(xs) - min(xs), max(ys) - min(ys)), z1 - z0)
+    for mat in mesh.materials:
+        nodes, links = mat.node_tree.nodes, mat.node_tree.links
+        bsdf = nodes["Principled BSDF"]
+        bsdf.inputs["Specular IOR Level"].default_value = 0.0
+        colour = bsdf.inputs["Base Color"]
+        if colour.is_linked:  # scanned greens are pale for a room's exposure
+            source = colour.links[0].from_socket
+            dim = nodes.new("ShaderNodeMixRGB")
+            dim.blend_type = "MULTIPLY"
+            dim.inputs[0].default_value = 1
+            dim.inputs[2].default_value = (0.50, 0.56, 0.46, 1)
+            tint = nodes.new("ShaderNodeMixRGB")  # no two trees the same green
+            tint.inputs[1].default_value = (0.78, 0.92, 0.86, 1)
+            tint.inputs[2].default_value = (1.12, 1.02, 0.74, 1)
+            links.new(nodes.new("ShaderNodeObjectInfo").outputs["Random"], tint.inputs[0])
+            vary = nodes.new("ShaderNodeMixRGB")
+            vary.blend_type = "MULTIPLY"
+            vary.inputs[0].default_value = 1
+            links.new(source, dim.inputs[1])
+            links.new(dim.outputs[0], vary.inputs[1])
+            links.new(tint.outputs[0], vary.inputs[2])
+            links.new(vary.outputs[0], colour)
+        alpha = bsdf.inputs["Alpha"]
+        cut = alpha.links[0].from_socket if alpha.is_linked else None
+        if cut is not None:
+            links.remove(alpha.links[0])
+        mix = _haze(G, mat)
+        if cut is not None:  # leaf cards: the haze must not fill in what the leaf's alpha cuts away
+            clear = nodes.new("ShaderNodeMixShader")
+            links.new(cut, clear.inputs[0])
+            links.new(nodes.new("ShaderNodeBsdfTransparent").outputs[0], clear.inputs[1])
+            links.new(mix.outputs[0], clear.inputs[2])
+            links.new(clear.outputs[0], nodes["Material Output"].inputs["Surface"])
+    return mesh
 
 
 def _land(G):
@@ -483,7 +576,54 @@ def _tree(batch, x, y, species, near):
     return light
 
 
+def _car(batch, x, y, paint, kind):
+    """A saloon, a hatchback or an SUV seen from a tower: a body with a bonnet and a boot, a glazed cabin that leans
+    in, four wheels. Boxes read as boxes even at 200 m; the leaning glass is what says car."""
+    half, belt, roof, nose, tail = ((2.25, 0.86, 1.43, 1.05, 0.75), (2.0, 0.88, 1.50, 0.95, 0.12),
+                                    (2.35, 1.02, 1.74, 1.05, 0.15))[kind % 3]
+    w = 0.90
+    # the body's side profile, front at +y: sill, nose, bonnet, belt line, boot, tail
+    side = ((-half, 0.34), (half, 0.34), (half, 0.62), (half - 0.12, belt - 0.14), (half - nose, belt),
+            (-half + tail, belt), (-half + 0.04, belt - 0.10), (-half, 0.60))
+    n = len(side)
+    points = [(x + sx * w, y + a, GROUND + z) for sx in (-1, 1) for a, z in side]
+    faces = [tuple(range(n - 1, -1, -1)), tuple(range(n, 2 * n))]
+    faces += [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)]
+    _surface(batch, points, paint, faces)
+    # the cabin: a windscreen and a rear window that lean, sides that lean in a little, a painted roof
+    a0, a1 = -half + tail + 0.05, half - nose - 0.05
+    b0, b1 = a0 + (0.18 if kind % 3 else 0.55), a1 - 0.62
+    low = [(x - w + 0.04, y + a0, GROUND + belt), (x + w - 0.04, y + a0, GROUND + belt),
+           (x + w - 0.04, y + a1, GROUND + belt), (x - w + 0.04, y + a1, GROUND + belt)]
+    top = [(x - w + 0.20, y + b0, GROUND + roof), (x + w - 0.20, y + b0, GROUND + roof),
+           (x + w - 0.20, y + b1, GROUND + roof), (x - w + 0.20, y + b1, GROUND + roof)]
+    _surface(batch, low + top, 7, [(i, (i + 1) % 4, 4 + (i + 1) % 4, 4 + i) for i in range(4)])
+    _surface(batch, [(px, py, pz + 0.012) for px, py, pz in top], paint, [(0, 1, 2, 3)])
+    for axle in (-half + 0.78, half - 0.82):
+        for sx in (-1, 1):
+            rim = [(x + sx * (w + 0.02 - d), y + axle + 0.33 * cos(i * tau / 10), GROUND + 0.33 + 0.33 * sin(i * tau / 10))
+                   for d in (0, 0.22) for i in range(10)]
+            _surface(batch, rim, 5, [tuple(range(10)), tuple(range(19, 9, -1))] +
+                     [(i, (i + 1) % 10, 10 + (i + 1) % 10, 10 + i) for i in range(10)])
+
+
 def _instance(G, templates, key, x, y, materials, scale=(1, 1, 1), yaw=0):
+    scan = _scanned(G, key[1]) if key[0] == "tree" and len(key) == 3 else None
+    if scan is not None:
+        if scan.users_collection:
+            obj = scan.copy()
+        else:
+            obj = scan
+            for flag in ("visible_shadow", "visible_diffuse", "visible_glossy", "visible_transmission",
+                         "visible_volume_scatter"):
+                setattr(obj, flag, False)
+        G["OUTSIDE"].objects.link(obj)
+        k = scan["blueprint_fit"]
+        p = G["P"](x, y)
+        obj.scale = (scale[0] * k, scale[1] * k, scale[2] * k)
+        obj.location = (p.x, p.y, GROUND)
+        obj.rotation_euler.z = yaw
+        return obj
     if key not in templates:
         batch = _batch()
         if key[0] == "tree":
@@ -511,12 +651,7 @@ def _instance(G, templates, key, x, y, materials, scale=(1, 1, 1), yaw=0):
                 _box(batch, x - width + 0.25, x + width - 0.25, y - 1.03, y + 1.68,
                      GROUND + top, GROUND + top + 0.21, 9)
         else:
-            for axle in (-1.35, 1.35):
-                _box(batch, x - 0.94, x + 0.94, y + axle - 0.25, y + axle + 0.25,
-                     GROUND, GROUND + 0.48, 5)
-            _box(batch, x - 0.90, x + 0.90, y - 2.15, y + 2.15, GROUND + 0.25, GROUND + 1.1, 8 + key[1])
-            _box(batch, x - 0.77, x + 0.77, y - 1.20, y + 1.15, GROUND + 1.1, GROUND + 1.65, 7)
-            _plane(batch, x - 0.70, x + 0.70, y - 0.80, y + 0.55, GROUND + 1.66, 8 + key[1])
+            _car(batch, x, y, 8 + key[1], key[1])
         obj = _mesh(G, f"outside {key[0]} {key[1]}", batch, materials, origin=(x, y))
         if key[0] == "tree":
             if len(key) == 3:
@@ -920,7 +1055,11 @@ def check(G):
         return ["outside collection missing from ROOT"]
     G["bpy"].context.view_layer.update()  # copies placed by location have a stale matrix_world until this
     obj_set = set(coll.objects)
-    faces = sum(len(obj.data.polygons) for obj in obj_set)
+    # scanned trees are instances of a few heavy meshes: count those once, everything else per object
+    scans = {obj.data for obj in obj_set if obj.name.startswith("outside tree scan")}
+    faces = sum(len(obj.data.polygons) for obj in obj_set if obj.data not in scans)
+    if sum(len(mesh.polygons) for mesh in scans) > 8000000:
+        problems.append("scanned tree meshes exceed 8,000,000 faces")
     if faces > 1200000:
         problems.append(f"outside mesh budget exceeded: {faces} faces")
     if any(name not in G["SHOT"] for name in ("outside_straight", "outside_bedroom", "outside_trees")):

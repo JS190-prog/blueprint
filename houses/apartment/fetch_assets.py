@@ -15,6 +15,8 @@ MODELS = ["modern_arm_chair_01", "mid_century_lounge_chair", "modern_wooden_cabi
           "modern_ceiling_lamp_01", "potted_plant_01", "potted_plant_02", "potted_plant_04", "ceramic_vase_01",
           "decorative_book_set_01", "exterior_aircon_unit", "outdoor_table_chair_set_01", "hanging_picture_frame_02",
           "wooden_cutting_board", "lemon", "food_apple_01", "wooden_bowl_01", "wicker_basket_01"]
+# scanned trees for the town outside the windows, at 1k: they are seen from 60 m and more
+TREES = ["jacaranda_tree", "island_tree_02", "fir_sapling", "pine_sapling_small"]
 TEXTURES = ["herringbone_parquet", "marble_01", "wood_floor_deck", "oak_veneer_01", "wool_boucle", "rough_linen",
             "curly_teddy_natural", "long_white_tiles"]
 HDRI = ["kloofendal_48d_partly_cloudy_puresky"]
@@ -36,8 +38,8 @@ def files(i):
 
 manifest = os.path.join(ROOT, "assets.json")
 meta = json.load(open(manifest)) if os.path.exists(manifest) else {}
-for i in MODELS:
-    f = files(i).get("gltf", {}).get("2k", {}).get("gltf")
+for i in MODELS + TREES:
+    f = files(i).get("gltf", {}).get("1k" if i in TREES else "2k", {}).get("gltf")
     if not f:
         print("model", i, "has no glTF, skipped")
         continue
