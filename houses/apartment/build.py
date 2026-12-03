@@ -23,6 +23,175 @@ from mathutils import Matrix, Vector
 HERE = os.path.dirname(os.path.abspath(__file__))
 PLAN = json.load(open(os.path.join(HERE, "plan.json")))
 WALLS = json.load(open(os.path.join(HERE, "walls.json")))
+
+
+def snap(o, walls=None):
+    """Fit an opening to the wall gap it sits in: its ends to the wall ends, its band to the wall's thickness."""
+    ax = o.get("axis") or ("x" if o["x1"] - o["x0"] >= o["y1"] - o["y0"] else "y")
+    lo, hi = ("x0", "x1") if ax == "x" else ("y0", "y1")
+    b0, b1 = ("y0", "y1") if ax == "x" else ("x0", "x1")
+    left, right, bands = [], [], []
+    for w in WALLS["walls"] if walls is None else walls:
+        ov = min(w[b1], o[b1]) - max(w[b0], o[b0])
+        if ov < 0.5 * (o[b1] - o[b0]) or w[b1] - w[b0] > 0.75:
+            continue
+        if abs(w[hi] - o[lo]) < 0.2:
+            left.append(w)
+        if abs(w[lo] - o[hi]) < 0.2:
+            right.append(w)
+    r = dict(o, axis=ax)
+    if left:
+        r[lo] = max(w[hi] for w in left)
+    if right:
+        r[hi] = min(w[lo] for w in right)
+    for w in left + right:
+        bands.append((w[b0], w[b1]))
+    if bands:
+        bands.sort(key=lambda t: t[1] - t[0])
+        r[b0], r[b1] = bands[len(bands) // 2]
+    return r
+
+
+def wall_neighbours(walls, axis):
+    lo, hi = axis + "0", axis + "1"
+    side = "y" if axis == "x" else "x"
+    b0, b1 = side + "0", side + "1"
+    for i, a in enumerate(walls):
+        for j, b in enumerate(walls):
+            if i == j:
+                continue
+            gap = b[lo] - a[hi]
+            if not -1e-8 <= gap < 0.025 - 1e-8:
+                continue
+            if min(a[b1], b[b1]) <= max(a[b0], b[b0]) + 1e-8:
+                continue
+            if min(abs(a[k] - b[k]) for k in (b0, b1)) < 0.08 - 1e-8:
+                yield i, j, gap
+
+
+def wall_face_runs(walls, axis, face):
+    lo, hi = axis + "0", axis + "1"
+    pairs = list(wall_neighbours(walls, axis))
+    groups = [{i} for i in range(len(walls))]
+    for i, j, gap in pairs:
+        if abs(walls[i][face] - walls[j][face]) < 1e-8:
+            group = groups[i] | groups[j]
+            for k in group:
+                groups[k] = group
+    runs = {tuple(sorted(g)) for g in groups}
+    return pairs, [(g, sum(walls[i][hi] - walls[i][lo] for i in g)) for g in sorted(runs)]
+
+
+def wall_noise(walls):
+    steps, gaps = set(), set()
+    for axis, side in (("x", "y"), ("y", "x")):
+        for face in (side + "0", side + "1"):
+            pairs, runs = wall_face_runs(walls, axis, face)
+            lengths = {i: length for group, length in runs for i in group}
+            for i, j, gap in pairs:
+                if gap > 1e-8:
+                    gaps.add((axis, i, j))
+                a, b = walls[i], walls[j]
+                if max(a[side + "1"] - a[side + "0"], b[side + "1"] - b[side + "0"]) > 0.75:
+                    continue
+                if 1e-8 < abs(a[face] - b[face]) < 0.08 - 1e-8 and min(lengths[i], lengths[j]) < 0.25 - 1e-8:
+                    steps.add((axis, face, i, j))
+    return len(steps), len(gaps), len(walls)
+
+
+def clean_walls(source, openings=()):
+    walls = [dict(r) for r in source]
+    origins = [{i} for i in range(len(source))]
+    before = wall_noise(walls)
+    fitted = [snap(o, source) for o in openings]
+
+    def openings_unchanged(candidate):
+        return all(all(abs(snap(o, candidate)[k] - original[k]) <= 0.01 + 1e-8 for k in ("x0", "x1", "y0", "y1"))
+                   for o, original in zip(openings, fitted))
+
+    for iteration in range(len(source) * 4):
+        changed = False
+        for axis, side in (("y", "x"), ("x", "y")):
+            lo, hi = axis + "0", axis + "1"
+            for i, j, gap in list(wall_neighbours(walls, axis)):
+                if gap > 1e-8:
+                    a, b = walls[i][hi], walls[j][lo]
+                    joints = (b, a) if walls[i][hi] - walls[i][lo] < walls[j][hi] - walls[j][lo] else (a, b)
+                    for joint in joints:
+                        walls[i][hi] = walls[j][lo] = joint
+                        if openings_unchanged(walls):
+                            changed = True
+                            break
+                        walls[i][hi], walls[j][lo] = a, b
+            for face in (side + "0", side + "1"):
+                pairs, runs = wall_face_runs(walls, axis, face)
+                for group, length in sorted(runs, key=lambda r: r[1]):
+                    if length >= 0.25 - 1e-8:
+                        continue
+                    if any(walls[i][side + "1"] - walls[i][side + "0"] > 0.75 for i in group):
+                        continue
+                    neighbours = {j if i in group else i for i, j, gap in pairs if (i in group) != (j in group)}
+                    candidates = []
+                    for other, weight in runs:
+                        if not neighbours.intersection(other) or (weight, walls[other[0]][face]) <= (length, walls[group[0]][face]):
+                            continue
+                        value = walls[other[0]][face]
+                        if not all(abs(walls[i][face] - value) < 0.08 - 1e-8 for i in group):
+                            continue
+                        if not all(abs(source[k][face] - value) < 0.08 - 1e-8 for i in group for k in origins[i]):
+                            continue
+                        if not all(walls[i][side + "0"] < value if face.endswith("1") else value < walls[i][side + "1"] for i in group):
+                            continue
+                        candidates.append((weight, value))
+                    if candidates:
+                        value = max(candidates)[1]
+                        previous = {i: walls[i][face] for i in group}
+                        for i in group:
+                            walls[i][face] = value
+                        if openings_unchanged(walls):
+                            changed = True
+                        else:
+                            for i in group:
+                                walls[i][face] = previous[i]
+            for i, j, gap in list(wall_neighbours(walls, axis)):
+                if abs(gap) < 1e-8 and all(walls[i][side + end] == walls[j][side + end] for end in ("0", "1")):
+                    candidate = [dict(r) for r in walls]
+                    candidate[i][hi] = candidate[j][hi]
+                    candidate.pop(j)
+                    if not openings_unchanged(candidate):
+                        continue
+                    walls[i][hi] = walls[j][hi]
+                    origins[i] |= origins[j]
+                    walls.pop(j)
+                    origins.pop(j)
+                    changed = True
+                    break
+        if not changed:
+            break
+    after = wall_noise(walls)
+    assert after[:2] == (0, 0), ("wall tracing noise remains", before, after)
+    assert openings_unchanged(walls), "opening moved"
+    for r, group in zip(walls, origins):
+        for face in ("x0", "x1", "y0", "y1"):
+            original = (min if face.endswith("0") else max)(source[i][face] for i in group)
+            assert abs(r[face] - original) <= 0.08 + 1e-8, ("wall face moved", face, original, r)
+    for axis in ("x", "y"):
+        groups = [{i} for i in range(len(source))]
+        for i, j, gap in wall_neighbours(source, axis):
+            group = groups[i] | groups[j]
+            for k in group:
+                groups[k] = group
+        for group in {tuple(sorted(g)) for g in groups if len(g) > 1}:
+            lo, hi = axis + "0", axis + "1"
+            original = max(source[i][hi] for i in group) - min(source[i][lo] for i in group)
+            cleaned = [r for r, members in zip(walls, origins) if members.intersection(group)]
+            length = max(r[hi] for r in cleaned) - min(r[lo] for r in cleaned)
+            assert abs(length - original) <= 0.025 + 1e-8, ("wall length changed", axis, original, length)
+    return walls, before, after
+
+
+RAW_WALLS = WALLS["walls"]
+WALLS["walls"], WALL_NOISE_BEFORE, WALL_NOISE_AFTER = clean_walls(RAW_WALLS, PLAN["openings"])
 ASSETS = json.load(open(os.path.join(os.environ.get("BLUEPRINT_ASSETS", os.path.join(os.path.expanduser("~"), ".blueprint", "polyhaven")), "assets.json")))
 OUT = os.path.join(os.environ.get("BLUEPRINT_OUT", "blueprint-out"), "apartment")
 os.makedirs(OUT, exist_ok=True)
@@ -45,6 +214,8 @@ SHOTS = SHOTS or ["dollhouse", "living"]
 SAMPLES = int(OPTS.get("samples", 256))
 RES = tuple(map(int, str(OPTS.get("res", "1920x1080")).split("x")))
 FILM = bool(OPTS.get("film"))  # film.py: walls in blocks, floor in tiles, the plan sheet as ground, no stills
+if OPTS.get("check"):
+    print(f"CHECK walls: steps/gaps/strips {WALL_NOISE_BEFORE} -> {WALL_NOISE_AFTER}")
 
 H = PLAN["height"]
 DOOR = PLAN["door_head"]
@@ -586,33 +757,6 @@ else:
 STAGE[0] = "floor"
 for f in PLAN["floors"]:
     box("floor_" + f["name"], f["x0"], f["x1"], f["y0"], f["y1"], 0.0, 0.006, M[f["material"]], bevel=0.001)
-
-
-def snap(o):
-    """Fit an opening to the wall gap it sits in: its ends to the wall ends, its band to the wall's thickness."""
-    ax = o.get("axis") or ("x" if o["x1"] - o["x0"] >= o["y1"] - o["y0"] else "y")
-    lo, hi = ("x0", "x1") if ax == "x" else ("y0", "y1")
-    b0, b1 = ("y0", "y1") if ax == "x" else ("x0", "x1")
-    left, right, bands = [], [], []
-    for w in WALLS["walls"]:
-        ov = min(w[b1], o[b1]) - max(w[b0], o[b0])
-        if ov < 0.5 * (o[b1] - o[b0]) or w[b1] - w[b0] > 0.75:
-            continue
-        if abs(w[hi] - o[lo]) < 0.2:
-            left.append(w)
-        if abs(w[lo] - o[hi]) < 0.2:
-            right.append(w)
-    r = dict(o, axis=ax)
-    if left:
-        r[lo] = max(w[hi] for w in left)
-    if right:
-        r[hi] = min(w[lo] for w in right)
-    for w in left + right:
-        bands.append((w[b0], w[b1]))
-    if bands:
-        bands.sort(key=lambda t: t[1] - t[0])
-        r[b0], r[b1] = bands[len(bands) // 2]
-    return r
 
 
 def frame_member(ax, a0, a1, c, z0, z1, d=0.06, depth=0.07):
