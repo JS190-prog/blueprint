@@ -5,7 +5,7 @@ Materials and the decor models are CC0 from Poly Haven (fetch_assets.py); sofa, 
 and bathroom fittings are modelled here. Daylight is a sky HDRI plus a low south-west sun through the windows.
 
 Run:
-  blender -b --factory-startup -P houses/apartment/build.py -- dollhouse living --samples 256 --res 1920x1080
+  blender -b --factory-startup -P houses/apartment/build.py -- dollhouse living --samples 256 --res 1920x1080      (shots: dollhouse living living_b bedroom)
 Stills land in blueprint-out/apartment/render_<shot>.png; --blend also saves the scene there.
 """
 import json
@@ -275,6 +275,84 @@ M = {
     "art2": principled("art_print_2", (0.18, 0.22, 0.24), 0.8),
     "shade": principled("lamp_shade", (0.95, 0.92, 0.86), 0.8, emission=(1.0, 0.78, 0.52), estr=0.0),
 }
+
+
+def screen(name):
+    """A television left on: slow soft colour, a nature film out of focus. It drifts with the frame number, so a
+    still has it and a film has it moving, with nothing to key."""
+    m = principled(name, (0.006, 0.006, 0.007), 0.12)
+    N, L = m.node_tree.nodes, m.node_tree.links
+    tc = N.new("ShaderNodeTexCoord")
+    no = N.new("ShaderNodeTexNoise")
+    no.noise_dimensions = "4D"
+    no.inputs["Scale"].default_value = 2.2
+    no.inputs["Detail"].default_value = 1.0
+    no.inputs["W"].driver_add("default_value").driver.expression = "frame / 60"
+    L.new(tc.outputs["Object"], no.inputs["Vector"])
+    ramp = N.new("ShaderNodeValToRGB")
+    for el, pos, col in zip(ramp.color_ramp.elements, (0.35, 0.68), ((0.02, 0.09, 0.13, 1), (0.8, 0.62, 0.4, 1))):
+        el.position, el.color = pos, col
+    mid = ramp.color_ramp.elements.new(0.5)
+    mid.color = (0.1, 0.24, 0.1, 1)
+    L.new(no.outputs[0], ramp.inputs[0])
+    b = N["Principled BSDF"]
+    L.new(ramp.outputs["Color"], b.inputs["Emission Color"])
+    inp(b, "Emission Strength", 2.5)
+    return m
+
+
+def steam_mat():
+    """A wisp over a hot cup: thin in the middle of its box, gone at the top and the sides, rising with the frames."""
+    m = bpy.data.materials.new("steam")
+    m.use_nodes = True
+    N, L = m.node_tree.nodes, m.node_tree.links
+    N.remove(N["Principled BSDF"])
+    tc = N.new("ShaderNodeTexCoord")
+    mp = N.new("ShaderNodeMapping")
+    mp.inputs["Scale"].default_value = (22, 22, 8)
+    mp.inputs["Location"].driver_add("default_value", 2).driver.expression = "-frame / 45"
+    L.new(tc.outputs["Object"], mp.inputs["Vector"])
+    no = N.new("ShaderNodeTexNoise")
+    no.inputs["Scale"].default_value = 1.0
+    no.inputs["Detail"].default_value = 3.0
+    L.new(mp.outputs["Vector"], no.inputs["Vector"])
+    xyz = N.new("ShaderNodeSeparateXYZ")
+    L.new(tc.outputs["Object"], xyz.inputs[0])
+
+    def rng(src, a, b_):  # a -> 0, b_ -> 1, clamped
+        r = N.new("ShaderNodeMapRange")
+        for i_, v_ in ((1, a), (2, b_), (3, 0.0), (4, 1.0)):
+            r.inputs[i_].default_value = v_
+        L.new(src, r.inputs[0])
+        return r.outputs[0]
+
+    def mul(a, b_):
+        k = N.new("ShaderNodeMath")
+        k.operation = "MULTIPLY"
+        L.new(a, k.inputs[0])
+        if isinstance(b_, float):
+            k.inputs[1].default_value = b_
+        else:
+            L.new(b_, k.inputs[1])
+        return k.outputs[0]
+
+    flat = N.new("ShaderNodeVectorMath")
+    flat.operation = "MULTIPLY"
+    flat.inputs[1].default_value = (1, 1, 0)
+    L.new(tc.outputs["Object"], flat.inputs[0])
+    rad = N.new("ShaderNodeVectorMath")
+    rad.operation = "LENGTH"
+    L.new(flat.outputs["Vector"], rad.inputs[0])
+    dens = mul(mul(mul(rng(no.outputs[0], 0.48, 0.7), rng(xyz.outputs["Z"], 0.12, -0.12)), rng(rad.outputs["Value"], 0.04, 0.008)), 16.0)
+    vol = N.new("ShaderNodeVolumePrincipled")
+    vol.inputs["Color"].default_value = (1, 1, 1, 1)
+    L.new(dens, vol.inputs["Density"])
+    L.new(vol.outputs[0], N["Material Output"].inputs["Volume"])
+    return m
+
+
+M.update({"tv_on": screen("tv_on"), "steam": steam_mat(), "paper": principled("paper", (0.9, 0.88, 0.82), 0.9),
+          "coffee": principled("coffee", (0.05, 0.025, 0.012), 0.08)})
 # nothing in a flat that is lived in is one flat value: paint rolled over plaster, doors that are handled, a floor
 # that is walked on, glass that is wiped
 WEAR = {"wall": dict(smudge=0.05, wave=0.0004, mottle=0.025),
@@ -736,7 +814,7 @@ def tv_console(f):
         local_box("console_seam", at, d, D / 2 - 0.004, D / 2 + 0.002, k * Lg / 3 - 0.002, k * Lg / 3 + 0.002, 0.2, 0.48, M["black"], bevel=0.0)
     if f.get("tv"):
         w = min(1.45, Lg - 0.2)
-        local_box("tv", at, d, -D / 2 - 0.0, -D / 2 + 0.035, -w / 2, w / 2, 1.0, 1.0 + w * 0.5625, M["tv"], bevel=0.004)
+        local_box("tv", at, d, -D / 2 - 0.0, -D / 2 + 0.035, -w / 2, w / 2, 1.0, 1.0 + w * 0.5625, M["tv_on" if f["tv"] == "on" else "tv"], bevel=0.004)
 
 
 def rug(f):
@@ -904,7 +982,8 @@ def curtain(ax, a0, a1, c, amp=0.045, period=0.16, z0=0.02, z1=2.72):
     bm = bmesh.new()
     n = max(8, int((a1 - a0) / period * 8))
     rows = []
-    for zz in (z0, z1):
+    levels = 14
+    for zz in (z0 + (z1 - z0) * j / levels for j in range(levels + 1)):
         row = []
         for k in range(n + 1):
             a = a0 + (a1 - a0) * k / n
@@ -912,9 +991,17 @@ def curtain(ax, a0, a1, c, amp=0.045, period=0.16, z0=0.02, z1=2.72):
             p = P(a, w) if ax == "x" else P(w, a)
             row.append(bm.verts.new((p.x, p.y, zz)))
         rows.append(row)
-    for k in range(n):
-        bm.faces.new((rows[0][k], rows[0][k + 1], rows[1][k + 1], rows[1][k]))
+    for j in range(levels):
+        for k in range(n):
+            bm.faces.new((rows[j][k], rows[j][k + 1], rows[j + 1][k + 1], rows[j + 1][k]))
     o = _obj("curtain", bm, [SHEER])
+    # the hem hangs a little out of line and moves in the air from the open balcony door; the rail holds the top
+    hem = o.vertex_groups.new(name="hem")
+    for v in o.data.vertices:
+        hem.add([v.index], max(0.0, (z1 - v.co.z) / (z1 - z0)) ** 1.5, "REPLACE")
+    air = o.modifiers.new("breeze", "DISPLACE")
+    air.texture, air.texture_coords, air.texture_coords_object = BREEZE_TEX, "OBJECT", BREEZE
+    air.direction, air.vertex_group, air.strength, air.mid_level = ("Y" if ax == "x" else "X"), "hem", 0.09, 0.5
     sol = o.modifiers.new("thick", "SOLIDIFY")
     sol.thickness = 0.004
     for p in o.data.polygons:
@@ -922,6 +1009,11 @@ def curtain(ax, a0, a1, c, amp=0.045, period=0.16, z0=0.02, z1=2.72):
     return o
 
 
+BREEZE = bpy.data.objects.new("breeze", None)  # the air: it drifts up with the frames and the curtains follow
+ROOT.objects.link(BREEZE)
+BREEZE.driver_add("location", 2).driver.expression = "frame / 75"
+BREEZE_TEX = bpy.data.textures.new("breeze", "CLOUDS")
+BREEZE_TEX.noise_scale = 0.7
 CURTAINS = [("y", 14.75, 15.2, 7.16), ("y", 16.35, 16.8, 7.16), ("y", 18.85, 19.3, 7.1), ("x", 8.95, 9.4, 19.98),
             ("x", 11.65, 12.0, 20.08), ("x", 12.95, 13.3, 20.08), ("x", 15.4, 15.75, 18.2), ("x", 16.75, 17.1, 18.2),
             ("x", 18.35, 18.7, 18.2), ("x", 19.65, 20.0, 18.2)]
@@ -958,6 +1050,17 @@ for k, (h_, mat) in enumerate(((0.035, M["art"]), (0.03, M["linen_greige"]), (0.
     z_ = 0.5 + sum(v for v, _ in ((0.035, 0), (0.03, 0), (0.04, 0))[:k])
     box("book", 10.45, 10.68, 18.75 - 0.01 * k, 19.05 + 0.01 * k, z_, z_ + h_, mat, bevel=0.003)
 place("ceramic_vase_01", 10.56, 17.75, z=0.5, height=0.34)
+# someone was here a minute ago: coffee still steaming on the low table beside an open book
+cyl("mug", 9.2, 17.82, 0.04, 0.36, 0.455, M["ceramic"], bevel=0.004)
+cyl("mug_coffee", 9.2, 17.82, 0.034, 0.452, 0.4565, M["coffee"], bevel=0.0)
+box("mug_handle", 9.236, 9.262, 17.814, 17.826, 0.385, 0.435, M["ceramic"], bevel=0.005)
+box("steam", 9.155, 9.245, 17.775, 17.865, 0.46, 0.7, M["steam"], bevel=0.0)
+for s_ in (-1, 1):
+    bx_, by_ = 9.44 + s_ * 0.078 * math.cos(0.5), 18.08 + s_ * 0.078 * math.sin(0.5)
+    for nm_, w_, t_, zz_, mat_ in (("book_cover", 0.158, 0.004, 0.0, M["art2"]), ("book_pages", 0.15, 0.014, 0.004, M["paper"])):
+        bo_ = box(nm_, bx_ - w_ / 2, bx_ + w_ / 2, by_ - 0.11, by_ + 0.11, 0.36 + zz_, 0.36 + zz_ + t_, mat_, bevel=0.002)
+        bo_.rotation_euler = (0, s_ * 0.05 if nm_ == "book_pages" else 0.0, -0.5)
+        bo_.location.z += 0.004 if nm_ == "book_pages" else 0.0
 # what a kitchen in use has out: a board and lemons by the sink, a bowl of apples; a photo by the television, a basket
 for mid_, x_, y_, z_, yaw_ in (("wooden_cutting_board", 9.15, 14.56, 0.9, 8), ("lemon", 8.84, 14.62, 0.9, 40), ("lemon", 8.93, 14.5, 0.9, 200),
                                ("wooden_bowl_01", 10.05, 14.55, 0.9, 0), ("food_apple_01", 10.01, 14.53, 0.925, 0),
@@ -1143,7 +1246,11 @@ def living():
 def living_b():
     return interior((10.62, 15.02), (7.0, 19.9), 18, -0.03)
 
-SHOT = {"dollhouse": dollhouse, "living": living, "living_b": living_b}
+def bedroom():
+    return interior((11.4, 19.5), (13.6, 17.9), 20, -0.03)
+
+
+SHOT = {"dollhouse": dollhouse, "living": living, "living_b": living_b, "bedroom": bedroom}
 if OPTS.get("blend"):
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "apartment.blend"))
 for s in ([] if FILM else SHOTS):

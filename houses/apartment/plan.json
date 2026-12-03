@@ -35,7 +35,7 @@
     {"type": "sofa", "x0": 7.31, "x1": 8.22, "y0": 17.2, "y1": 19.6, "face": "+x"},
     {"type": "coffee_table", "at": [9.31, 17.96], "r": 0.45, "h": 0.36},
     {"type": "side_table", "at": [9.29, 18.86], "r": 0.29, "h": 0.42},
-    {"type": "tv_console", "x0": 10.4, "x1": 10.74, "y0": 17.25, "y1": 19.5, "face": "-x", "tv": true},
+    {"type": "tv_console", "x0": 10.4, "x1": 10.74, "y0": 17.25, "y1": 19.5, "face": "-x", "tv": "on"},
     {"type": "plant", "model": "potted_plant_02", "at": [7.18, 19.86], "size": 1.25},
     {"type": "plant", "model": "potted_plant_01", "at": [10.3, 16.98], "size": 0.8},
 
