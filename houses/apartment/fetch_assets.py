@@ -1,5 +1,6 @@
 """Download the CC0 assets the apartment scene uses from Poly Haven into ~/.blueprint/polyhaven/<id>/ and merge them
 into ~/.blueprint/polyhaven/assets.json (the other houses' entries stay; anything already on disk is skipped).
+The town's cars are Kenney's Car Kit (CC0, kenney.nl/assets/car-kit) in kenney_car_kit/.
 
 Models come as glTF 2k with their textures, textures as 2k jpg maps (diffuse, GL normal, roughness), the sky as a 2k HDR.
 Run: python houses/apartment/fetch_assets.py
@@ -21,6 +22,7 @@ TEXTURES = ["herringbone_parquet", "marble_01", "wood_floor_deck", "oak_veneer_0
             "curly_teddy_natural", "long_white_tiles"]
 HDRI = ["kloofendal_48d_partly_cloudy_puresky"]
 # what is on the television: a 16:9 view cut out of a CC0 panorama (id, the crop in its 8192x4096 tonemapped JPG)
+KENNEY_CARS = "https://kenney.nl/download-link/6173736574732f6361722d6b6974"  # hex of "assets/car-kit"
 SCREEN = ("kiara_1_dawn", "crop=1638:922:3277:1541,scale=1280:720")
 
 
@@ -69,6 +71,25 @@ for i in HDRI:
     get(u, p)
     meta[i] = p
     print("hdri", i)
+# cars for the town's streets and car parks: Kenney's Car Kit (CC0), the download link is signed per request
+d = os.path.join(ROOT, "kenney_car_kit")
+if not os.path.exists(os.path.join(d, "sedan.glb")):
+    import io
+    import zipfile
+    page = {**UA, "Referer": "https://kenney.nl/assets/car-kit"}
+    link = json.loads(urllib.request.urlopen(urllib.request.Request(KENNEY_CARS, headers=page), timeout=60).read())["url"]
+    kit = zipfile.ZipFile(io.BytesIO(urllib.request.urlopen(urllib.request.Request(link, headers=page), timeout=300).read()))
+    for name in kit.namelist():
+        base = os.path.basename(name)
+        if name.startswith("Models/GLB format/") and base and "debris" not in base and "kart" not in base:
+            out = os.path.join(d, "Textures", base) if "/Textures/" in name else os.path.join(d, base)
+            os.makedirs(os.path.dirname(out), exist_ok=True)
+            open(out, "wb").write(kit.read(name))
+        elif base == "License.txt":
+            os.makedirs(d, exist_ok=True)
+            open(os.path.join(d, base), "wb").write(kit.read(name))
+meta["kenney_car_kit"] = d
+print("cars kenney_car_kit")
 i, crop = SCREEN
 big, small = os.path.join(ROOT, i, "tonemapped.jpg"), os.path.join(ROOT, i, "tv.jpg")
 if not (os.path.exists(small) and os.path.getsize(small) > 0):

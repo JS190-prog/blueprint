@@ -576,6 +576,98 @@ def _tree(batch, x, y, species, near):
     return light
 
 
+# Cars from Kenney's Car Kit (CC0, fetch_assets.py): a real silhouette, bonnet, mirrors, wheels in their arches. The kit
+# is toy-proportioned and pastel, so each is stretched to a real car's size and repainted. (model, length, width, height)
+KIT_CARS = (("sedan", 4.55, 1.98, 1.45), ("hatchback-sports", 4.05, 1.94, 1.47), ("suv", 4.70, 2.06, 1.74),
+            ("suv-luxury", 4.85, 2.08, 1.70), ("van", 4.95, 2.08, 1.90), ("sedan-sports", 4.45, 1.96, 1.38))
+# what a Korean car park looks like from a tower: white, silver and grey, some black, the odd colour
+KIT_PAINT = ((0.24, 0.24, 0.235), (0.24, 0.24, 0.235), (0.23, 0.235, 0.24), (0.13, 0.135, 0.14), (0.125, 0.13, 0.14),
+             (0.07, 0.072, 0.075), (0.065, 0.068, 0.07), (0.012, 0.012, 0.013), (0.014, 0.014, 0.015),
+             (0.012, 0.022, 0.055), (0.075, 0.011, 0.011), (0.13, 0.115, 0.09))  # dark: the room's exposure is high
+_kit = {}
+
+
+def _kit_car(G, kind):
+    """The kit car for a kind as one mesh at real size, front along +y, standing on z=0; None without the asset."""
+    model, length, width, height = KIT_CARS[kind % len(KIT_CARS)]
+    if model in _kit:
+        return _kit[model]
+    bpy, Matrix, Vector, os = G["bpy"], G["Matrix"], G["Vector"], G["os"]
+    root = G["ASSETS"].get("kenney_car_kit")
+    path = os.path.join(root, model + ".glb") if isinstance(root, str) else ""
+    if not os.path.exists(path):
+        _kit[model] = None
+        return None
+    import bmesh
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=path)
+    new = [o for o in bpy.data.objects if o not in before]
+    bpy.context.view_layer.update()
+    parts = [o for o in new if o.type == "MESH"]
+    corners = [o.matrix_world @ Vector(c) for o in parts for c in o.bound_box]
+    lo = Vector([min(c[i] for c in corners) for i in range(3)])
+    hi = Vector([max(c[i] for c in corners) for i in range(3)])
+    sx, sy, sz = width / (hi.x - lo.x), length / (hi.y - lo.y), height / (hi.z - lo.z)
+    fit = Matrix.Diagonal((sx, sy, sz, 1)) @ Matrix.Translation((-(lo.x + hi.x) / 2, -(lo.y + hi.y) / 2, -lo.z))
+    bm = bmesh.new()
+    for o in parts:
+        piece = o.data.copy()
+        piece.transform(o.matrix_world)
+        if o.name.startswith("wheel"):  # wheels stay round: moved with the stretch, sized by the height alone
+            box = [o.matrix_world @ Vector(c) for c in o.bound_box]
+            c = sum(box, Vector()) / 8
+            piece.transform(Matrix.Translation(fit @ c) @ Matrix.Diagonal((sx, sz, sz, 1)) @ Matrix.Translation(-c))
+        else:
+            piece.transform(fit)
+        bm.from_mesh(piece)
+        bpy.data.meshes.remove(piece)
+    mesh = bpy.data.meshes.new("outside car " + model)
+    bm.to_mesh(mesh)
+    bm.free()
+    source = parts[0].data.materials[0]
+    for o in new:
+        bpy.data.objects.remove(o)
+    if "paint" not in _kit:
+        mat = _kit["paint"] = source.copy()
+        mat.name = "outside car paint"
+        nodes, links = mat.node_tree.nodes, mat.node_tree.links
+        bsdf = nodes["Principled BSDF"]
+        bsdf.inputs["Specular IOR Level"].default_value = 0.0
+        bsdf.inputs["Roughness"].default_value = 0.6
+        swatch = bsdf.inputs["Base Color"].links[0].from_socket
+        hsv = nodes.new("ShaderNodeSeparateColor")
+        hsv.mode = "HSV"
+        links.new(swatch, hsv.inputs[0])
+        # the kit's palette: saturated swatches are bodywork, pale grey is glass, dark grey is bumpers and tyres
+        trim = nodes.new("ShaderNodeMixRGB")
+        trim.blend_type = "MULTIPLY"
+        trim.inputs[0].default_value = 1
+        trim.inputs[2].default_value = (0.16, 0.16, 0.17, 1)
+        links.new(swatch, trim.inputs[1])
+        pale = nodes.new("ShaderNodeMath")
+        pale.operation = "GREATER_THAN"
+        pale.inputs[1].default_value = 0.55
+        links.new(hsv.outputs[2], pale.inputs[0])
+        glass = nodes.new("ShaderNodeMixRGB")
+        glass.inputs[2].default_value = (0.012, 0.016, 0.022, 1)
+        links.new(pale.outputs[0], glass.inputs[0])
+        links.new(trim.outputs[0], glass.inputs[1])
+        vivid = nodes.new("ShaderNodeMath")
+        vivid.operation = "GREATER_THAN"
+        vivid.inputs[1].default_value = 0.22
+        links.new(hsv.outputs[1], vivid.inputs[0])
+        body = nodes.new("ShaderNodeMixRGB")
+        links.new(vivid.outputs[0], body.inputs[0])
+        links.new(glass.outputs[0], body.inputs[1])
+        links.new(nodes.new("ShaderNodeObjectInfo").outputs["Color"], body.inputs[2])
+        links.new(body.outputs[0], bsdf.inputs["Base Color"])
+        _haze(G, mat)
+    mesh.materials.clear()
+    mesh.materials.append(_kit["paint"])
+    _kit[model] = mesh
+    return mesh
+
+
 def _car(batch, x, y, paint, kind):
     """A saloon, a hatchback or an SUV seen from a tower: a body with a bonnet and a boot, a glazed cabin that leans
     in, four wheels. Boxes read as boxes even at 200 m; the leaning glass is what says car."""
@@ -626,6 +718,7 @@ def _instance(G, templates, key, x, y, materials, scale=(1, 1, 1), yaw=0):
         return obj
     if key not in templates:
         batch = _batch()
+        kit = _kit_car(G, key[1]) if key[0] == "car" else None
         if key[0] == "tree":
             if len(key) == 2:
                 _distant_tree(batch, x, y, key[1])
@@ -650,9 +743,11 @@ def _instance(G, templates, key, x, y, materials, scale=(1, 1, 1), yaw=0):
                          GROUND + 1.73, GROUND + 2.94, 7)
                 _box(batch, x - width + 0.25, x + width - 0.25, y - 1.03, y + 1.68,
                      GROUND + top, GROUND + top + 0.21, 9)
-        else:
+        elif kit is None:
             _car(batch, x, y, 8 + key[1], key[1])
         obj = _mesh(G, f"outside {key[0]} {key[1]}", batch, materials, origin=(x, y))
+        if kit is not None:
+            obj.data = kit
         if key[0] == "tree":
             if len(key) == 3:
                 attr = obj.data.attributes.new("canopy light", "FLOAT", "POINT")
@@ -667,6 +762,8 @@ def _instance(G, templates, key, x, y, materials, scale=(1, 1, 1), yaw=0):
     obj.scale = scale
     obj.location = (p.x, p.y, GROUND)
     obj.rotation_euler.z = yaw
+    if key[0] == "car":  # read by the kit cars' paint; the same bay always gets the same colour
+        obj.color = (*KIT_PAINT[int(abs(x) * 7.3 + abs(y) * 3.1) % len(KIT_PAINT)], 1)
     return obj
 
 
@@ -1057,6 +1154,7 @@ def check(G):
     obj_set = set(coll.objects)
     # scanned trees are instances of a few heavy meshes: count those once, everything else per object
     scans = {obj.data for obj in obj_set if obj.name.startswith("outside tree scan")}
+    scans |= {obj.data for obj in obj_set if obj.data.name.startswith("outside car ")}  # kit cars: six shared meshes
     faces = sum(len(obj.data.polygons) for obj in obj_set if obj.data not in scans)
     if sum(len(mesh.polygons) for mesh in scans) > 8000000:
         problems.append("scanned tree meshes exceed 8,000,000 faces")
