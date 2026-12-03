@@ -775,7 +775,7 @@ for o in map(snap, PLAN["openings"]):
     box("lintel", x0, x1, y0, y1, head, H, M["wall"], bevel=0.002, cap=M["cap"])
     if kind == "entrance":
         cyc = (y0 + y1) / 2
-        box("entrance_door", x0 + 0.02, x1 - 0.02, cyc - 0.03, cyc + 0.03, 0.0, head - 0.01, M["entrance"], bevel=0.004)
+        box("entrance_door", x0 - 0.04, x1 + 0.04, cyc - 0.03, cyc + 0.03, 0.0, head + 0.005, M["entrance"], bevel=0.004)  # shut tight: a gap here lets the sky in where a corridor is
         continue
     if kind == "door":
         lf = o.get("leaf")

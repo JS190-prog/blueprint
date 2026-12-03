@@ -155,6 +155,9 @@ def _wall_item(G, kind, p, n, z, width=0.12, height=0.07, depth=0.009, travel=0.
             continue
         if _crosses_opening(G, q, n, width, z - height / 2, z + height / 2):
             continue
+        if any(i["kind"].startswith("entrance_") and _overlap(r, i["rect"])
+               and z - height / 2 < i["z1"] and z + height / 2 > i["z0"] for i in ITEMS):
+            continue
         if any(math.dist((q[0], q[1], z), (*i["p"], (i["z0"] + i["z1"]) / 2)) < 0.15 for i in ITEMS):
             continue
         item = _item(kind, q, n, width, z - height / 2, z + height / 2, depth)
@@ -199,6 +202,77 @@ def _plate(G, item):
                 hole = (q[0] - n[1] * sign * 0.008, q[1] + n[0] * sign * 0.008)
                 _cylinder(G, item, "socket_pin", (hole[0] + n[0] * 0.0035, hole[1] + n[1] * 0.0035),
                           (z0 + z1) / 2, (*n, 0), 0.0024, 0.0003, M["black"])
+
+
+def _entrance(G):
+    opening = next(o for o in G["PLAN"]["openings"] if o["kind"] == "entrance")
+    o = G["snap"](opening)
+    lo, hi = o["x0"], o["x1"]
+    centre = (lo + hi) / 2
+    band = (o["y0"] + o["y1"]) / 2
+    face, n = band + 0.03, (0, 1)
+    head, top, M = G["PLAN"]["door_head"], G["PLAN"]["door_head"] - 0.01, G["M"]
+    leaf_lo, leaf_hi = lo + 0.02, hi - 0.02
+    if opening.get("leaf"):
+        hinge = min((leaf_lo, leaf_hi), key=lambda x: abs(x - opening["leaf"]["hinge"][0]))
+    else:
+        walls = [w for w in G["WALLS"]["walls"] if w["y1"] - w["y0"] > w["x1"] - w["x0"]]
+        distance = lambda x, w: math.hypot(max(w["x0"] - x, 0, x - w["x1"]), max(w["y0"] - band, 0, band - w["y1"]))
+        wall = min(walls, key=lambda w: distance(centre, w))
+        hinge = min((leaf_lo, leaf_hi), key=lambda x: distance(x, wall))
+    latch = leaf_hi if hinge == leaf_lo else leaf_lo
+    inward = 1 if latch == leaf_lo else -1
+    G["ENTRANCE_SIDES"] = dict(hinge=hinge, latch=latch)
+    for along, width, z0, z1 in ((lo - 0.02, 0.04, 0, head),
+                                  (hi + 0.02, 0.04, 0, head),
+                                  (lo - 0.02, 0.04, head, head + 0.04),
+                                  (centre, hi - lo, head, head + 0.04),
+                                  (hi + 0.02, 0.04, head, head + 0.04)):
+        p = (along, o["y1"])
+        q = _face(G, p, n, width, head=z0 >= head)
+        if q is None:
+            DROPPED.append("entrance_frame: unsupported " + str(p))
+            continue
+        i = _item("entrance_frame", q, n, width, z0, z1, 0.015, group="entrance_frame")
+        i["head"], i["reference"] = z0 >= head, p
+        _box(G, i, "entrance_frame", q, n, width, z0, z1, 0, 0.015, M["frame"])
+    p = (latch + inward * 0.06, face)
+    i = _item("entrance_lock", p, n, 0.075, 0.905, 1.095, 0.049, mount="entrance")
+    _box(G, i, "entrance_lock", p, n, 0.075, 0.905, 1.095, 0, 0.035, M["black"])
+    _box(G, i, "entrance_battery_line", p, n, 0.069, 1.034, 1.035, 0.035, 0.0355, M["frame"])
+    _cylinder(G, i, "entrance_thumb_turn", (p[0], face + 0.035), 0.97, (*n, 0), 0.015, 0.012, M["steel"])
+    _box(G, i, "entrance_thumb_grip", (p[0], face + 0.047), n, 0.021, 0.967, 0.973, 0, 0.002, M["black"])
+    p = (latch + inward * 0.15, face)
+    i = _item("entrance_pull", p, n, 0.025, 0.89, 1.11, 0.055, mount="entrance")
+    for z in (0.92, 1.08):
+        _cylinder(G, i, "entrance_pull_standoff", p, z, (*n, 0), 0.009, 0.043, M["steel"])
+    _box(G, i, "entrance_pull", p, n, 0.025, 0.89, 1.11, 0.043, 0.055, M["steel"])
+    p = (centre, face)
+    i = _item("entrance_peephole", p, n, 0.014, 1.493, 1.507, 0.0035, mount="entrance")
+    _cylinder(G, i, "entrance_peephole_ring", p, 1.5, (*n, 0), 0.007, 0.003, M["steel"])
+    _cylinder(G, i, "entrance_peephole_lens", (centre, face + 0.003), 1.5, (*n, 0), 0.0045, 0.0005, M["tv"])
+    p = (latch + inward * 0.035, face)
+    i = _item("entrance_latch", p, n, 0.02, 1.255, 1.345, 0.0045, mount="entrance")
+    _box(G, i, "entrance_latch", p, n, 0.02, 1.255, 1.345, 0, 0.004, M["steel"])
+    for z in (1.265, 1.335):
+        _cylinder(G, i, "entrance_latch_screw", (p[0], face + 0.004), z, (*n, 0), 0.002, 0.0005, M["black"])
+    p = (hinge - inward * 0.16, face)
+    i = _item("entrance_closer", (hinge - inward * 0.23, face), n, 0.4, top - 0.1, head + 0.025, 0.16, mount="entrance")
+    _box(G, i, "entrance_closer", p, n, 0.24, top - 0.1, top - 0.04, 0, 0.045, M["steel"])
+    wall_face = _face(G, (hinge - inward * 0.42, o["y1"]), n, 0.02, head=True)
+    points = ((p[0], face + 0.035, top - 0.04),
+              (hinge - inward * 0.35, face + 0.12, top - 0.025),
+              (hinge - inward * 0.42, wall_face[1] + 0.022, head + 0.015))
+    for a, b in zip(points, points[1:]):
+        start, end = G["P"](*a[:2]), G["P"](*b[:2])
+        v = G["Vector"]((end.x - start.x, end.y - start.y, b[2] - a[2]))
+        arm = _box(G, i, "entrance_closer_arm", (0, 0), n, 0.012, 0, v.length, -0.004, 0.004, M["steel"])
+        arm.rotation_euler = v.to_track_quat("Z", "Y").to_euler()
+        arm.location = ((start.x + end.x) / 2, (start.y + end.y) / 2, (a[2] + b[2]) / 2)
+    p = (centre, face)
+    i = _item("entrance_threshold", p, n, hi - lo, 0, 0.012, 0.08, mount="floor")
+    _box(G, i, "entrance_threshold", p, n, hi - lo, 0, 0.012, 0, 0.08, M["steel"])
+    G["SHOT"]["fixture_entrance_face"] = lambda: G["interior"]((centre, face + 1.6), (centre, face), 14, eye=1.08)
 
 
 def add(G):
@@ -277,6 +351,7 @@ def add(G):
         p = (along, band) if ax == "x" else (band, along)
         _plate(G, _wall_item(G, "switch", p, n, 1.2))
     _plate(G, _wall_item(G, "switch", (11.7, 13.3), (0, 1), 1.2, travel=0.9))
+    _entrance(G)
     _plate(G, _wall_item(G, "intercom", (12.1, 13.3), (0, 1), 1.4, 0.18, 0.13, 0.015, travel=0.9))
     for p in ((10.75, 17.02), (10.75, 19.73)):
         _plate(G, _wall_item(G, "socket_living", p, (-1, 0), 0.3, travel=0.25))
@@ -365,6 +440,9 @@ def add(G):
 
 def check(G):
     problems = []
+    door = G["bpy"].data.objects["entrance_door"]
+    door_bounds = [door.matrix_world @ G["Vector"](c) for c in door.bound_box]
+    entrance_face = G["P"](0, 0).y - min(v.y for v in door_bounds)
     for i in ITEMS:
         p, n, r = i["p"], i["n"], i["rect"]
         name = i["kind"] + " at " + str(tuple(round(v, 4) for v in p))
@@ -373,8 +451,14 @@ def check(G):
             face = _face(G, i.get("reference", p), n, i["width"], head=i.get("head", False))
             if face is None or math.dist(face, p) > 0.003:
                 problems.append(name + ": back not on outermost wall face")
-            if i["kind"] != "casing" and _crosses_opening(G, p, n, i["width"], i["z0"], i["z1"]):
+            if i["kind"] not in ("casing", "entrance_frame") and _crosses_opening(G, p, n, i["width"], i["z0"], i["z1"]):
                 problems.append(name + ": projects over an opening")
+        elif i["mount"] == "entrance":
+            if abs(p[1] - entrance_face) > 0.003 or n != (0, 1):
+                problems.append(name + ": back not on inside entrance door face")
+        elif i["mount"] == "floor":
+            if abs(i["z0"]) > 0.003:
+                problems.append(name + ": back not on floor")
         elif i["mount"] == "ceiling":
             if abs(i["z1"] - G["H"]) > 0.003:
                 problems.append(name + ": back not on ceiling underside")
@@ -391,10 +475,12 @@ def check(G):
         probe = (p[0] + n[0] * (i["depth"] + 0.03), p[1] + n[1] * (i["depth"] + 0.03))
         if i["mount"] == "ceiling":
             probe = ((r["x0"] + r["x1"]) / 2, (r["y0"] + r["y1"]) / 2)
-        if not _clear(G, r, i["z0"], i["z1"], probe, opening=i["kind"] not in ("casing", "handle")):
+        if not _clear(G, r, i["z0"], i["z1"], probe, opening=i["kind"] not in ("casing", "handle") and not i["kind"].startswith("entrance_")):
             problems.append(name + ": footprint/probe obstructed or outside floor")
     for a, i in enumerate(ITEMS):
         for j in ITEMS[a + 1:]:
+            if i["kind"].startswith("entrance_") or j["kind"].startswith("entrance_"):
+                continue
             if i["group"] == j["group"]:
                 continue
             centre = lambda k: ((k["rect"]["x0"] + k["rect"]["x1"]) / 2, (k["rect"]["y0"] + k["rect"]["y1"]) / 2, (k["z0"] + k["z1"]) / 2)
@@ -414,13 +500,21 @@ def check(G):
             problems.append(obj.name + ": object outside floor footprint")
         if i["mount"] == "ceiling" and (i["z1"] != G["H"] or G["INTERIOR"] not in obj.users_collection):
             problems.append(obj.name + ": ceiling collection/back mismatch")
-        if i["mount"] != "ceiling":
+        if i["mount"] == "floor":
+            direct = abs(min(v.z for v in bounds)) <= 0.003
+            if max(v.z for v in bounds) > 0.08:
+                problems.append(obj.name + ": exceeds entrance floor projection limit 0.08")
+        elif i["mount"] != "ceiling":
             world_n = G["Vector"]((i["n"][0], -i["n"][1], 0))
             anchor = G["P"](*i["p"])
             distances = [(v - G["Vector"]((anchor.x, anchor.y, 0))).dot(world_n) for v in bounds]
             if min(distances) < -0.003:
                 problems.append(obj.name + ": behind mounting surface")
             direct = abs(min(distances)) <= 0.003
+            if i["kind"].startswith("entrance_"):
+                limit = 0.16 if obj.name.startswith("fixture_entrance_closer_arm") else 0.08
+                if max(distances) > limit + 0.0001:
+                    problems.append(obj.name + ": exceeds entrance projection limit " + str(limit))
         else:
             direct = abs(max(v.z for v in bounds) - G["H"]) <= 0.003
         low = [min(v[k] for v in bounds) for k in range(3)]
@@ -429,6 +523,11 @@ def check(G):
                        for k in range(3))) <= 0.003 for parent, lo, hi in supports)
         if not direct and not attached:
             problems.append(obj.name + ": component back not within 3 mm of mount or attached fixture surface")
+        for parent, lo, hi in supports:
+            if parent is i or not (i["kind"].startswith("entrance_") or parent["kind"].startswith("entrance_")):
+                continue
+            if all(low[k] < hi[k] - 0.0001 and high[k] > lo[k] + 0.0001 for k in range(3)):
+                problems.append(obj.name + " / " + parent["kind"] + ": overlapping fixtures")
         supports.append((i, low, high))
         r = dict(x0=min(p[0] for p in pts), x1=max(p[0] for p in pts),
                  y0=min(p[1] for p in pts), y1=max(p[1] for p in pts))
@@ -439,7 +538,7 @@ def check(G):
             sign = i["n"][index]
             probe = list(probe)
             probe[index] = r[ax + ("1" if sign > 0 else "0")] + sign * 0.03
-        if not _clear(G, r, low[2], high[2], probe, opening=i["kind"] not in ("casing", "handle")):
+        if not _clear(G, r, low[2], high[2], probe, opening=i["kind"] not in ("casing", "handle") and not i["kind"].startswith("entrance_")):
             problems.append(obj.name + ": actual object footprint/front probe obstructed at " + str(tuple(round(v, 4) for v in probe)))
         evaluated.to_mesh_clear()
     G["FIXTURE_INVENTORY"] = ITEMS
