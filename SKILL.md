@@ -12,7 +12,7 @@ house exists: the scene is a Python script that Claude writes, renders, looks at
 
 ## What you need
 
-- **Blender 4.2 or newer** on PATH as `blender` (tested on 5.2 with Cycles on an NVIDIA GPU; any OptiX or CUDA card
+- **Blender 4.2 or newer** on PATH as `blender` (tested on 5.2 and 5.3 with Cycles on an NVIDIA GPU; any OptiX or CUDA card
   works, 8 GB is enough with the steps in "Fit the card").
 - **Python 3** with `pillow` (the counter overlay) and, for reading a plan image, `opencv-python` and `numpy`; for a
   DWG/DXF drawing also `ezdxf` (a DWG goes through ODA File Converter to DXF first).
@@ -33,6 +33,13 @@ The materials and plants are CC0 from Poly Haven. Each house fetches its own int
 ```
 python "$SKILL_DIR/houses/courtyard/fetch_assets.py"
 ```
+
+The apartment's script also fetches four scanned trees and Kenney's Car Kit (CC0) for the town outside its windows.
+Assets a person supplied for an earlier film are kept beside them and are looked for first: a retouched car pack at
+`~/.blueprint/cars/cars.blend` (`BLUEPRINT_CARS`; made by `tools/carkit.py`, with its licence file next to it), sewn
+furniture in `~/.blueprint/soft`, park trees in `~/.blueprint/park-library`. **Before modelling or downloading a
+thing, look there and in `references/` for one already made**: the town's cars were coded twice and then fetched as a
+toy-like kit while a licensed pack retouched for an earlier film sat on disk, and the person had to point it out.
 
 ## The three houses inside
 
@@ -92,17 +99,42 @@ things out: a board and fruit on the worktop, a basket. Pictures hang on
 walls: a frame stood on a low cabinet reads as left on the floor from across the room.
 
 Three more things a real flat has, each in its own module beside the apartment's `build.py` with `add(G)` and a
-`check(G)` that measures what it placed (`build.py --check` prints all three; an empty list is a pass):
-`outside.py` puts a town below the windows (towers, low blocks, streets and trees out to 1.5 km in the collection
-`OUTSIDE`, hidden in the dollhouse and until the film's camera is inside, casting no shadow on the flat);
+`check(G)` that measures what it placed (`build.py --check` prints `CHECK outside`, `CHECK fixtures` and
+`CHECK hardware`, an empty list is a pass, and `CHECK walls`, the tracing noise cleaned out of the wall strips):
+`outside.py` puts a town below the windows (towers, low blocks, streets, trees and parked cars out to 1.5 km in the
+collection `OUTSIDE`, hidden in the dollhouse and until the film's camera is inside, casting no shadow on the flat);
 `fixtures.py` adds door casings and lever handles, switches, sockets, an intercom, ceiling cassettes, detectors and
-diffusers on the wall face actually behind them; `hardware.py` adds the oven, the extractor, the fridge's door split,
-wardrobe handles and a kettle. Each registers close, face-on shots of its own work (`outside_straight`,
-`fixture_*`, `hardware_*`): render those, not only the room shots. Two things learnt: the room's exposure burns
-outdoor colours to white, so the town's paint is darker than a paint chart and has no gloss (with a low sun in front
-of the camera a grazing highlight turned the whole ground white); and keying objects while iterating
-`collection.all_objects` crashes Blender, so take `list(...)` first. A new kind of detail goes in a new module of the
-same shape, so several can be written at once without touching `build.py`.
+diffusers on the wall face actually behind them, and the entrance door's frame, lock, closer and threshold;
+`hardware.py` adds the oven, the extractor, the fridge's door split, wardrobe handles, a kettle, lit bathroom
+mirrors, shower fittings, drains and a tiled splashback. Each registers close, face-on shots of its own work
+(`outside_straight`, `outside_trees`, `fixture_*`, `rooms_*`): render those, not only the room shots. A new kind of
+detail goes in a new module of the same shape, so several can be written at once without touching `build.py`.
+Things learnt on them:
+- The room's exposure burns outdoor colours to white, so the town's paint is darker than a paint chart and has no
+  gloss (with a low sun in front of the camera a grazing highlight turned the whole ground white). A white car is
+  0.24, not 0.8.
+- Keying objects while iterating `collection.all_objects` crashes Blender: take `list(...)` first. Copies placed by
+  `location` have a stale `matrix_world` until `view_layer.update()`, so a check that measures them calls it first.
+- **Trees and cars come from assets, not from code.** Trees built from leaf clusters went through two rounds and
+  still looked like a game from the balcony; coded cars read as boxes after two rounds as well. Within 350 m the
+  trees are Poly Haven scans (one mesh per species, every tree an object sharing it, leaf alpha kept in front of the
+  haze); the cars are the person's retouched pack when it is on disk, else the kit (a real silhouette but toy
+  proportions: stretched to a car's length with the wheels kept round, repainted white, silver, grey and black).
+  A vehicle there is no asset for is left out: the coded buses and vans were removed, not improved.
+- Shared meshes are counted once in the face budget; what costs memory is the number of different meshes.
+- A room without a window is black until it gets its own downlights (bathrooms, dressing room, laundry, hall).
+- A door leaf that stops at the opening's edge leaks a line of light at each jamb: run it 4 cm into the walls.
+- The film's opening sheet is drawn from `plan.json` when `plan.png` is not there (the brochure image stays with the
+  person who brought it): without either the dollhouse stood on a black floor.
+
+The walk through a room (`film.py`; `check_camera()` prints `CAMERA CHECK: N offences` with each one's time, and it
+does not stop the render, so read the line before a long one): the camera stays at eye height and near level. On
+every inside frame it measures the clearance to walls and furniture (0.45 m) and to the pendant (0.9 m); on every
+sixth it casts a 16 x 9 grid of rays and names a frame where things nearer than 0.8 m fill over 35% of it, where the
+pendant fills over 10%, or where the television is cut by the frame's edge or seen from beyond 45 degrees.
+When something hangs in the camera's way, move the thing or the path, never the pitch: a
+worker dodged the dining pendant by looking 27 degrees down, which tilted every wall, and the cause was a pendant
+whose underside hung at eye height (1.62 m; it now hangs at 1.82 m).
 
 Look at everything you add from every camera, not only the one you placed it for: each still shot and the first and
 last frame of the film (`film.py --stills 8.6,23.5`). A prop that sits well in one view shows its back, hides behind

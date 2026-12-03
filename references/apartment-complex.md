@@ -59,7 +59,9 @@ stack up. Around it:
   `cars.credits.json` with the changes). Furniture: CC BY pieces and Poly Haven CC0 pieces. Every CC BY piece's title,
   author, link, licence and what was changed go into the film's `credits`, and **the upload description carries them**; the
   CC0 ones only need the merge into the shared asset list. The assets are downloaded by the person and kept outside this
-  repository, with their licence files.
+  repository, with their licence files. Copy the finished `cars.blend` and its licence file to `~/.blueprint/cars/`:
+  a film's own folder gets cleaned, and other scenes look there first (the apartment's town outside the windows uses
+  it, so a film that shows that view carries the pack's credit too).
 - **What was not taken, and why:** a sofa whose description says it copies a real product; a chair whose page and file
   disagree on the licence; a chair that resembles a famous design; a bed from a furniture brand; a wall clock with a
   visible trademark; Sketchfab "public domain" pieces whose real terms were Standard; car models in Poly Haven that

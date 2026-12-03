@@ -587,8 +587,44 @@ KIT_PAINT = ((0.24, 0.24, 0.235), (0.24, 0.24, 0.235), (0.23, 0.235, 0.24), (0.1
 _kit = {}
 
 
+# Better than the kit when the person has it: a licensed car pack retouched by tools/carkit.py into cars.blend (paint by
+# object colour, blank plates). Kept outside the repository; a CC BY pack's credit goes in the film's description.
+PACK_CARS = ("sedan", "hatch", "suv", "minivan", "compact", "sedan")
+
+
+def _pack_car(G, kind):
+    """The pack's car for a kind, nose along +y, matte and hazed like the rest of the town; None without cars.blend."""
+    if "pack" not in _kit:
+        bpy, os = G["bpy"], G["os"]
+        path = os.environ.get("BLUEPRINT_CARS", os.path.join(os.path.expanduser("~"), ".blueprint", "cars", "cars.blend"))
+        _kit["pack"] = {}
+        if os.path.exists(path):
+            with bpy.data.libraries.load(path) as (src, dst):
+                dst.meshes = [m for m in src.meshes if m.startswith("car_") and not m.endswith("_lit")]
+            for mesh in dst.meshes:
+                _kit["pack"][mesh.name[4:]] = mesh
+                mesh.transform(G["Matrix"].Rotation(tau / 4, 4, "Z"))
+                mesh.name = "outside car " + mesh.name[4:]
+                for mat in mesh.materials:
+                    if mat.node_tree.nodes.get("air") is not None:
+                        continue  # shared between kinds: already done
+                    bsdf = mat.node_tree.nodes["Principled BSDF"]
+                    bsdf.inputs["Specular IOR Level"].default_value = 0.0
+                    bsdf.inputs["Coat Weight"].default_value = 0.0
+                    if mat.name.startswith("Glass"):  # from a tower a car's glass is dark, never a view of its seats
+                        bsdf.inputs["Base Color"].default_value = (0.012, 0.016, 0.022, 1)
+                        bsdf.inputs["Transmission Weight"].default_value = 0.0
+                        bsdf.inputs["Alpha"].default_value = 1.0
+                    _haze(G, mat).name = "air"
+    return _kit["pack"].get(PACK_CARS[kind % len(PACK_CARS)])
+
+
 def _kit_car(G, kind):
-    """The kit car for a kind as one mesh at real size, front along +y, standing on z=0; None without the asset."""
+    """The car for a kind as one mesh at real size, front along +y, standing on z=0: the licensed pack when it is on
+    disk, else the kit car; None without either."""
+    pack = _pack_car(G, kind)
+    if pack is not None:
+        return pack
     model, length, width, height = KIT_CARS[kind % len(KIT_CARS)]
     if model in _kit:
         return _kit[model]
