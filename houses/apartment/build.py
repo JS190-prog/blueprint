@@ -294,7 +294,7 @@ def screen(name):
     no.noise_dimensions = "4D"
     no.inputs["Scale"].default_value = 2.2
     no.inputs["Detail"].default_value = 1.0
-    no.inputs["W"].driver_add("default_value").driver.expression = "frame / 60"
+    no.inputs["W"].driver_add("default_value").driver.expression = "frame / 300"
     L.new(tc.outputs["Object"], no.inputs["Vector"])
     ramp = N.new("ShaderNodeValToRGB")
     for el, pos, col in zip(ramp.color_ramp.elements, (0.35, 0.68), ((0.02, 0.09, 0.13, 1), (0.8, 0.62, 0.4, 1))):
@@ -304,7 +304,7 @@ def screen(name):
     L.new(no.outputs[0], ramp.inputs[0])
     b = N["Principled BSDF"]
     L.new(ramp.outputs["Color"], b.inputs["Emission Color"])
-    inp(b, "Emission Strength", 2.5)
+    inp(b, "Emission Strength", 1.2)
     return m
 
 
@@ -350,7 +350,7 @@ def steam_mat():
     rad = N.new("ShaderNodeVectorMath")
     rad.operation = "LENGTH"
     L.new(flat.outputs["Vector"], rad.inputs[0])
-    dens = mul(mul(mul(rng(no.outputs[0], 0.48, 0.7), rng(xyz.outputs["Z"], 0.12, -0.12)), rng(rad.outputs["Value"], 0.04, 0.008)), 16.0)
+    dens = mul(mul(mul(rng(no.outputs[0], 0.48, 0.7), rng(xyz.outputs["Z"], 0.12, -0.12)), rng(rad.outputs["Value"], 0.04, 0.008)), 10.0)
     vol = N.new("ShaderNodeVolumePrincipled")
     vol.inputs["Color"].default_value = (1, 1, 1, 1)
     L.new(dens, vol.inputs["Density"])
