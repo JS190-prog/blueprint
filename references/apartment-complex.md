@@ -104,6 +104,11 @@ stack up. Around it:
 - **Music under the voice** is a fixed-gain bed 18 LU below it, so the pauses are never silent (`python tools/music.py bed
   track.mp3 --film cut.mp4 --out beds/`): a commercial track fades out and ends in silence, so each repeat crosses over
   2.5 s into the start of the track at a point where the beats line up. A licensed track, credited in the description.
+- **The music is chosen with the preview, and the final assembly refuses to run without it.** One presale film reached
+  its upload slot (to go public 30 minutes later) with no music, because the assembler quietly made a voice-only cut;
+  the track was then picked without the person's audition and laid under the finished picture without re-encoding it.
+  Pick the track (audition, the person's choice) while the 480p preview is reviewed, and let the 1080p assembly stop when
+  the script names none.
 
 ## 5. The long render
 
@@ -146,3 +151,26 @@ stack up. Around it:
   when an opening line goes, the next line of the same film takes `"start": <frames to skip>` and the frames already
   rendered stay usable; the render job counts a clip's length as its first `start` plus its lines, the way the
   assembler does. Only a clip whose lines change length renders again.
+
+## 6. Shorts from the same scenes, and the upload
+
+- **A Short is a list of lines, each naming a scene the film already has** (`"shorts": [{"lines": [{"film": "open",
+  "say": ...}, ...]}]` in the script). Lines naming the same scene take its frames one after another; the scene code
+  reads the Short's lines and lengths the same way it reads the film's, and renders them upright (1080x1920) into the
+  Short's own folder, so nothing of the film is overwritten. Reuse the film's spoken lines where they fit (no new take);
+  a Short opens on a new hook line, and its last line is the same estimate sentence with the notice on screen.
+- **Upright framing.** With the sensor fitted to the long side, an upright frame at the same lens shows only the middle
+  strip of the landscape view. Aerial and tower shots: lens x0.72. The furnished model from above: x0.6. Rooms: keep the
+  lens and look a little down (`shift_y` -0.06 more). Check first, middle and last frame of every stage at 540x960
+  before the long render; one room walk that ran its whole landscape path in a short line ended facing a cupboard, so
+  a line can ask for a longer render of the walk and use only its first frames (`"walk": 100`).
+- **Upright rooms are slower**: 13-19 s a frame at 1080x1920 and 32 samples against 6-10 s for tower and aerial shots
+  (RTX 5050 laptop); two 29 s Shorts took 3 h 45 min. Say so when giving the time.
+- **Read the caption rows before the encode.** The Short's assembler prints each line's rows; a row break inside a
+  phrase ("작은 / 방이", "옆의 / 흙이", "칠한 / 뒤") was only seen after a 15-minute encode. Print the rows first
+  (`shorts.py N --rows`), add the phrase to the never-break list, then encode.
+- **Before the upload**: music under the film, a thumbnail (a frame of the film with a title band that covers its
+  burned-in caption completely: at 88% opacity the caption showed through), chapters from the cut's subtitle times,
+  the CC BY credits, the estimate notice once. Give a Short its publish time in the upload itself (`publish_at`): an
+  upload-only token cannot schedule a video afterwards, which then has to be done by hand in YouTube Studio. Link each
+  Short's "related video" to the film only after the film is public (the picker lists public videos only).
