@@ -293,7 +293,12 @@ def screen(name):
         im = N.new("ShaderNodeTexImage")
         im.image = bpy.data.images.load(ASSETS["tv_photo"], check_existing=True)
         im.extension = "EXTEND"
-        L.new(N.new("ShaderNodeTexCoord").outputs["UV"], im.inputs["Vector"])
+        pan = N.new("ShaderNodeMapping")  # a slow push across the picture, as a documentary holds a landscape
+        pan.inputs["Scale"].default_value = (0.9, 0.9, 1.0)
+        pan.inputs["Location"].default_value = (0.02, 0.05, 0.0)
+        pan.inputs["Location"].driver_add("default_value", 0).driver.expression = "0.02 + frame * 0.00008"
+        L.new(N.new("ShaderNodeTexCoord").outputs["UV"], pan.inputs["Vector"])
+        L.new(pan.outputs["Vector"], im.inputs["Vector"])
         L.new(im.outputs["Color"], N["Principled BSDF"].inputs["Emission Color"])
         inp(N["Principled BSDF"], "Emission Strength", 1.6)
         return m
@@ -1065,7 +1070,7 @@ def curtain(ax, a0, a1, c, amp=0.045, period=0.16, z0=0.02, z1=2.72):
         hem.add([v.index], max(0.0, (z1 - v.co.z) / (z1 - z0)) ** 1.5, "REPLACE")
     air = o.modifiers.new("breeze", "DISPLACE")
     air.texture, air.texture_coords, air.texture_coords_object = BREEZE_TEX, "OBJECT", BREEZE
-    air.direction, air.vertex_group, air.strength, air.mid_level = ("Y" if ax == "x" else "X"), "hem", 0.09, 0.5
+    air.direction, air.vertex_group, air.strength, air.mid_level = ("Y" if ax == "x" else "X"), "hem", 0.16, 0.5
     sol = o.modifiers.new("thick", "SOLIDIFY")
     sol.thickness = 0.004
     for p in o.data.polygons:
@@ -1075,7 +1080,7 @@ def curtain(ax, a0, a1, c, amp=0.045, period=0.16, z0=0.02, z1=2.72):
 
 BREEZE = bpy.data.objects.new("breeze", None)  # the air: it drifts up with the frames and the curtains follow
 ROOT.objects.link(BREEZE)
-BREEZE.driver_add("location", 2).driver.expression = "frame / 75"
+BREEZE.driver_add("location", 2).driver.expression = "frame / 55"
 BREEZE_TEX = bpy.data.textures.new("breeze", "CLOUDS")
 BREEZE_TEX.noise_scale = 0.7
 CURTAINS = [("y", 14.75, 15.2, 7.16), ("y", 16.35, 16.8, 7.16), ("y", 18.85, 19.3, 7.1), ("x", 8.95, 9.4, 19.98),
@@ -1308,6 +1313,7 @@ def dollhouse():
     az_, el_, dist = math.radians(252), math.radians(55), 33.0
     loc = tgt + dist * Vector((math.cos(el_) * math.cos(az_), math.cos(el_) * math.sin(az_), math.sin(el_)))
     INTERIOR.hide_render = True
+    OUTSIDE.hide_render = True  # the model stands on a studio backdrop, not in its town
     backdrop(True)
     scene.render.film_transparent = True
     ground.hide_render = False
@@ -1321,6 +1327,7 @@ def dollhouse():
 def interior(p0, p1, lens, shift_y=0.0, eye=1.32):
     a, b = P(*p0), P(*p1)
     INTERIOR.hide_render = False
+    OUTSIDE.hide_render = False
     backdrop(False)
     scene.render.film_transparent = False
     ground.hide_render = True
@@ -1328,7 +1335,9 @@ def interior(p0, p1, lens, shift_y=0.0, eye=1.32):
     sun.energy = float(OPTS.get("sun", 12.0))
     aim_sun(238, 19)
     bg.inputs["Strength"].default_value = float(OPTS.get("sky", 0.6))
-    return camera("cam_interior", (a.x, a.y, eye), (b.x, b.y, eye), lens, shift_y=shift_y)
+    cam = camera("cam_interior", (a.x, a.y, eye), (b.x, b.y, eye), lens, shift_y=shift_y)
+    cam.data.clip_end = 1600  # the town outside the windows runs out to 1.5 km
+    return cam
 
 
 def living():
@@ -1343,6 +1352,16 @@ def bedroom():
 
 
 SHOT = {"dollhouse": dollhouse, "living": living, "living_b": living_b, "bedroom": bedroom}
+# Detail modules: each adds one kind of thing a real flat has (add) and can measure that it sits right (check).
+# They also register close, face-on views of what they add (outside_*, fixture_*, hardware_*).
+sys.path.insert(0, HERE)
+import fixtures  # noqa: E402  door casings and handles, switches, sockets, ceiling cassettes, detectors
+import hardware  # noqa: E402  oven, extractor, fridge doors, wardrobe handles, kettle
+import outside  # noqa: E402  the town seen through the windows: collection OUTSIDE
+for mod in (outside, fixtures, hardware):
+    mod.add(globals())
+    if OPTS.get("check"):
+        print(f"CHECK {mod.__name__}: {mod.check(globals())}")
 if OPTS.get("blend"):
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "apartment.blend"))
 for s in ([] if FILM else SHOTS):

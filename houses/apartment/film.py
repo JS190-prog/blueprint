@@ -237,7 +237,7 @@ def cam_at(t):
 cd = bpy.data.cameras.new("film_cam")
 cd.sensor_width = 36
 cd.clip_start = 0.04
-cd.clip_end = 300
+cd.clip_end = 1600  # the town outside the windows
 cam = bpy.data.objects.new("film_cam", cd)
 scene.collection.objects.link(cam)
 cam.rotation_mode = "QUATERNION"
@@ -357,6 +357,11 @@ ground.hide_render = False
 ground.keyframe_insert("hide_render", frame=1)
 ground.hide_render = True
 ground.keyframe_insert("hide_render", frame=f_inside)
+for o in list(G["OUTSIDE"].all_objects):  # the town appears with the room, when the plan sheet goes
+    o.hide_render = True
+    o.keyframe_insert("hide_render", frame=1)
+    o.hide_render = False
+    o.keyframe_insert("hide_render", frame=f_inside)
 
 # ---------------------------------------------------------------- timeline for the sound
 steps = []

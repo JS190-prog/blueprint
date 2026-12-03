@@ -91,6 +91,19 @@ minutes); the apartment's `build.py` uses what it finds there (`BLUEPRINT_SOFT`)
 things out: a board and fruit on the worktop, a basket. Pictures hang on
 walls: a frame stood on a low cabinet reads as left on the floor from across the room.
 
+Three more things a real flat has, each in its own module beside the apartment's `build.py` with `add(G)` and a
+`check(G)` that measures what it placed (`build.py --check` prints all three; an empty list is a pass):
+`outside.py` puts a town below the windows (towers, low blocks, streets and trees out to 1.5 km in the collection
+`OUTSIDE`, hidden in the dollhouse and until the film's camera is inside, casting no shadow on the flat);
+`fixtures.py` adds door casings and lever handles, switches, sockets, an intercom, ceiling cassettes, detectors and
+diffusers on the wall face actually behind them; `hardware.py` adds the oven, the extractor, the fridge's door split,
+wardrobe handles and a kettle. Each registers close, face-on shots of its own work (`outside_straight`,
+`fixture_*`, `hardware_*`): render those, not only the room shots. Two things learnt: the room's exposure burns
+outdoor colours to white, so the town's paint is darker than a paint chart and has no gloss (with a low sun in front
+of the camera a grazing highlight turned the whole ground white); and keying objects while iterating
+`collection.all_objects` crashes Blender, so take `list(...)` first. A new kind of detail goes in a new module of the
+same shape, so several can be written at once without touching `build.py`.
+
 Look at everything you add from every camera, not only the one you placed it for: each still shot and the first and
 last frame of the film (`film.py --stills 8.6,23.5`). A prop that sits well in one view shows its back, hides behind
 another or hangs in a corner of the frame in the next. Things learnt on the apartment:
