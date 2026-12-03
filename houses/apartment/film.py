@@ -345,13 +345,13 @@ for f in range(1, NF + 1):
     k = smoother((6.0 - cam_z[f - 1]) / 4.2) if t > T_ORBIT else 0.0
     aim_sun(228 + 10 * k, 47 - 28 * k)
     G["so"].keyframe_insert("rotation_euler", frame=f)
-    sun.energy = 4.6 + 0.4 * k
+    sun.energy = 4.6 + 7.4 * k
     sun.keyframe_insert("energy", frame=f)
-    bg.inputs["Strength"].default_value = 0.55 + 0.3 * k
+    bg.inputs["Strength"].default_value = 0.55 + 0.05 * k
     bg.inputs["Strength"].keyframe_insert("default_value", frame=f)
     # out on the balcony the eye adjusts back to daylight
     out_ = smoother((-CAM[f - 1][0].y - (20.15 - G["CY"])) / 0.9) if t > T_SETTLE else 0.0
-    scene.view_settings.exposure = 1.0 * k - 0.8 * out_
+    scene.view_settings.exposure = 0.6 * k - 1.6 * out_
     scene.view_settings.keyframe_insert("exposure", frame=f)
 ground.hide_render = False
 ground.keyframe_insert("hide_render", frame=1)

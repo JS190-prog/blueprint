@@ -8,6 +8,7 @@ From a scene script (put this folder on Blender's path, `import lookkit`); every
     lookkit.focus(cam, target, OPTS)              # --fstop 2.8    a still: focus on the point the camera looks at
     lookkit.autofocus(scene, cam, OPTS)           # --fstop 2.8    a film: follow what is in the middle of the frame
     lookkit.haze(scene, OPTS, coll)               # --haze 8000    air you can see 8 km through, around everything built
+    lookkit.wear(material, smudge=0.1)            # (no option)    roughness, surface and colour that wander like a used one
 
 - clamp: a few paths that find the sun through glass return thousands of times the light of their neighbours and the
   denoiser smears each into a blotch. A cap removes them and takes a little light out of rooms lit by bounced sun, so
@@ -189,6 +190,64 @@ def haze(scene, opts, coll=None, lo=None, hi=None):
     return box
 
 
+def wear(m, smudge=0.0, wave=0.0, mottle=0.0, smudge_size=0.5, wave_size=0.3, mottle_size=1.6):
+    """Take the showroom finish off a Principled material. All three follow the surface in world space, so a wall
+    built of blocks or a floor of tiles reads as one surface, and none changes the mean colour or roughness.
+    smudge: roughness wanders +-smudge in patches `smudge_size` metres across (handled doors, a walked floor, glass).
+    wave:   the surface rises and falls `wave` metres over `wave_size` (plaster under paint, a sprayed panel).
+    mottle: the colour goes +-mottle lighter and darker over `mottle_size` (paint rolled in passes, sun-faded cloth)."""
+    if not (smudge or wave or mottle):
+        return m
+    N, L = m.node_tree.nodes, m.node_tree.links
+    b = next(n for n in N if n.type == "BSDF_PRINCIPLED")
+    pos = N.new("ShaderNodeNewGeometry").outputs["Position"]
+
+    def noise(size, lo, hi, detail):
+        n = N.new("ShaderNodeTexNoise")
+        n.inputs["Scale"].default_value = 1.0 / size
+        n.inputs["Detail"].default_value = detail
+        L.new(pos, n.inputs["Vector"])
+        r = N.new("ShaderNodeMapRange")  # fractal noise lives in about 0.25..0.75
+        for i, v in ((1, 0.25), (2, 0.75), (3, lo), (4, hi)):
+            r.inputs[i].default_value = v
+        L.new(n.outputs[0], r.inputs[0])
+        return r.outputs[0]
+
+    def source(name):
+        s = b.inputs[name]
+        return s, (s.links[0].from_socket if s.links else None)
+
+    if smudge:
+        s, src = source("Roughness")
+        add = N.new("ShaderNodeMath")
+        add.operation, add.use_clamp = "ADD", True
+        if src:
+            L.new(src, add.inputs[0])
+        else:
+            add.inputs[0].default_value = s.default_value
+        L.new(noise(smudge_size, -smudge, smudge, 5.0), add.inputs[1])
+        L.new(add.outputs[0], s)
+    if mottle:
+        s, src = source("Base Color")
+        k = N.new("ShaderNodeVectorMath")
+        k.operation = "SCALE"
+        if src:
+            L.new(src, k.inputs[0])
+        else:
+            k.inputs[0].default_value = tuple(s.default_value)[:3]
+        L.new(noise(mottle_size, 1.0 - mottle, 1.0 + mottle, 3.0), k.inputs["Scale"])
+        L.new(k.outputs["Vector"], s)
+    if wave:
+        s, src = source("Normal")
+        bump = N.new("ShaderNodeBump")
+        bump.inputs["Distance"].default_value = 1.0
+        if src:
+            L.new(src, bump.inputs["Normal"])
+        L.new(noise(wave_size, -wave, wave, 2.0), bump.inputs["Height"])
+        L.new(bump.outputs["Normal"], s)
+    return m
+
+
 # ---------------------------------------------------------------- selftest
 def _lum(path, boxes):
     img = bpy.data.images.load(path)
@@ -256,6 +315,27 @@ def selftest():
         scene.render.filepath = os.path.join(tmp, name)
         bpy.ops.render.render(write_still=True)
         return scene.render.filepath
+
+    # wear: each kind goes in front of what already fed the socket, and none without its amount
+    for linked in (False, True):
+        wm = bpy.data.materials.new("worn")
+        wm.use_nodes = True
+        wn, wl = wm.node_tree.nodes, wm.node_tree.links
+        wb = wn["Principled BSDF"]
+        feeds = {}
+        if linked:
+            for name, kind in (("Roughness", "ShaderNodeValue"), ("Base Color", "ShaderNodeRGB"), ("Normal", "ShaderNodeNormalMap")):
+                feeds[name] = wn.new(kind)
+                wl.new(feeds[name].outputs[0], wb.inputs[name])
+        count = len(wn)
+        assert wear(wm) is wm and len(wn) == count, "no amounts: nothing added"
+        wear(wm, smudge=0.1, wave=0.0005, mottle=0.03)
+        for name, kind, slot in (("Roughness", "MATH", 0), ("Base Color", "VECT_MATH", 0), ("Normal", "BUMP", "Normal")):
+            node = wb.inputs[name].links[0].from_node
+            assert node.type == kind, (name, node.type)
+            assert bool(node.inputs[slot].links) == linked, (name, linked)
+            assert not linked or node.inputs[slot].links[0].from_node == feeds[name], name
+        bpy.data.materials.remove(wm)
 
     # clamp: only with the option
     assert clamp(scene, {}) == 10.0 and clamp(scene, {"clamp": "4"}) == 4.0

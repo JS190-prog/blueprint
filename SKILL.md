@@ -76,6 +76,13 @@ frame in a film (`--focus <m>` fixes a still's distance); the villa takes `--haz
 At a house's lenses and distances an honest f-stop blurs only what is near the lens, and haze shows only over hundreds
 of metres: they are for close shots and for big sites, not a reason to open the lens to f/1.
 
+What makes an interior read as a render is seldom the sampling. Check these on the first still (the apartment does
+all four): a room lit evenly is a showroom, so expose for the sunlit patches and let the rest fall off (the apartment's
+`--exposure 0.6 --sun 12 --sky 0.6`, its defaults); a sky HDRI with no ground leaves a high window looking down into
+blue, so give the world land below the horizon; walls meet floors at a skirting board and cabinet runs are split into
+doors; and no surface is one flat value: `lookkit.wear(material, smudge=, wave=, mottle=)` adds wandering roughness,
+a slow rise and fall, and patchy colour in world space. Wear is the smallest of the four: at 960 px it is barely seen.
+
 ## Building a new house
 
 1. **Read the input into numbers, never into a mood.** A sketch: trust its dimension labels over its pixels (an image
@@ -242,7 +249,8 @@ asset, the Blender ones run with `blender -b --factory-startup --python-exit-cod
 - `frameqc.py`: per-frame checks of a frames folder (gaps, damaged PNGs, sizes, fireflies; warnings for black frames,
   clipped white, flashes and jumps; `--flicker` measures boil).
 - `lookkit.py`: `clamp`, `focus`, `autofocus` and `haze` for a scene script (`--clamp`, `--fstop`, `--haze <visibility m>`):
-  the haze is one camera-only slab of scattering air, so lighting and render noise stay as they were.
+  the haze is one camera-only slab of air that fades things to the horizon colour, so lighting and render noise stay as
+  they were. `wear(material, ...)` takes the showroom finish off a Principled material.
 - `finish.py`: temporal stabilise, optional vignette and frame-seeded grain into a new folder, resumable. Add it to a
   long render job as a `finish` step ahead of the assembly.
 

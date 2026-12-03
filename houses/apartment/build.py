@@ -275,6 +275,16 @@ M = {
     "art2": principled("art_print_2", (0.18, 0.22, 0.24), 0.8),
     "shade": principled("lamp_shade", (0.95, 0.92, 0.86), 0.8, emission=(1.0, 0.78, 0.52), estr=0.0),
 }
+# nothing in a flat that is lived in is one flat value: paint rolled over plaster, doors that are handled, a floor
+# that is walked on, glass that is wiped
+WEAR = {"wall": dict(smudge=0.05, wave=0.0004, mottle=0.025),
+        "white": dict(smudge=0.12, wave=0.00015, wave_size=0.15), "sage": dict(smudge=0.12, wave=0.00015, wave_size=0.15),
+        "door": dict(smudge=0.1, wave=0.00015, wave_size=0.15), "parquet": dict(smudge=0.1), "parquet_uv": dict(smudge=0.1),
+        "marble": dict(smudge=0.08), "tv": dict(smudge=0.07, smudge_size=0.25), "hob": dict(smudge=0.07, smudge_size=0.25),
+        "ceramic": dict(smudge=0.04, smudge_size=0.2), "steel": dict(smudge=0.08, smudge_size=0.2),
+        "black": dict(smudge=0.1, smudge_size=0.2)}
+for k_, w_ in WEAR.items():
+    lookkit.wear(M[k_], **w_)
 
 
 # ---------------------------------------------------------------- geometry helpers (plan coordinates in, metres)
@@ -510,6 +520,7 @@ def frame_member(ax, a0, a1, c, z0, z1, d=0.06, depth=0.07):
 
 
 STAGE[0] = "openings"
+SILLS = []
 for o in map(snap, PLAN["openings"]):
     x0, x1, y0, y1, ax = o["x0"], o["x1"], o["y0"], o["y1"], o["axis"]
     kind = o["kind"]
@@ -531,6 +542,7 @@ for o in map(snap, PLAN["openings"]):
     sill = o.get("sill", 0.0)
     if sill > 0:
         box("sill", x0, x1, y0, y1, 0.0, sill, M["wall"], bevel=0.002, cap=M["marble"])
+        SILLS.append(o)
     a0, a1 = (x0, x1) if ax == "x" else (y0, y1)
     c = (y0 + y1) / 2 if ax == "x" else (x0 + x1) / 2
     zb = max(sill, 0.0)
@@ -556,6 +568,29 @@ for o in map(snap, PLAN["openings"]):
     for cc in sorted(set(round(v, 3) for v in cuts)):
         frame_member(ax, cc - 0.03 if cc > a0 else cc, cc + 0.03 if cc < a1 else cc, c, zb, head)
 
+def skirting(h=0.08, t=0.012):
+    """A skirting board round the foot of every wall inside the flat, in one piece: the wall strips and the window
+    sills, each grown by the board's thickness, joined on the grid of their own edges."""
+    q = lambda v: round(v / 0.005) * 0.005  # the strips are traced off pixels: slivers under 5 mm would not weld
+    grown = [(q(r["x0"] - t), q(r["x1"] + t), q(r["y0"] - t), q(r["y1"] + t)) for r in WALLS["walls"] + SILLS]
+    inside = [(r["x0"], r["x1"], r["y0"], r["y1"]) for r in WALLS["floor"]]
+    xs = sorted({v for r in grown for v in r[:2]})
+    ys = sorted({v for r in grown for v in r[2:]})
+    cells = []
+    for xa, xb in zip(xs, xs[1:]):
+        cx = (xa + xb) / 2
+        col = [r for r in grown if r[0] < cx < r[1]]
+        flo = [r for r in inside if r[0] < cx < r[1]]
+        for ya, yb in zip(ys, ys[1:]):
+            cy = (ya + yb) / 2
+            if any(r[2] < cy < r[3] for r in col) and any(r[2] < cy < r[3] for r in flo):
+                cells.append({"x0": xa, "x1": xb, "y0": ya, "y1": yb})
+    return _finish(extrude_rects("skirting", cells, 0.0, h, M["door"], M["door"]), 0.003, 2)
+
+
+STAGE[0] = "builtin"
+skirting()
+
 # ---------------------------------------------------------------- balcony: a step down, deck, glass rail
 STAGE[0] = "balcony"
 B = PLAN["balcony"]
@@ -578,10 +613,12 @@ kx0, kx1, ky0, ky1 = K["run"]
 fx0, fx1 = K["fridge"]
 box("fridge_column", fx0, fx1, ky0, ky1, 0.0, 2.3, M["oak"], bevel=0.004)
 box("plinth", fx1, kx1, ky0, ky1 - 0.06, 0.0, 0.1, M["black"], bevel=0.002)
-box("base_units", fx1, kx1, ky0, ky1 - 0.03, 0.1, 0.86, M["sage"], bevel=0.004)
+box("base_units", fx1, kx1, ky0, ky1 - 0.03, 0.1, 0.83, M["sage"], bevel=0.004)
+box("handle_rail", fx1, kx1, ky0, ky1 - 0.055, 0.83, 0.86, M["black"], bevel=0.0)  # the shadow gap the doors are opened by
 for k in range(1, int((kx1 - fx1) / 0.6) + 1):
     xx = fx1 + k * (kx1 - fx1) / (int((kx1 - fx1) / 0.6) + 1)
-    box("unit_seam", xx - 0.002, xx + 0.002, ky1 - 0.032, ky1 - 0.028, 0.12, 0.84, M["black"], bevel=0.0)
+    box("unit_seam", xx - 0.002, xx + 0.002, ky1 - 0.032, ky1 - 0.028, 0.12, 0.83, M["black"], bevel=0.0)
+    box("unit_seam", xx - 0.002, xx + 0.002, ky0 + 0.348, ky0 + 0.352, 1.5, 2.3, M["black"], bevel=0.0)
 box("worktop", fx1, kx1, ky0, ky1, 0.86, 0.9, M["marble"], bevel=0.004)
 box("splashback", fx1, kx1, ky0, ky0 + 0.02, 0.9, 1.48, M["marble"], bevel=0.002)
 box("wall_units", fx1, kx1, ky0, ky0 + 0.35, 1.48, 2.3, M["white"], bevel=0.004)
@@ -956,7 +993,30 @@ wtc = WN.new("ShaderNodeTexCoord")
 wmp = WN.new("ShaderNodeMapping")
 wmp.inputs["Rotation"].default_value = (0, 0, math.radians(110))
 # no vector input: the sky is looked up by ray direction alone, so it cannot shift with the camera
-WL.new(env.outputs["Color"], bg.inputs["Color"])
+# the sky HDRI has no ground: below the horizon the flat would hang in blue. Land instead, pale with haze at the
+# horizon and darker towards the foot of the building.
+wdir = WN.new("ShaderNodeSeparateXYZ")
+WL.new(wtc.outputs["Generated"], wdir.inputs[0])
+down = WN.new("ShaderNodeMapRange")  # 0 at the horizon, 1 from 25 degrees below it
+for i_, v_ in ((1, 0.0), (2, -0.42), (3, 0.0), (4, 1.0)):
+    down.inputs[i_].default_value = v_
+WL.new(wdir.outputs["Z"], down.inputs[0])
+land = WN.new("ShaderNodeMixRGB")
+land.inputs[1].default_value = (0.62, 0.68, 0.74, 1)
+land.inputs[2].default_value = (0.13, 0.15, 0.13, 1)
+root_ = WN.new("ShaderNodeMath")
+root_.operation = "SQRT"
+WL.new(down.outputs[0], root_.inputs[0])
+WL.new(root_.outputs[0], land.inputs[0])
+below = WN.new("ShaderNodeMapRange")  # the sky gives way to the land over one degree
+for i_, v_ in ((1, 0.01), (2, -0.01), (3, 0.0), (4, 1.0)):
+    below.inputs[i_].default_value = v_
+WL.new(wdir.outputs["Z"], below.inputs[0])
+sky_land = WN.new("ShaderNodeMixRGB")
+WL.new(below.outputs[0], sky_land.inputs[0])
+WL.new(env.outputs["Color"], sky_land.inputs[1])
+WL.new(land.outputs[0], sky_land.inputs[2])
+WL.new(sky_land.outputs[0], bg.inputs["Color"])
 bg.inputs["Strength"].default_value = 0.7
 studio = WN.new("ShaderNodeBackground")
 studio.inputs["Color"].default_value = (0.84, 0.83, 0.81, 1)
@@ -1029,10 +1089,10 @@ def interior(p0, p1, lens, shift_y=0.0, eye=1.32):
     backdrop(False)
     scene.render.film_transparent = False
     ground.hide_render = True
-    scene.view_settings.exposure = 1.0
-    sun.energy = 5.0
+    scene.view_settings.exposure = float(OPTS.get("exposure", 0.6))
+    sun.energy = float(OPTS.get("sun", 12.0))
     aim_sun(238, 19)
-    bg.inputs["Strength"].default_value = 0.85
+    bg.inputs["Strength"].default_value = float(OPTS.get("sky", 0.6))
     return camera("cam_interior", (a.x, a.y, eye), (b.x, b.y, eye), lens, shift_y=shift_y)
 
 
