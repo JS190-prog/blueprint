@@ -109,18 +109,21 @@ stack up. Around it:
 - **The music is chosen with the preview, and the final assembly refuses to run without it.** One presale film reached
   its upload slot (to go public 30 minutes later) with no music, because the assembler quietly made a voice-only cut;
   the track was then picked without the person's audition and laid under the finished picture without re-encoding it.
-  Pick the track (audition, the person's choice) while the 480p preview is reviewed, and let the 1080p assembly stop when
+  Pick the track (audition, the person's choice) while the preview is reviewed, and let the 1080p assembly stop when
   the script names none.
 
 ## 5. The long render
 
 (Persistent data, the HDRI sun cap and coplanar black dots are in "Rules that cost a day" in `SKILL.md`.)
 
-- **Two passes only: a 480p preview, then 1080p.** The cut the person reviews is rendered at 854x480 (Shorts 480x854)
-  with 8-16 samples, every scene at its clock length, assembled with the voice and captions (the assembler's picture size
-  is a setting; captions are laid out once and scaled). Both presale films showed a 720p rough cut first (about two hours
-  of renders for one) and then rendered everything again at 1080p; at 480p the preview costs under half of that. The 480p
-  frame times also size the 1080p job: multiply by the pixel ratio (5.06), then check against the first 1080p frames.
+- **Two passes only: a 270p preview of every third frame, then 1080p.** The cut the person reviews is rendered at
+  480x270 (Shorts 270x480) with 6 samples and a frame step of 3, every scene at its clock length, assembled with the
+  voice and captions at a third of the frame rate (the assembler's picture size is a setting; captions are laid out
+  once and scaled; judge a caption's size on one 1080p frame, not on the preview). Both presale films showed a 720p
+  rough cut first (about two hours of renders for one) and then rendered everything again at 1080p; on the apartment
+  a 270p, step-3 preview is an estimated fifth of a full 480p one (8 minutes measured against 43 estimated) and stills
+  at the two sizes read the same for path and framing. Every frame at 640x360 is for a question that preview raised
+  and could not answer. Size the 1080p job from the first 1080p frames of each scene family (next item).
 
 - **First-frame cost per scene family sizes the whole render.** At 1920x1080 and 32 samples on an RTX 5050 laptop: tower
   7.4 s, car park 9.3 s, home interior 9.8 s, exterior 9.8 s, information cards 2.1 s a frame. For 5,218 frames that
