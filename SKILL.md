@@ -91,6 +91,18 @@ minutes); the apartment's `build.py` uses what it finds there (`BLUEPRINT_SOFT`)
 things out: a board and fruit on the worktop, a basket. Pictures hang on
 walls: a frame stood on a low cabinet reads as left on the floor from across the room.
 
+Look at everything you add from every camera, not only the one you placed it for: each still shot and the first and
+last frame of the film (`film.py --stills 8.6,23.5`). A prop that sits well in one view shows its back, hides behind
+another or hangs in a corner of the frame in the next. Things learnt on the apartment:
+- The glass of a Poly Haven glTF model imports as a dark opaque slab. A photo behind it renders black, and a glass lamp
+  shade renders as a solid one (the apartment's pendant still does, and is kept that way as a look). Give such a pane
+  the scene's own glass (`model_src` does it for picture frames) and look at the model close up once.
+- `marble_01` is marble tiles with joints: fine for a worktop seen from across the room, wrong for a table top.
+- Poly Haven has no modern fabric sofa and no modern dining chair (its sofas and chairs are antique leather). Sew the
+  sofa with softkit and model the chair (the apartment's `chair`: round legs, a seat frame, a spindle back that leans).
+- A preview is cheap, so make one before judging motion: the 8 s interior walk at `--res 480x270 --samples 6 --step 3`
+  took 2 min 22 s on the RTX 5050 (78 frames, 1.7 s each, scene build included), the whole 24.6 s film about 8 min.
+
 ## Building a new house
 
 1. **Read the input into numbers, never into a mood.** A sketch: trust its dimension labels over its pixels (an image
@@ -157,6 +169,9 @@ walls: a frame stood on a low cabinet reads as left on the floor from across the
    --format=csv` shows an idle card, and start nothing else on the GPU (a preview of the same film, a second
    Blender, a TTS model) until it ends. A render another session started beside a 40 s film took its frames from
    7 s to 35 s and then blue-screened the laptop. Renders resume, so waiting costs less than sharing.
+   While the card is busy, a comparison still does not have to wait: the apartment's `build.py --cpu` renders on half
+   the cores (960x540 at 128 samples in about 2 minutes). Stills for comparing two versions only; films and final
+   stills stay on the GPU.
 8. **Score it on the film's clock.** `film.py` writes `timeline.json` with every landing, the wave, the lights and the
    dive; `score.py` puts a sound on each in its own material (stone, hollow wood, paper, metal). Find the music
    track's swell and pass `--offset` so it lands on the reveal.

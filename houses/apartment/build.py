@@ -6,6 +6,8 @@ and bathroom fittings are modelled here. Daylight is a sky HDRI plus a low south
 
 Run:
   blender -b --factory-startup -P houses/apartment/build.py -- dollhouse living --samples 256 --res 1920x1080      (shots: dollhouse living living_b bedroom)
+Interior light: --exposure 0.6 --sun 12 --sky 0.6 (the defaults). --cpu renders on half the cores instead of the GPU, for a
+small comparison still (960x540, 128 samples: about 2 minutes) while another render has the card.
 Stills land in blueprint-out/apartment/render_<shot>.png; --blend also saves the scene there.
 """
 import json
@@ -62,16 +64,20 @@ for o in list(bpy.data.objects):
 scene = bpy.context.scene
 prefs = bpy.context.preferences
 cp = prefs.addons["cycles"].preferences
-cp.compute_device_type = "OPTIX"
-cp.get_devices()
-for d in cp.devices:
-    d.use = d.type == "OPTIX"
+CPU = bool(OPTS.get("cpu"))  # a small comparison still while another render has the card: never a film's final frames
+if not CPU:
+    cp.compute_device_type = "OPTIX"
+    cp.get_devices()
+    for d in cp.devices:
+        d.use = d.type == "OPTIX"
 scene.render.engine = "CYCLES"
-scene.cycles.device = "GPU"
+scene.cycles.device = "CPU" if CPU else "GPU"
+if CPU:  # leave cores for the render that has the card
+    scene.render.threads_mode, scene.render.threads = "FIXED", max(2, (os.cpu_count() or 4) // 2)
 scene.cycles.samples = SAMPLES
 scene.cycles.use_adaptive_sampling = True
 scene.cycles.use_denoising = True
-scene.cycles.denoiser = "OPTIX"
+scene.cycles.denoiser = "OPENIMAGEDENOISE" if CPU else "OPTIX"
 scene.cycles.max_bounces = 10
 scene.cycles.diffuse_bounces = 5
 scene.cycles.glossy_bounces = 4
