@@ -1311,7 +1311,8 @@ for mid_, x_, y_, z_, yaw_ in (("wooden_cutting_board", 9.15, 14.56, 0.9, 8), ("
         place(mid_, x_, y_, z=z_, yaw=yaw_)
 
 STAGE[0] = "ground"
-if FILM:
+PLAN_IMG = os.environ.get("BLUEPRINT_PLAN", os.path.join(HERE, "plan.png")) if FILM else None
+if FILM and os.path.exists(PLAN_IMG):
     # the listing sheet itself is the ground: the building grows out of its own drawing
     IMW, IMH, PXM = 2262, 3200, 86.0
     bm = bmesh.new()
@@ -1332,8 +1333,7 @@ if FILM:
     inp(pb, "Roughness", 0.8)
     ptc = PN.new("ShaderNodeTexCoord")
     pim = PN.new("ShaderNodeTexImage")
-    PLAN_IMG = os.environ.get("BLUEPRINT_PLAN", os.path.join(HERE, "plan.png"))
-    pim.image = bpy.data.images.load(PLAN_IMG) if os.path.exists(PLAN_IMG) else bpy.data.images.new("plan_blank", 8, 8)
+    pim.image = bpy.data.images.load(PLAN_IMG)
     pim.extension = "CLIP"
     pim.interpolation = "Cubic"
     PL.new(ptc.outputs["UV"], pim.inputs["Vector"])
@@ -1355,6 +1355,124 @@ if FILM:
     dim.inputs["Scale"].default_value = 0.9
     PL.new(dim.outputs[0], pb.inputs["Base Color"])
     ground = _obj("plan_sheet", bm, [pm])
+elif FILM:
+    desk = principled("plan_desk", (0.13, 0.112, 0.094), 0.82)
+    dn, dl = desk.node_tree.nodes, desk.node_tree.links
+    noise = dn.new("ShaderNodeTexNoise")
+    dl.new(dn.new("ShaderNodeTexCoord").outputs["Object"], noise.inputs["Vector"])
+    noise.inputs["Scale"].default_value = 3.0
+    rough = dn.new("ShaderNodeMapRange")
+    rough.inputs["To Min"].default_value = 0.73
+    rough.inputs["To Max"].default_value = 0.89
+    dl.new(noise.outputs["Fac"], rough.inputs["Value"])
+    dl.new(rough.outputs[0], dn["Principled BSDF"].inputs["Roughness"])
+    materials = [desk, principled("plan_paper", (0.62, 0.59, 0.53), 0.9),
+                 principled("plan_room_tint", (0.55, 0.52, 0.46), 0.9),
+                 principled("plan_wet_room_tint", (0.43, 0.49, 0.49), 0.9),
+                 principled("plan_linework", (0.075, 0.095, 0.105), 0.85),
+                 principled("plan_poche", (0.023, 0.031, 0.037), 0.85)]
+    heights = (-0.075, -0.062, -0.0616, -0.0612, -0.0608, -0.0604)
+    verts, faces, indices = [], [], []
+
+    def sheet_face(points, layer):
+        i = len(verts)
+        verts.extend((x - CX, CY - y, heights[layer]) for x, y in points)
+        faces.append(tuple(reversed(range(i, len(verts)))))
+        indices.append(layer)
+
+    def sheet_rect(x0, x1, y0, y1):
+        return [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+
+    def sheet_stroke(points, width=0.055, closed=False):
+        for (x, y), (u, v) in zip(points, points[1:] + (points[:1] if closed else [])):
+            length = math.hypot(u - x, v - y)
+            if length:
+                a, b = (u - x) * width / (2 * length), (v - y) * width / (2 * length)
+                sheet_face([(x - a + b, y - b - a), (u + a + b, v + b - a),
+                            (u + a - b, v + b + a), (x - a - b, y - b + a)], 4)
+
+    def sheet_arc(x, y, radius, start, sweep, steps):
+        return [(x + radius * math.cos(start + sweep * i / steps),
+                 y + radius * math.sin(start + sweep * i / steps)) for i in range(steps + 1)]
+
+    balcony = PLAN["balcony"]["poly"]
+    walls = WALLS["walls"]
+    x0 = min(min(r["x0"] for r in walls), min(x for x, y in balcony))
+    x1 = max(max(r["x1"] for r in walls), max(x for x, y in balcony))
+    y0 = min(min(r["y0"] for r in walls), min(y for x, y in balcony))
+    y1 = max(max(r["y1"] for r in walls), max(y for x, y in balcony))
+    sheet_face(sheet_rect(-30, 60, -30, 70), 0)
+    sheet_face(sheet_rect(x0 - 3.5, x1 + 3.5, y0 - 3.5, y1 + 3.5), 1)
+    sheet_stroke(sheet_rect(x0 - 3.05, x1 + 3.05, y0 - 3.05, y1 + 3.05), 0.065, closed=True)
+    tx, ty = x1 + 2.65, y0 - 2.65
+    sheet_stroke(sheet_rect(tx - 4.2, tx, ty, ty + 1.25), closed=True)
+    sheet_stroke([(tx - 4.2, ty + 0.75), (tx, ty + 0.75)])
+    for dx in (1.0, 2.15, 3.1):
+        sheet_stroke([(tx - dx, ty + 0.75), (tx - dx, ty + 1.25)])
+
+    for layer, rects in ((2, WALLS["floor"]), (3, PLAN["floors"]), (5, walls)):
+        for r in rects:
+            sheet_face(sheet_rect(r["x0"], r["x1"], r["y0"], r["y1"]), layer)
+    sheet_stroke(balcony, 0.075, closed=True)
+
+    for o in map(snap, PLAN["openings"]):
+        along_x = o["axis"] == "x"
+        lo, hi, b0, b1 = (o[k] for k in (("x0", "x1", "y0", "y1") if along_x else ("y0", "y1", "x0", "x1")))
+        if o["kind"] in ("window", "glazing"):
+            for frac in (0.28, 0.72):
+                c = b0 + (b1 - b0) * frac
+                sheet_stroke([(lo, c), (hi, c)] if along_x else [(c, lo), (c, hi)])
+        else:
+            leaf = o.get("leaf")
+            if leaf:
+                (hx, hy), (ex, ey) = leaf["hinge"], leaf["to"]
+            else:
+                c = (b0 + b1) / 2
+                hx, hy, ex, ey = (lo, c, lo, c - (hi - lo)) if along_x else (c, lo, c + (hi - lo), lo)
+            hinge = hx if along_x else hy
+            toward_hi = abs(hinge - lo) <= abs(hinge - hi)
+            shut = (0 if toward_hi else math.pi) if along_x else (math.pi / 2 if toward_hi else -math.pi / 2)
+            opened = math.atan2(ey - hy, ex - hx)
+            sweep = math.copysign(math.pi / 2, math.sin(shut - opened))
+            sheet_stroke([(hx, hy), (ex, ey)], 0.075)
+            sheet_stroke(sheet_arc(hx, hy, math.hypot(ex - hx, ey - hy), opened, sweep, 16))
+
+    mark_sizes = {"chair": 0.22, "nightstand": 0.19, "washer": 0.26}
+    for f in PLAN["furniture"]:
+        if "x0" in f:
+            points = sheet_rect(f["x0"], f["x1"], f["y0"], f["y1"])
+        else:
+            x, y = f["at"]
+            if f["type"] in mark_sizes:
+                s = mark_sizes[f["type"]]
+                points = sheet_rect(x - s, x + s, y - s, y + s)
+            else:
+                points = sheet_arc(x, y, f.get("r", 0.24 * f.get("size", 1)), 0, math.tau, 24)[:-1]
+        sheet_stroke(points, closed=True)
+
+    dy, dx = y0 - 0.85, x0 - 0.85
+    sheet_stroke([(x0 - 0.18, dy), (x1 + 0.18, dy)])
+    sheet_stroke([(dx, y0 - 0.18), (dx, y1 + 0.18)])
+    for i in range(5):
+        x, y = x0 + (x1 - x0) * i / 4, y0 + (y1 - y0) * i / 4
+        sheet_stroke([(x - 0.12, dy + 0.12), (x + 0.12, dy - 0.12)])
+        sheet_stroke([(dx - 0.12, y + 0.12), (dx + 0.12, y - 0.12)])
+    nx, ny = x0 - 1.95, y0 + 0.6
+    sheet_stroke([(nx, ny + 0.85), (nx, ny)], 0.08)
+    sheet_face([(nx, ny - 0.35), (nx + 0.2, ny + 0.15), (nx - 0.2, ny + 0.15)], 4)
+    sx, sy = x0 - 2.65, y0 - 1.72
+    sheet_stroke(sheet_rect(sx, sx + 3, sy, sy + 0.21), closed=True)
+    for i in (0, 2):
+        sheet_face(sheet_rect(sx + i, sx + i + 1, sy, sy + 0.21), 4)
+
+    mesh = bpy.data.meshes.new("plan_sheet")
+    mesh.from_pydata(verts, [], faces)
+    for m in materials:
+        mesh.materials.append(m)
+    for poly, layer in zip(mesh.polygons, indices):
+        poly.material_index = layer
+    ground = bpy.data.objects.new("plan_sheet", mesh)
+    ROOT.objects.link(ground)
 else:
     # the dollhouse stands on an invisible floor that only catches its shadow
     gp = P(13.2, 16.3)
