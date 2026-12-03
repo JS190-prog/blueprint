@@ -239,6 +239,13 @@ another or hangs in a corner of the frame in the next. Things learnt on the apar
    not answer (a flicker, a fast move). Once the preview is approved, the 1080p render (a resumable job,
    `references/apartment-complex.md` section 5) is the only other full render. A presale film showed a 720p rough cut
    first, and its two hours of renders were then done again at 1080p (the person, 2026-12-03).
+   Before that long render, render about one second at 1080p from the busiest stretch (`film.py --from 21.5 --to 22`):
+   it measures the frame time and shows what only full size and motion blur show. On the apartment (RTX 5050, 64
+   samples, 2026-12-03) a frame took 35 s in the kitchen and 52 s facing the windows, so the whole 738-frame film is
+   about 8-9 hours: run it overnight as a resumable job and tell the person that range. Its 1080p frames passed
+   `frameqc.py --flicker` (boil median 0.5-0.6 levels), and the white dashes it counted as fireflies by the balcony
+   plant were sun glints on its leaves smeared by the camera's turn: they sit in the same place in neighbouring
+   frames and `--clamp 4` did not change them. Noise moves between frames; a glint stays.
 
 ## A park from landscape drawings
 

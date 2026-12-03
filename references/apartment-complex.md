@@ -128,7 +128,8 @@ stack up. Around it:
 - **First-frame cost per scene family sizes the whole render.** At 1920x1080 and 32 samples on an RTX 5050 laptop: tower
   7.4 s, car park 9.3 s, home interior 9.8 s, exterior 9.8 s, information cards 2.1 s a frame. For 5,218 frames that
   gave 10 h 24 min by first frame and 5 h 51 min by scaling the 720p intervals by the pixel ratio (2.25); tell the
-  person the range (6 to 10.7 h with preparation and encoding). The real first seven frames averaged 5.8 s.
+  person the range (6 to 10.7 h with preparation and encoding). The real first seven frames averaged 5.8 s. A furnished
+  flat with the town outside its windows costs far more: 35-52 s a frame at 64 samples (the apartment house, 2026-12-03).
 - **A long 1080p render is a resumable job** (`tools/longrender.py job.json`; a scheduled task if you like, but not
   required): one job file lists the stages (frames, clip, the Blender command, a first guess of seconds a frame), and the
   job keeps a status file with the phase and the ETA, a stop request file (it stops after the current frame, or after the
