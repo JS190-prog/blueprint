@@ -297,14 +297,14 @@ def screen(name):
     no.inputs["W"].driver_add("default_value").driver.expression = "frame / 300"
     L.new(tc.outputs["Object"], no.inputs["Vector"])
     ramp = N.new("ShaderNodeValToRGB")
-    for el, pos, col in zip(ramp.color_ramp.elements, (0.35, 0.68), ((0.02, 0.09, 0.13, 1), (0.8, 0.62, 0.4, 1))):
+    for el, pos, col in zip(ramp.color_ramp.elements, (0.35, 0.68), ((0.02, 0.09, 0.13, 1), (0.45, 0.36, 0.22, 1))):
         el.position, el.color = pos, col
     mid = ramp.color_ramp.elements.new(0.5)
     mid.color = (0.1, 0.24, 0.1, 1)
     L.new(no.outputs[0], ramp.inputs[0])
     b = N["Principled BSDF"]
     L.new(ramp.outputs["Color"], b.inputs["Emission Color"])
-    inp(b, "Emission Strength", 1.2)
+    inp(b, "Emission Strength", 0.7)
     return m
 
 
@@ -849,7 +849,18 @@ def tv_console(f):
         local_box("console_seam", at, d, D / 2 - 0.004, D / 2 + 0.002, k * Lg / 3 - 0.002, k * Lg / 3 + 0.002, 0.2, 0.48, M["black"], bevel=0.0)
     if f.get("tv"):
         w = min(1.45, Lg - 0.2)
-        local_box("tv", at, d, -D / 2 - 0.0, -D / 2 + 0.035, -w / 2, w / 2, 1.0, 1.0 + w * 0.5625, M["tv_on" if f["tv"] == "on" else "tv"], bevel=0.004)
+        # on the face of the wall behind it: where a pier stands out from the wall, a screen hung at the console's back is inside it
+        ax_, ay_ = ("x", "y") if d.x else ("y", "x")
+        sgn = d.x or d.y
+        back = -D / 2
+        for r in WALLS["walls"]:
+            face = r[ax_ + "0"] if sgn < 0 else r[ax_ + "1"]
+            reach = sgn * (face - (c.x if d.x else c.y))
+            if r[ay_ + "1"] > (c.y if d.x else c.x) - w / 2 and r[ay_ + "0"] < (c.y if d.x else c.x) + w / 2 and abs(reach + D / 2) < 0.3:
+                back = max(back, reach)
+        local_box("tv", at, d, back + 0.002, back + 0.037, -w / 2, w / 2, 1.0, 1.0 + w * 0.5625, M["tv"], bevel=0.004)
+        if f["tv"] == "on":  # the picture, inside a 12 mm bezel
+            local_box("tv_picture", at, d, back + 0.037, back + 0.0375, -w / 2 + 0.012, w / 2 - 0.012, 1.012, 1.0 + w * 0.5625 - 0.012, M["tv_on"], bevel=0.0)
 
 
 def rug(f):
