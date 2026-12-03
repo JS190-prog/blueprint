@@ -8,19 +8,53 @@ GROUND = -38.0
 STOREY = 2.9
 REACH = 1500
 CENTRE = (12.0, 18.0)
-HAZE = (0.40, 0.46, 0.54)
+HAZE = (0.28, 0.34, 0.42)
 
 
-def _material(G, name, colour, haze=0.0):
+def _material(G, name, colour, haze=0.0, foliage=False):
     mat = G["principled"]("outside " + name, colour, rough=0.86)
     # No gloss: the camera looks toward a low sun, and a grazing highlight turns the whole ground white.
     mat.node_tree.nodes["Principled BSDF"].inputs["Specular IOR Level"].default_value = 0.0
+    if foliage:
+        nodes, links = mat.node_tree.nodes, mat.node_tree.links
+        position = nodes.new("ShaderNodeNewGeometry")
+        noise = nodes.new("ShaderNodeTexNoise")
+        noise.inputs["Scale"].default_value = 3.2
+        noise.inputs["Detail"].default_value = 3
+        links.new(position.outputs["Position"], noise.inputs["Vector"])
+        greens = nodes.new("ShaderNodeMixRGB")
+        greens.inputs[1].default_value = (*(c * 0.48 for c in colour), 1)
+        greens.inputs[2].default_value = (*(c * 1.35 for c in colour), 1)
+        links.new(noise.outputs["Fac"], greens.inputs[0])
+        links.new(greens.outputs[0], nodes["Principled BSDF"].inputs["Base Color"])
+        bump = nodes.new("ShaderNodeBump")
+        bump.inputs["Strength"].default_value = 0.48
+        bump.inputs["Distance"].default_value = 0.16
+        links.new(noise.outputs["Fac"], bump.inputs["Height"])
+        links.new(bump.outputs["Normal"], nodes["Principled BSDF"].inputs["Normal"])
     if haze:
         nodes, links = mat.node_tree.nodes, mat.node_tree.links
         air = nodes.new("ShaderNodeEmission")
         air.inputs["Color"].default_value = (*HAZE, 1)
         mix = nodes.new("ShaderNodeMixShader")
-        mix.inputs[0].default_value = haze
+        position = nodes.new("ShaderNodeNewGeometry")
+        distance = nodes.new("ShaderNodeVectorMath")
+        distance.operation = "DISTANCE"
+        p = G["P"](*CENTRE)
+        distance.inputs[1].default_value = (p.x, p.y, 0)
+        links.new(position.outputs["Position"], distance.inputs[0])
+        density = nodes.new("ShaderNodeMath")
+        density.operation = "MULTIPLY"
+        density.inputs[1].default_value = -0.0011
+        links.new(distance.outputs["Value"], density.inputs[0])
+        transmission = nodes.new("ShaderNodeMath")
+        transmission.operation = "EXPONENT"
+        links.new(density.outputs[0], transmission.inputs[0])
+        extinction = nodes.new("ShaderNodeMath")
+        extinction.operation = "SUBTRACT"
+        extinction.inputs[0].default_value = 1
+        links.new(transmission.outputs[0], extinction.inputs[1])
+        links.new(extinction.outputs[0], mix.inputs[0])
         links.new(nodes["Principled BSDF"].outputs[0], mix.inputs[1])
         links.new(air.outputs[0], mix.inputs[2])
         links.new(mix.outputs[0], nodes["Material Output"].inputs["Surface"])
@@ -123,8 +157,16 @@ def _facade(batch, rng, along_x, lo, hi, edge, sign, floors, residential, distan
             corners = ((d, b, bottom), (d, a, bottom), (d, a, top), (d, b, top))
         _quad(batch, corners if sign > 0 else corners[::-1], slot)
 
-    gable = residential and span < 22 and style != 1
-    core = bays // 2 + (style - 1)
+    def solid(a, b, bottom, top, back, front, slot):
+        d0, d1 = sorted((edge + sign * back, edge + sign * front))
+        if along_x:
+            _box(batch, a, b, d0, d1, bottom, top, slot)
+        else:
+            _box(batch, d0, d1, a, b, bottom, top, slot)
+
+    gable = residential and not along_x
+    south = residential and along_x and sign > 0
+    core = max(0, min(bays - 1, bays // 2 + style - 1))
     for i in range(bays):
         a = lo + i * pitch
         b = a + pitch
@@ -132,29 +174,52 @@ def _facade(batch, rng, along_x, lo, hi, edge, sign, floors, residential, distan
             panel(a + 0.20, b - 0.18, GROUND + 0.25, GROUND + floors * STOREY - 0.45, 0.012, 2)
         elif residential and i == core:
             panel(a + 0.14, b - 0.14, GROUND + 0.25, GROUND + floors * STOREY - 0.45, 0.012, 2)
-        for f in range(floors):
+        for f in range(1 if residential else 0, floors):
             z = GROUND + f * STOREY
-            if gable and i == core and (f + 1) % 4 != 0:
+            if gable and i != core and distance < 450 and (f + i) % 3 == 0:
                 continue
-            balcony = residential and not gable and i != core and (i + style) % 3 != 0
-            inset = pitch * (0.24 if gable or i == core else 0.09)
-            sill = z + (0.56 if balcony else 1.06)
-            panel(a + inset, b - inset, sill, z + 2.62, 0.035, 1)
-            if distance >= 450:
-                continue
-            mid = a + pitch * 0.55
-            panel(mid - 0.041, mid + 0.041, sill, z + 2.62, 0.045, 0)
-            if rng.random() < 0.17:
-                panel(mid + 0.043, b - inset, sill, z + 2.62, 0.048, 4)
-            if balcony and distance < 180:
-                d0, d1 = sorted((edge - sign * 0.04, edge + sign * 0.36))
-                if along_x:
-                    _box(batch, a + inset, b - inset, d0, d1, z + 0.41, z + 0.59, 3)
+            balcony = south and i != core
+            service = residential and i == core
+            inset = pitch * (0.31 if service or gable else 0.09 if south else 0.12)
+            sill = z + (0.48 if balcony else 1.10 if service or gable else 0.85)
+            head = z + (2.30 if service else 2.62)
+            if service:
+                sill += 0.30 * (f % 2)
+            pane = rng.choices((1, 6, 7, 8, 9, 10), (52, 9, 8, 12, 10, 9))[0]
+            panel(a + inset, b - inset, sill, head, 0.055, pane)
+            projection = 0.92 if balcony else 0.24
+            if distance < 300:
+                def point(t, d, height):
+                    return (t, edge + sign * d, height) if along_x else (edge + sign * d, t, height)
+
+                for u, v in (((a + inset, sill), (a + inset, head)),
+                             ((b - inset, head), (b - inset, sill)),
+                             ((a + inset, head), (b - inset, head)),
+                             ((b - inset, sill), (a + inset, sill))):
+                    _quad(batch, (point(u[0], 0.055, u[1]), point(v[0], 0.055, v[1]),
+                                  point(v[0], projection, v[1]), point(u[0], projection, u[1])), 3)
+                panel(a + inset - 0.06, b - inset + 0.06, head, head + 0.09, projection, 3)
+                panel(a + inset - 0.06, b - inset + 0.06, sill - 0.09, sill, projection, 3)
+            mid = a + pitch * (0.48 if f % 3 else 0.58)
+            panel(mid - 0.032, mid + 0.032, sill, head, 0.065, 3)
+            if pane in (8, 9, 10):
+                for j in range(1, 5):
+                    t = a + inset + (pitch - 2 * inset) * j / 5
+                    panel(t, t + 0.025, sill, head, 0.068, 4)
+            if balcony:
+                if distance < 300:
+                    solid(a + 0.04, b - 0.04, z + 0.18, z + 0.36, 0.02, projection, 3)
                 else:
-                    _box(batch, d0, d1, a + inset, b - inset, z + 0.41, z + 0.59, 3)
-                panel(a + inset, b - inset, z + 0.59, z + 1.17, 0.34, 5)
-            elif balcony:
-                panel(a + inset, b - inset, z + 0.59, z + 1.17, 0.06, 5)
+                    panel(a + 0.04, b - 0.04, z + 0.18, z + 0.36, projection, 3)
+                glazed = rng.random() < 0.67
+                panel(a + inset, b - inset, z + 0.48, z + (2.58 if glazed else 1.22),
+                      projection, pane if glazed else 2)
+                panel(mid - 0.035, mid + 0.035, z + 0.48, z + (2.58 if glazed else 1.22),
+                      projection + 0.012, 3)
+                panel(a + inset, b - inset, z + 1.18, z + 1.23, projection + 0.014, 3)
+    if gable:
+        panel(lo + 0.8, lo + min(4.4, span * 0.30), GROUND + (floors - 4) * STOREY,
+              GROUND + (floors - 2) * STOREY, 0.035, 2)
 
 
 def _building(G, rng, spec, materials, index, style):
@@ -166,6 +231,10 @@ def _building(G, rng, spec, materials, index, style):
     distance = hypot(dx, dy)
     batch = _batch()
     _box(batch, x0, x1, y0, y1, GROUND, roof, 0)
+    _box(batch, x0 - 0.12, x1 + 0.12, y0 - 0.12, y1 + 0.12, GROUND, GROUND + 2.85, 2)
+    for px in range(1, max(2, int(width)), 4):
+        _box(batch, x0 + px, min(x0 + px + 2.6, x1), y1 + 0.13, y1 + 0.16,
+             GROUND + 0.35, GROUND + 2.45, 1)
     for f in range(1, floors + 1):
         z = GROUND + f * STOREY
         ledge = (0.38 if style == 1 else 0.20) if distance < 450 else 0.13
@@ -180,16 +249,27 @@ def _building(G, rng, spec, materials, index, style):
     plant_x = x + rng.uniform(-0.21, 0.05) * width
     _box(batch, plant_x - 2.1, plant_x + 2.1, y - 2.3, y + 2.3, roof, roof + 2.35, 3)
     _box(batch, plant_x - 1.0, plant_x + 1.0, y - 1.0, y + 1.0, roof + 2.35, roof + 2.62, 2)
+    _box(batch, x + width * 0.22, x + width * 0.22 + 2.4, y - 1.6, y + 1.6,
+         roof + 0.2, roof + 2.1, 4)
+    _box(batch, x - 0.06, x + 0.06, y + 2.0, y + 2.12, roof, roof + 5.2, 2)
+    _box(batch, x - 1.0, x + 1.0, y + 1.98, y + 2.14, roof + 4.25, roof + 4.32, 2)
+    if not residential:
+        _plane(batch, x0 + 1.0, x1 - 1.0, y0 + 1.0, y1 - 1.0, roof + 0.06, 11)
+        for j in (-1, 1):
+            _box(batch, x0 + 1.2, x1 - 1.2, y + j * depth * 0.32, y + j * depth * 0.32 + 0.7,
+                 roof + 0.06, roof + 0.45, 11)
     kind = "tower" if residential else "low block"
     return _mesh(G, f"outside {kind} {index:02}", batch, materials)
 
 
-def _tree(batch, x, y, r, height, slot):
+def _tree(batch, x, y, r, height, slot, shape=0):
     _box(batch, x - 0.13, x + 0.13, y - 0.13, y + 0.13, GROUND, GROUND + height * 0.66, 5)
-    for cx, cy, scale, dz in ((x, y, 1.0, 0.0), (x + r * 0.55, y - r * 0.3, 0.56, -0.52)):
+    for cx, cy, scale, dz in ((x, y, 1.0, 0.0), (x + r * 0.55, y - r * 0.3, 0.66, -0.52),
+                              (x - r * 0.44, y + r * 0.38, 0.70, -0.72)):
         pts = [(cx + r * scale * k * cos(i * tau / 8), cy - r * scale * k * sin(i * tau / 8),
                 GROUND + height * h + dz)
-               for h, k in ((0.45, 0.54), (0.68, 1.0), (0.88, 0.66)) for i in range(8)]
+               for h, k in ((0.38, 0.48), (0.63, 0.75 if shape == 1 else 1.0),
+                            (0.86, 0.40 if shape == 2 else 0.72)) for i in range(8)]
         pts.append((cx, cy, GROUND + height + dz))
         faces = [(j + i, j + (i + 1) % 8, j + (i + 1) % 8 + 8, j + i + 8)
                  for j in (0, 8) for i in range(8)]
@@ -197,7 +277,35 @@ def _tree(batch, x, y, r, height, slot):
         _surface(batch, pts, slot, faces)
 
 
-def _street(G, rng, dx, dy, materials, buildings):
+def _instance(G, templates, key, x, y, materials, scale=(1, 1, 1)):
+    if key not in templates:
+        batch = _batch()
+        if key[0] == "tree":
+            _tree(batch, x, y, 2.1, 6.2, (4, 6, 14)[key[1]], key[1])
+        else:
+            for axle in (-1.35, 1.35):
+                _box(batch, x - 0.94, x + 0.94, y + axle - 0.25, y + axle + 0.25,
+                     GROUND, GROUND + 0.48, 5)
+            _box(batch, x - 0.90, x + 0.90, y - 2.15, y + 2.15, GROUND + 0.25, GROUND + 1.1, 8 + key[1])
+            _box(batch, x - 0.77, x + 0.77, y - 1.20, y + 1.15, GROUND + 1.1, GROUND + 1.65, 7)
+            _plane(batch, x - 0.70, x + 0.70, y - 0.80, y + 0.55, GROUND + 1.66, 8 + key[1])
+        obj = _mesh(G, f"outside {key[0]} {key[1]}", batch, materials)
+        p = G["P"](x, y)
+        obj["outside_anchor"] = (p.x, p.y, GROUND)
+        if key[0] == "tree":
+            for face in obj.data.polygons:
+                face.use_smooth = face.index >= 6
+        templates[key] = obj
+    else:
+        obj = templates[key].copy()
+        G["OUTSIDE"].objects.link(obj)
+    p = G["P"](x, y)
+    obj.scale = scale
+    obj.location = tuple(v - s * a for v, s, a in zip((p.x, p.y, GROUND), scale, obj["outside_anchor"]))
+    return obj
+
+
+def _street(G, rng, dx, dy, materials, buildings, templates):
     x, y = CENTRE[0] + dx, CENTRE[1] + dy
     batch = _batch()
     z = GROUND
@@ -208,7 +316,11 @@ def _street(G, rng, dx, dy, materials, buildings):
         _plane(batch, x + a, x + a + 3.8, y + 46.3, y + 46.50, z + 0.03, 3)
         _plane(batch, x + 46.3, x + 46.50, y + a, y + a + 3.8, z + 0.03, 3)
     for i in range(7):
-        _plane(batch, x + 43.1 + i * 0.93, x + 43.6 + i * 0.93, y + 37, y + 40.5, z + 0.032, 3)
+        for sign in (-1, 1):
+            _plane(batch, x + 43.1 + i * 0.93, x + 43.6 + i * 0.93,
+                   y + sign * 38 - 1.75, y + sign * 38 + 1.75, z + 0.032, 3)
+            _plane(batch, x + sign * 38 - 1.75, x + sign * 38 + 1.75,
+                   y + 43.1 + i * 0.93, y + 43.6 + i * 0.93, z + 0.032, 3)
     def clear(px, py, half_width, half_depth):
         return all(abs(px - CENTRE[0] - bx) >= half_width + w / 2 + 0.5
                    or abs(py - CENTRE[1] - by) >= half_depth + d / 2 + 0.5
@@ -221,17 +333,34 @@ def _street(G, rng, dx, dy, materials, buildings):
         _plane(batch, px - 18, px + 18, py - 7, py + 7, z + 0.20, 0)
         for i in range(-15, 16, 3):
             _plane(batch, px + i, px + i + 0.10, py + 1.5, py + 6, z + 0.21, 3)
-            if rng.random() < 0.50:
-                _box(batch, px + i + 0.5, px + i + 2.3, py + 1.2, py + 5.7, z + 0.21, z + 1.24,
-                     rng.choice((3, 5, 7)))
-                _box(batch, px + i + 0.62, px + i + 2.18, py + 2.0, py + 4.7, z + 1.24, z + 1.55, 7)
-        break
-    for i in range(-34, 38, 11):
-        for tx, ty in ((x + i, y + 39.7), (x - 39.7, y + i - 1.8)):
+            for side in (-1, 1):
+                if rng.random() < 0.79:
+                    _instance(G, templates, ("car", rng.randrange(6)), px + i + 1.5, py + side * 4,
+                              materials, (1, rng.uniform(0.90, 1.08), rng.uniform(0.90, 1.04)))
+    for ox, oy in ((19, -18), (-18, -18), (0, 12), (16, 22)):
+        px, py = x + ox, y + oy
+        if clear(px, py, 12, 7):
+            _plane(batch, px - 12, px + 12, py - 7, py + 7, z + 0.22, 15)
+            _plane(batch, px - 10, px + 10, py - 5.5, py + 5.5, z + 0.23, 16)
+            for sy in (-5.1, 5.1):
+                _plane(batch, px - 9.5, px + 9.5, py + sy, py + sy + 0.10, z + 0.24, 3)
+            for sx in (-9.5, 0, 9.5):
+                _plane(batch, px + sx, px + sx + 0.10, py - 5.1, py + 5.1, z + 0.24, 3)
+            break
+    for i in range(-35, 38, 7):
+        for tx, ty in ((x + i, y + 39.7), (x - 39.7, y + i - 1.8),
+                       (x + i, y - 39.7), (x + 39.7, y + i)):
             if clear(tx, ty, 3, 3):
                 _plane(batch, tx - 0.7, tx + 0.7, ty - 0.7, ty + 0.7, z + 0.19, 2)
-                _tree(batch, tx + rng.uniform(-0.3, 0.3), ty, rng.uniform(1.7, 2.6),
-                      rng.uniform(4.5, 7.4), rng.choice((4, 6)))
+                size = rng.uniform(0.72, 1.25)
+                _instance(G, templates, ("tree", rng.randrange(3)), tx + rng.uniform(-0.3, 0.3), ty,
+                          materials, (size, size * rng.uniform(0.85, 1.15), rng.uniform(0.80, 1.25)))
+    for i in range(18):
+        tx, ty = x + rng.uniform(-35, 35), y + rng.uniform(-35, 35)
+        if clear(tx, ty, 4, 4):
+            _plane(batch, tx - 3, tx + 3, ty - 3, ty + 3, z + 0.19, 14)
+            size = rng.uniform(0.85, 1.50)
+            _instance(G, templates, ("tree", rng.randrange(3)), tx, ty, materials, (size, size, size))
     return _mesh(G, f"outside streets {dx} {dy}", batch, materials)
 
 
@@ -292,10 +421,11 @@ def add(G):
         _mesh(G, f"outside land {i + 1}", batch, [land])
 
     # Darker than paint-chart values: the exposure is set for the room, and paler walls burn out to a white model.
-    concrete = ((0.30, 0.275, 0.225), (0.30, 0.315, 0.30), (0.36, 0.32, 0.27))
+    concrete = ((0.22, 0.205, 0.18), (0.235, 0.25, 0.235), (0.27, 0.24, 0.205))
     accents = ((0.24, 0.26, 0.28), (0.34, 0.20, 0.16), (0.23, 0.28, 0.23))
     palettes = {}
     streets = {}
+    templates = {}
     # Clusters open around the southwest sun line and follow 100 m street blocks.
     lots = {
         (-104, 4): [(-108, -29, 29, 17, 23), (-125, 33, 21, 18, 18), (-85, 31, 26, 15, 4)],
@@ -321,28 +451,53 @@ def add(G):
     }
     specs = []
     for (dx, dy), buildings in lots.items():
-        tier = min(3, int(hypot(dx, dy) / 135))
+        tier = 0
         if tier not in streets:
             palette = ((0.039, 0.043, 0.047), (0.20, 0.18, 0.15), (0.067, 0.105, 0.041),
-                       (0.26, 0.245, 0.215), (0.065, 0.13, 0.036), (0.20, 0.12, 0.075),
-                       (0.093, 0.16, 0.060), (0.062, 0.083, 0.10))
-            streets[tier] = [_material(G, f"street {tier}-{i}", rgb, 0.03 + tier * 0.10)
+                       (0.26, 0.245, 0.215), (0.026, 0.065, 0.018), (0.045, 0.032, 0.022),
+                       (0.045, 0.085, 0.030), (0.035, 0.052, 0.068),
+                       (0.24, 0.235, 0.21), (0.055, 0.062, 0.069), (0.12, 0.14, 0.155),
+                       (0.12, 0.035, 0.027), (0.035, 0.07, 0.12), (0.19, 0.14, 0.075),
+                       (0.045, 0.085, 0.036), (0.16, 0.070, 0.043), (0.035, 0.105, 0.095))
+            streets[tier] = [_material(G, f"street {tier}-{i}", rgb, 0.03 + tier * 0.10, foliage=i in (4, 6, 14))
                              for i, rgb in enumerate(palette)]
-        _street(G, rng, dx, dy, streets[tier], buildings)
+        _street(G, rng, dx, dy, streets[tier], buildings, templates)
         specs.extend(buildings)
-    specs.extend((x, y, rng.uniform(20, 36), rng.uniform(15, 23), rng.randrange(17, 31))
-                 for x, y in ((-490, -145), (-511, -85), (-545, 50), (-580, 129), (-581, 181),
-                              (-699, 247), (-719, 282), (-905, 213), (-947, 251), (-770, 529),
-                              (-565, 639), (-513, 672), (-424, 806), (-363, 858), (-268, 766),
-                              (-275, 855), (-124, 702), (-166, 730), (21, 651), (108, 707),
-                              (166, 810), (226, 854), (371, 775), (424, 812)))
+    park = _batch()
+    park_rng = Random(613)
+    for dx in range(-350, 350, 25):
+        _plane(park, cx + dx, cx + dx + 25, cy + 390, cy + 426, GROUND + 0.03,
+               14 if park_rng.random() < 0.6 else 2)
+        _plane(park, cx + dx, cx + dx + 25, cy + 406, cy + 409, GROUND + 0.07, 1)
+        for dy in (396, 419):
+            size = park_rng.uniform(0.9, 1.6)
+            _instance(G, templates, ("tree", park_rng.randrange(3)), cx + dx + park_rng.uniform(2, 20),
+                      cy + dy + park_rng.uniform(-3, 3), streets[0], (size, size, size))
+    _mesh(G, "outside linear park", park, streets[0])
+    specs.extend((x, y, width, depth, floors)
+                 for (x, y), (width, depth, floors) in zip(
+                     ((-490, -145), (-511, -85), (-545, 50), (-580, 129), (-581, 181),
+                               (-699, 247), (-719, 282), (-905, 213), (-947, 251), (-770, 529),
+                               (-565, 639), (-513, 672), (-424, 806), (-363, 858), (-268, 766),
+                               (-275, 855), (-124, 702), (-166, 730), (21, 651), (108, 707),
+                               (166, 810), (226, 854), (371, 775), (424, 812)),
+                     ((20.994, 15.308, 17), (25.697, 22.629, 22), (35.961, 16.004, 29),
+                      (23.154, 22.767, 20), (29.520, 20.410, 30), (33.146, 17.758, 27),
+                      (23.514, 16.833, 25), (27.066, 16.533, 21), (33.194, 21.250, 28),
+                      (22.366, 22.499, 19), (35.815, 18.726, 18), (21.269, 15.077, 25),
+                      (21.283, 18.504, 28), (30.605, 18.419, 27), (29.730, 21.289, 28),
+                      (28.220, 21.794, 20), (23.719, 16.748, 19), (34.021, 15.813, 27),
+                      (25.808, 18.707, 21), (28.068, 17.251, 28), (29.023, 17.484, 25),
+                      (26.863, 19.606, 27), (20.868, 19.388, 23), (34.570, 19.687, 19))))
     for i, b in enumerate(specs, 1):
-        tier = min(6, int(hypot(*b[:2]) / 142))
+        tier = 0
         style = rng.randrange(3)
         key = tier, style
         if key not in palettes:
             colours = (concrete[style], (0.073, 0.10, 0.13), accents[style],
-                       (0.32, 0.32, 0.30), (0.27, 0.28, 0.27), (0.13, 0.18, 0.21))
+                       (0.24, 0.245, 0.23), (0.15, 0.16, 0.145), (0.085, 0.125, 0.15),
+                       (0.035, 0.051, 0.07), (0.11, 0.14, 0.16), (0.17, 0.145, 0.115),
+                       (0.14, 0.155, 0.13), (0.16, 0.14, 0.14), (0.045, 0.085, 0.03))
             palettes[key] = [_material(G, f"facade {tier}-{style}-{j}", rgb, 0.02 + tier * 0.10)
                              for j, rgb in enumerate(colours)]
         _building(G, rng, b, palettes[key], i, style)
@@ -364,13 +519,26 @@ def check(G):
         return ["outside collection missing from ROOT"]
     obj_set = set(coll.objects)
     faces = sum(len(obj.data.polygons) for obj in obj_set)
-    if faces >= 150000:
+    if faces > 400000:
         problems.append(f"outside mesh budget exceeded: {faces} faces")
+    if any(name not in G["SHOT"] for name in ("outside_straight", "outside_bedroom")):
+        problems.append("outside close shots missing")
+    for mat in {mat for obj in obj_set for mat in obj.data.materials}:
+        bsdf = mat.node_tree.nodes.get("Principled BSDF")
+        if bsdf is None or bsdf.inputs["Specular IOR Level"].default_value != 0:
+            problems.append(f"{mat.name} is not matte")
+        if not any(node.type == "VECT_MATH" and node.operation == "DISTANCE"
+                   for node in mat.node_tree.nodes):
+            problems.append(f"{mat.name} lacks distance haze")
     flat = [(G["P"](r["x0"], r["y1"]), G["P"](r["x1"], r["y0"])) for r in G["WALLS"]["floor"]]
     nearest = float("inf")
     for obj in sorted(obj_set, key=lambda item: item.name):
         if obj.visible_shadow:
             problems.append(f"{obj.name} casts shadows")
+        if obj.visible_diffuse or obj.visible_glossy or obj.visible_transmission or obj.visible_volume_scatter:
+            problems.append(f"{obj.name} affects indirect lighting")
+        if len(obj.users_collection) != 1 or obj.users_collection[0] != coll:
+            problems.append(f"{obj.name} is linked outside OUTSIDE")
         bounds = [obj.matrix_world @ G["Vector"](p) for p in obj.bound_box]
         x0, x1 = min(p.x for p in bounds), max(p.x for p in bounds)
         y0, y1 = min(p.y for p in bounds), max(p.y for p in bounds)
