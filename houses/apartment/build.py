@@ -867,7 +867,6 @@ for k in range(1, int((kx1 - fx1) / 0.6) + 1):
     box("unit_seam", xx - 0.002, xx + 0.002, ky1 - 0.032, ky1 - 0.028, 0.12, 0.83, M["black"], bevel=0.0)
     box("unit_seam", xx - 0.002, xx + 0.002, ky0 + 0.348, ky0 + 0.352, 1.5, 2.3, M["black"], bevel=0.0)
 box("worktop", fx1, kx1, ky0, ky1, 0.86, 0.9, M["marble"], bevel=0.004)
-box("splashback", fx1, kx1, ky0, ky0 + 0.02, 0.9, 1.48, M["marble"], bevel=0.002)
 box("wall_units", fx1, kx1, ky0, ky0 + 0.35, 1.48, 2.3, M["white"], bevel=0.004)
 box("wall_units_shelf", fx1, kx1, ky0, ky0 + 0.36, 1.47, 1.49, M["oak"], bevel=0.002)
 sx = K["sink"]
@@ -1067,7 +1066,6 @@ def shower(f):
     else:
         x = f[g]
         box("shower_glass", x - 0.005, x + 0.005, f["y0"], f["y1"], 0.035, 2.0, M["shower_glass"], bevel=0.0)
-    cyl("shower_head", (f["x0"] + f["x1"]) / 2, (f["y0"] + f["y1"]) / 2, 0.11, 2.05, 2.07, M["steel"], bevel=0.003)
 
 
 def toilet(f):
@@ -1083,7 +1081,6 @@ def vanity(f):
     local_box("vanity", at, d, -D / 2, D / 2, -Lg / 2, Lg / 2, 0.32, 0.82, M["oak"], bevel=0.005)
     local_box("vanity_top", at, d, -D / 2, D / 2 + 0.01, -Lg / 2, Lg / 2, 0.82, 0.85, M["marble"], bevel=0.003)
     local_box("basin", at, d, -D / 2 + 0.17, D / 2 - 0.08, -0.2, 0.2, 0.85, 0.98, M["ceramic"], bevel=0.04, seg=4)
-    local_box("mirror", at, d, -D / 2 - 0.01, -D / 2 + 0.005, -Lg / 2 + 0.03, Lg / 2 - 0.03, 1.05, 1.9, M["mirror"], bevel=0.002)
 
 
 def bathtub(f):
@@ -1272,9 +1269,13 @@ place("potted_plant_04", 10.45, 14.5, z=0.9, height=0.28)
 STAGE[0] = "ceiling"
 DOWN = ((7.9, 15.2), (9.6, 15.2), (8.0, 17.6), (9.6, 17.6), (8.0, 19.3), (9.6, 19.3), (12.3, 14.45), (13.9, 13.85),
         (15.5, 13.85), (17.0, 13.85), (18.35, 13.95), (18.25, 16.0), (18.25, 17.6))
+ROOM_DOWN = {"bath1": ((17.35, 12.30), (15.80, 11.45)), "bath2": ((19.10, 12.17), (20.23, 12.68)),
+             "dressing": ((13.80, 11.48),), "laundry": ((15.47, 12.64),), "hall": ((11.70, 13.85),)}
+DOWN += tuple(p for points in ROOM_DOWN.values() for p in points)
+ROOM_DOWN_OBJECTS = {}
 for dx, dy in DOWN:
-    cyl("downlight_trim", dx, dy, 0.055, H - 0.012, H - 0.002, M["white"], bevel=0.002, coll=INTERIOR)
-    cyl("downlight", dx, dy, 0.038, H - 0.014, H - 0.011, M["downlight"], bevel=0.0, coll=INTERIOR)
+    trim = cyl("downlight_trim", dx, dy, 0.055, H - 0.012, H - 0.002, M["white"], bevel=0.002, coll=INTERIOR)
+    lens = cyl("downlight", dx, dy, 0.038, H - 0.014, H - 0.011, M["downlight"], bevel=0.0, coll=INTERIOR)
     sl = bpy.data.lights.new("downlight_spot", "SPOT")
     sl.energy = 22
     sl.color = (1.0, 0.84, 0.64)
@@ -1284,6 +1285,8 @@ for dx, dy in DOWN:
     so_ = link(bpy.data.objects.new("downlight_spot", sl), INTERIOR)
     pp = P(dx, dy)
     so_.location = (pp.x, pp.y, H - 0.03)
+    if any((dx, dy) in points for points in ROOM_DOWN.values()):
+        ROOM_DOWN_OBJECTS[dx, dy] = (trim, lens, so_)
 STAGE[0] = "decor"
 
 # books and a vase on the living-room console
