@@ -285,10 +285,18 @@ M = {
 
 
 def screen(name):
-    """A television left on: slow soft colour, a nature film out of focus. It drifts with the frame number, so a
-    still has it and a film has it moving, with nothing to key."""
+    """A television left on. With the fetched photograph (assets `tv_photo`) it shows that, as a paused film, on the
+    picture's own UVs; without it, slow soft colour that drifts with the frame number."""
     m = principled(name, (0.006, 0.006, 0.007), 0.12)
     N, L = m.node_tree.nodes, m.node_tree.links
+    if "tv_photo" in ASSETS:
+        im = N.new("ShaderNodeTexImage")
+        im.image = bpy.data.images.load(ASSETS["tv_photo"], check_existing=True)
+        im.extension = "EXTEND"
+        L.new(N.new("ShaderNodeTexCoord").outputs["UV"], im.inputs["Vector"])
+        L.new(im.outputs["Color"], N["Principled BSDF"].inputs["Emission Color"])
+        inp(N["Principled BSDF"], "Emission Strength", 1.6)
+        return m
     tc = N.new("ShaderNodeTexCoord")
     no = N.new("ShaderNodeTexNoise")
     no.noise_dimensions = "4D"
@@ -860,7 +868,16 @@ def tv_console(f):
                 back = max(back, reach)
         local_box("tv", at, d, back + 0.002, back + 0.037, -w / 2, w / 2, 1.0, 1.0 + w * 0.5625, M["tv"], bevel=0.004)
         if f["tv"] == "on":  # the picture, inside a 12 mm bezel
-            local_box("tv_picture", at, d, back + 0.037, back + 0.0375, -w / 2 + 0.012, w / 2 - 0.012, 1.012, 1.0 + w * 0.5625 - 0.012, M["tv_on"], bevel=0.0)
+            fwd = Vector((d.x, -d.y, 0.0))  # plan to world: y runs the other way
+            right = Vector((-fwd.y, fwd.x, 0.0))  # the viewer's right, looking at the screen
+            mid = Vector((P(*at).x, P(*at).y, 0.0)) + fwd * (back + 0.038)
+            hw, z0_, z1_ = w / 2 - 0.012, 1.012, 1.0 + w * 0.5625 - 0.012
+            bm = bmesh.new()
+            uvl = bm.loops.layers.uv.new("UVMap")
+            quad = bm.faces.new([bm.verts.new(mid + right * (sx * hw) + Vector((0, 0, zz))) for sx, zz in ((-1, z0_), (1, z0_), (1, z1_), (-1, z1_))])
+            for lp_, uv_ in zip(quad.loops, ((0, 0), (1, 0), (1, 1), (0, 1))):
+                lp_[uvl].uv = uv_
+            _obj("tv_picture", bm, [M["tv_on"]])
 
 
 def rug(f):

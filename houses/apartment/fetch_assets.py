@@ -6,6 +6,7 @@ Run: python houses/apartment/fetch_assets.py
 """
 import json
 import os
+import subprocess
 import urllib.request
 
 ROOT = os.environ.get("BLUEPRINT_ASSETS", os.path.join(os.path.expanduser("~"), ".blueprint", "polyhaven"))
@@ -17,6 +18,8 @@ MODELS = ["modern_arm_chair_01", "mid_century_lounge_chair", "modern_wooden_cabi
 TEXTURES = ["herringbone_parquet", "marble_01", "wood_floor_deck", "oak_veneer_01", "wool_boucle", "rough_linen",
             "curly_teddy_natural", "long_white_tiles"]
 HDRI = ["kloofendal_48d_partly_cloudy_puresky"]
+# what is on the television: a 16:9 view cut out of a CC0 panorama (id, the crop in its 8192x4096 tonemapped JPG)
+SCREEN = ("kiara_1_dawn", "crop=1638:922:3277:1541,scale=1280:720")
 
 
 def get(url, path):
@@ -64,5 +67,13 @@ for i in HDRI:
     get(u, p)
     meta[i] = p
     print("hdri", i)
+i, crop = SCREEN
+big, small = os.path.join(ROOT, i, "tonemapped.jpg"), os.path.join(ROOT, i, "tv.jpg")
+if not (os.path.exists(small) and os.path.getsize(small) > 0):
+    get(files(i)["tonemapped"]["url"], big)
+    subprocess.run([os.environ.get("FFMPEG", "ffmpeg"), "-y", "-loglevel", "error", "-i", big, "-vf", crop, "-q:v", "2", small], check=True)
+    os.remove(big)
+meta["tv_photo"] = small
+print("screen", i)
 json.dump(meta, open(manifest, "w"), indent=1)
 print("done")
