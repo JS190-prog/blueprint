@@ -85,6 +85,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import lookkit  # noqa: E402
 
 lookkit.clamp(scene, OPTS)  # --clamp: a lower ceiling on bounced light per sample (fireflies)
+lookkit.bloom(scene, OPTS)  # --bloom: a lens's glow round windows and lamps
 
 ROOT = scene.collection
 STAGE = ["misc"]  # which build wave an object lands in (a film reads PARTS)

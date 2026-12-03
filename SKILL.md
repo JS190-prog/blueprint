@@ -70,12 +70,14 @@ takes out the denoiser's boil with a motion-compensated temporal filter and adds
 (it dithers sky banding away before the encoder; `--vignette 0.15` for a soft corner, `--no-stabilise` for grain only).
 Look at a few finished frames next to the raw ones before using them.
 
-Three options every `build.py` and `film.py` takes, all off unless given (`tools/lookkit.py`): `--clamp 4` lowers the
+Four options every `build.py` and `film.py` takes, all off unless given (`tools/lookkit.py`): `--clamp 4` lowers the
 ceiling on bounced light per sample from Blender's 10 (fewer fireflies, a little less light in a room lit by bounced
 sun: compare the two stills); `--fstop 2.8` gives the camera a focus, on its target in a still and on the middle of the
 frame in a film (`--focus <m>` fixes a still's distance); the villa takes `--haze 8000`, air you can see 8 km through.
 At a house's lenses and distances an honest f-stop blurs only what is near the lens, and haze shows only over hundreds
-of metres: they are for close shots and for big sites, not a reason to open the lens to f/1.
+of metres: they are for close shots and for big sites, not a reason to open the lens to f/1. `--bloom 0.3` adds a lens's
+glow round what is brighter than `--bloom_over` (4.0 in scene-linear light; lower it until the windows glow), in the
+compositor before the view transform.
 
 What makes an interior read as a render is seldom the sampling. Check these on the first still (the apartment does
 all four): a room lit evenly is a showroom, so expose for the sunlit patches and let the rest fall off (the apartment's

@@ -92,6 +92,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import lookkit  # noqa: E402
 
 lookkit.clamp(scene, OPTS)  # --clamp: a lower ceiling on bounced light per sample (fireflies)
+lookkit.bloom(scene, OPTS)  # --bloom: a lens's glow round windows and lamps
 
 ROOT = scene.collection
 INTERIOR = bpy.data.collections.new("interior_only")  # ceiling, pendant: off in the dollhouse
@@ -351,7 +352,8 @@ def steam_mat():
     return m
 
 
-M.update({"tv_on": screen("tv_on"), "steam": steam_mat(), "paper": principled("paper", (0.9, 0.88, 0.82), 0.9),
+M.update({"stone": lookkit.wear(principled("stone", (0.3, 0.275, 0.235), 0.38), smudge=0.1, mottle=0.07, mottle_size=0.3, wave=0.0002, wave_size=0.05),
+          "tv_on": screen("tv_on"), "steam": steam_mat(), "paper": principled("paper", (0.9, 0.88, 0.82), 0.9),
           "coffee": principled("coffee", (0.05, 0.025, 0.012), 0.08)})
 # nothing in a flat that is lived in is one flat value: paint rolled over plaster, doors that are handled, a floor
 # that is walked on, glass that is wiped
@@ -729,15 +731,38 @@ def rect_frame(f):
     return c, d, (w if d.x else h), (h if d.x else w)
 
 
+def lean(o, d, angle, pivot_z):
+    """Tip a part backwards (against the facing d) about a horizontal line at pivot_z through its own middle."""
+    axis = Vector((-d.y, -d.x, 0.0))  # d is in plan coordinates, where y runs the other way
+    rot = Matrix.Rotation(angle, 4, axis)
+    pivot = Vector((o.location.x, o.location.y, pivot_z))
+    o.location = pivot + rot @ (o.location - pivot)
+    o.rotation_euler = rot.to_euler()
+    return o
+
+
 def chair(f):
+    """A spindle-back dining chair: round legs, a wooden seat frame with a pad on it, a back that leans 9 degrees."""
     at, d = f["at"], DIRS[f["face"]]
+    side = Vector((-d.y, d.x))
+
+    def xy(lx, ly):
+        return Vector(at) + d * lx + side * ly
+
+    back = math.radians(9)
     for sx_ in (-1, 1):
         for sy_ in (-1, 1):
-            local_box("chair_leg", at, d, sx_ * 0.18 - 0.017, sx_ * 0.18 + 0.017, sy_ * 0.19 - 0.017, sy_ * 0.19 + 0.017, 0.0, 0.43, M["oak"], bevel=0.006)
-    local_box("chair_seat", at, d, -0.22, 0.22, -0.225, 0.225, 0.42, 0.49, M["boucle"], bevel=0.025, seg=4)
+            p = xy(sx_ * 0.185, sy_ * 0.185)
+            cyl("chair_leg", p.x, p.y, 0.016, 0.0, 0.435, M["oak"], verts=20, bevel=0.003)
+    local_box("chair_frame", at, d, -0.215, 0.215, -0.215, 0.215, 0.425, 0.452, M["oak"], bevel=0.008, seg=3)
+    local_box("chair_seat", at, d, -0.2, 0.205, -0.2, 0.2, 0.45, 0.492, M["boucle"], bevel=0.02, seg=5)
     for sy_ in (-1, 1):
-        local_box("chair_post", at, d, -0.235, -0.2, sy_ * 0.19 - 0.017, sy_ * 0.19 + 0.017, 0.43, 0.84, M["oak"], bevel=0.006)
-    local_box("chair_back", at, d, -0.245, -0.205, -0.21, 0.21, 0.62, 0.84, M["oak"], bevel=0.012, seg=3)
+        p = xy(-0.2, sy_ * 0.185)
+        lean(cyl("chair_post", p.x, p.y, 0.015, 0.45, 0.83, M["oak"], verts=20, bevel=0.003), d, back, 0.45)
+    for k in range(5):
+        p = xy(-0.2, -0.12 + 0.06 * k)
+        lean(cyl("chair_spindle", p.x, p.y, 0.0075, 0.45, 0.78, M["oak"], verts=12, bevel=0.0), d, back, 0.45)
+    lean(local_box("chair_back", at, d, -0.216, -0.184, -0.21, 0.21, 0.75, 0.84, M["oak"], bevel=0.013, seg=4), d, back, 0.45)
 
 
 def sofa(f):
@@ -821,7 +846,7 @@ def rug(f):
     box("rug", f["x0"], f["x1"], f["y0"], f["y1"], 0.006, 0.02, M[f.get("material", "rug")], bevel=0.006, seg=2)
 
 
-def coffee_table(f, top="marble"):
+def coffee_table(f, top="stone"):
     x, y = f["at"]
     cyl("table_top", x, y, f["r"], f["h"] - 0.035, f["h"], M[top], bevel=0.008, seg=3)
     cyl("table_base", x, y, f["r"] * 0.62, 0.0, f["h"] - 0.035, M["oak"], bevel=0.006)
@@ -835,7 +860,8 @@ def side_table(f):
 
 
 def dining_table(f):
-    box("dining_top", f["x0"], f["x1"], f["y0"], f["y1"], 0.72, 0.76, M["oak"], bevel=0.008, seg=3)
+    box("dining_top", f["x0"], f["x1"], f["y0"], f["y1"], 0.725, 0.76, M["oak"], bevel=0.008, seg=3)
+    box("dining_apron", f["x0"] + 0.09, f["x1"] - 0.09, f["y0"] + 0.09, f["y1"] - 0.09, 0.655, 0.725, M["oak"], bevel=0.003)
     for x in (f["x0"] + 0.1, f["x1"] - 0.1):
         for y in (f["y0"] + 0.1, f["y1"] - 0.1):
             box("dining_leg", x - 0.02, x + 0.02, y - 0.02, y + 0.02, 0.0, 0.72, M["black"], bevel=0.004)
@@ -1020,10 +1046,38 @@ CURTAINS = [("y", 14.75, 15.2, 7.16), ("y", 16.35, 16.8, 7.16), ("y", 18.85, 19.
 for ax_, a0_, a1_, c_ in CURTAINS:
     curtain(ax_, a0_, a1_, c_)
 
-# a two-block print over the sofa, on the pillar's inner face
+# a framed photograph over the sofa, on the pillar's inner face: clouds, cut from the sky the flat is lit by
+def photo_mat():
+    m = principled("art_photo", (0.5, 0.5, 0.5), 0.5)
+    N, L = m.node_tree.nodes, m.node_tree.links
+    tc = N.new("ShaderNodeTexCoord")
+    xyz = N.new("ShaderNodeSeparateXYZ")  # the print hangs in the y-z plane of its own box: 1.04 m by 0.56 m
+    L.new(tc.outputs["Object"], xyz.inputs[0])
+    uv = N.new("ShaderNodeCombineXYZ")
+    for axis_, slot_, at_ in (("Y", "X", 0.62), ("Z", "Y", 0.6)):  # a sixth of the panorama across, just above the horizon
+        k_ = N.new("ShaderNodeMath")
+        k_.operation = "MULTIPLY_ADD"
+        k_.inputs[1].default_value, k_.inputs[2].default_value = 0.16, at_
+        L.new(xyz.outputs[axis_], k_.inputs[0])
+        L.new(k_.outputs[0], uv.inputs[slot_])
+    im = N.new("ShaderNodeTexImage")
+    im.image = bpy.data.images.load(ASSETS["kloofendal_48d_partly_cloudy_puresky"], check_existing=True)
+    L.new(uv.outputs[0], im.inputs["Vector"])
+    hs = N.new("ShaderNodeHueSaturation")  # a print has no highlights brighter than its paper
+    hs.inputs["Saturation"].default_value = 0.75
+    hs.inputs["Value"].default_value = 0.45
+    L.new(im.outputs["Color"], hs.inputs["Color"])
+    cl = N.new("ShaderNodeMixRGB")
+    cl.blend_type, cl.use_clamp = "MIX", True
+    cl.inputs[0].default_value = 0.0
+    L.new(hs.outputs["Color"], cl.inputs[1])
+    L.new(cl.outputs[0], N["Principled BSDF"].inputs["Base Color"])
+    return m
+
+
 box("art_frame", 7.08, 7.115, 17.75, 19.05, 1.3, 2.12, M["black"], bevel=0.004)
-box("art_print", 7.115, 7.12, 17.79, 18.42, 1.34, 2.08, M["art"], bevel=0.0)
-box("art_print_2", 7.115, 7.12, 18.42, 19.01, 1.34, 2.08, M["art2"], bevel=0.0)
+box("art_mount", 7.115, 7.119, 17.79, 19.01, 1.34, 2.08, M["paper"], bevel=0.0)
+box("art_print", 7.119, 7.1205, 17.88, 18.92, 1.43, 1.99, photo_mat(), bevel=0.0)
 place("ceramic_vase_01", 8.95, 16.07, z=0.76, height=0.26)
 place("potted_plant_04", 10.45, 14.5, z=0.9, height=0.28)
 

@@ -8,6 +8,7 @@ From a scene script (put this folder on Blender's path, `import lookkit`); every
     lookkit.focus(cam, target, OPTS)              # --fstop 2.8    a still: focus on the point the camera looks at
     lookkit.autofocus(scene, cam, OPTS)           # --fstop 2.8    a film: follow what is in the middle of the frame
     lookkit.haze(scene, OPTS, coll)               # --haze 8000    air you can see 8 km through, around everything built
+    lookkit.bloom(scene, OPTS)                    # --bloom 0.3    the glow of a lens round a window or a lamp
     lookkit.wear(material, smudge=0.1)            # (no option)    roughness, surface and colour that wander like a used one
 
 - clamp: a few paths that find the sun through glass return thousands of times the light of their neighbours and the
@@ -190,6 +191,29 @@ def haze(scene, opts, coll=None, lo=None, hi=None):
     return box
 
 
+def bloom(scene, opts):
+    """--bloom 0.3: the soft glow a lens puts round what is far brighter than the rest of the frame (a window from
+    inside, a lamp, the sun on a white wall). It is added by the compositor in scene-linear light, before the view
+    transform, to whatever is brighter than --bloom_over (4.0: a sunlit wall is about 1). Blender 4.5 or newer."""
+    if "bloom" not in opts:
+        return None
+    t = bpy.data.node_groups.new("lookkit_bloom", "CompositorNodeTree")
+    t.interface.new_socket("Image", in_out="OUTPUT", socket_type="NodeSocketColor")
+    rl = t.nodes.new("CompositorNodeRLayers")
+    rl.scene = scene
+    g = t.nodes.new("CompositorNodeGlare")
+    g.inputs["Type"].default_value = "Bloom"
+    g.inputs["Threshold"].default_value = float(opts.get("bloom_over", 4.0))
+    g.inputs["Strength"].default_value = float(opts["bloom"])
+    g.inputs["Size"].default_value = 0.6
+    out = t.nodes.new("NodeGroupOutput")
+    t.links.new(rl.outputs["Image"], g.inputs["Image"])
+    t.links.new(g.outputs["Image"], out.inputs[0])
+    scene.compositing_node_group = t
+    scene.render.use_compositing = True
+    return g
+
+
 def wear(m, smudge=0.0, wave=0.0, mottle=0.0, smudge_size=0.5, wave_size=0.3, mottle_size=1.6):
     """Take the showroom finish off a Principled material. All three follow the surface in world space, so a wall
     built of blocks or a floor of tiles reads as one surface, and none changes the mean colour or roughness.
@@ -336,6 +360,23 @@ def selftest():
             assert bool(node.inputs[slot].links) == linked, (name, linked)
             assert not linked or node.inputs[slot].links[0].from_node == feeds[name], name
         bpy.data.materials.remove(wm)
+
+    # bloom: nothing without the option; with it light spreads from a lamp 50 times brighter than white
+    assert bloom(scene, {}) is None and scene.compositing_node_group is None
+    lamp_m = bpy.data.materials.new("lamp")
+    lamp_m.use_nodes = True
+    lamp_m.node_tree.nodes["Principled BSDF"].inputs["Emission Color"].default_value = (1, 1, 1, 1)
+    lamp_m.node_tree.nodes["Principled BSDF"].inputs["Emission Strength"].default_value = 50.0
+    bpy.ops.mesh.primitive_cube_add(size=3, location=(6, 30, 4))
+    lamp = bpy.context.active_object
+    lamp.data.materials.append(lamp_m)
+    _, (_w, _h, px0) = _lum(render("nobloom.png"), ())
+    assert bloom(scene, {"bloom": "0.5"}).inputs["Strength"].default_value == 0.5
+    _, (_w, _h, px1) = _lum(render("bloom.png"), ())
+    spread = sum(1 for a_, b_ in zip(px0[::4], px1[::4]) if b_ - a_ > 0.02) / (_w * _h)
+    assert spread > 0.01, ("bloom brightens the pixels round the lamp", spread)
+    scene.compositing_node_group = None
+    bpy.data.objects.remove(lamp, do_unlink=True)
 
     # clamp: only with the option
     assert clamp(scene, {}) == 10.0 and clamp(scene, {"clamp": "4"}) == 4.0

@@ -83,6 +83,7 @@ sys.path.insert(0, os.path.join(HERE, "..", "..", "tools"))
 import lookkit  # noqa: E402
 
 lookkit.clamp(scene, OPTS)  # --clamp: a lower ceiling on bounced light per sample (fireflies)
+lookkit.bloom(scene, OPTS)  # --bloom: a lens's glow round windows and lamps
 try:
     scene.view_settings.view_transform = "Khronos PBR Neutral"  # AgX turns warm light beige (SKILL.md rules)
 except TypeError:

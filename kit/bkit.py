@@ -88,6 +88,7 @@ def setup(opts, samples=256, res="1920x1080"):
         pass
     scene.view_settings.exposure = float(opts.get("exposure", 0.0))
     lookkit.clamp(scene, opts)  # --clamp: a lower ceiling on bounced light per sample (fireflies)
+    lookkit.bloom(scene, opts)  # --bloom: a lens's glow round windows and lamps
     ROOT = scene.collection
     random.seed(int(opts.get("seed", 7)))
     return scene
