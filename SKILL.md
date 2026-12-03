@@ -82,6 +82,10 @@ all four): a room lit evenly is a showroom, so expose for the sunlit patches and
 blue, so give the world land below the horizon; walls meet floors at a skirting board and cabinet runs are split into
 doors; and no surface is one flat value: `lookkit.wear(material, smudge=, wave=, mottle=)` adds wandering roughness,
 a slow rise and fall, and patchy colour in world space. Wear is the smallest of the four: at 960 px it is barely seen.
+Then the furniture: a sofa or a bed made of rounded boxes is the first thing that says render. Sew them once with
+`tools/softkit.py --items houses/<house>/plan.json --key furniture --out ~/.blueprint/soft` (cloth on the CPU, a few
+minutes); the apartment's `build.py` uses what it finds there (`BLUEPRINT_SOFT`) and falls back to boxes. And leave
+things out: a board and fruit on the worktop, a photo, a basket.
 
 ## Building a new house
 

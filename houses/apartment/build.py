@@ -826,6 +826,37 @@ def pendant(f):
     lo.location = (p.x, p.y, 1.62 + 0.08)
 
 
+SOFT = os.environ.get("BLUEPRINT_SOFT", os.path.join(os.path.expanduser("~"), ".blueprint", "soft"))
+SOFT_MAT = {"upholstery": "upholstery", "sheet": "linen", "linen": "linen_greige", "accent": "throw", "accent2": "linen_greige",
+            "throw": "throw", "oak": "oak", "sofa": "boucle"}
+_soft = {}
+
+
+def soft(f):
+    """The sofa or bed of this rectangle as tools/softkit.py sewed it (cushions and bedding are cloth simulations), set
+    down as one piece; None when it has not been sewn, and the boxes above stand in."""
+    c, d, D, Lg = rect_frame(dict(f, face=f.get("face") or f["head"]))
+    tag = f"sofa_{round(D * 100)}x{round(Lg * 100)}" if f["type"] == "sofa" else f"bed_{round(Lg * 100)}x{round(D * 100)}"
+    path = os.path.join(SOFT, tag + ".blend")
+    if not os.path.exists(path):
+        print(f"{tag}: not sewn, boxes instead (blender -b --factory-startup -P tools/softkit.py -- --items houses/apartment/plan.json --key furniture --out {SOFT})")
+        return None
+    if tag not in _soft:
+        with bpy.data.libraries.load(path) as (src, dst):
+            dst.collections = [tag]
+        _soft[tag] = dst.collections[0]
+        for o in _soft[tag].objects:
+            o.data.materials.clear()
+            o.data.materials.append(M[SOFT_MAT[o["part"].split("/")[1]]])
+    e = bpy.data.objects.new(tag, None)
+    e.instance_type = "COLLECTION"
+    e.instance_collection = _soft[tag]
+    p = P(c.x, c.y)
+    e.location = (p.x, p.y, 0.0)
+    e.rotation_euler = (0, 0, math.atan2(-d.y, d.x))  # the item's +x is its front (a sofa) or its head (a bed)
+    return link(e)
+
+
 BUILD = {"chair": chair, "sofa": sofa, "bed": bed, "nightstand": nightstand, "wardrobe": wardrobe, "tv_console": tv_console,
          "rug": rug, "coffee_table": coffee_table, "side_table": side_table, "dining_table": dining_table, "console": console,
          "shower": shower, "toilet": toilet, "vanity": vanity, "bathtub": bathtub, "washer": washer, "pendant": pendant}
@@ -835,6 +866,8 @@ STAGE_OF = {"wardrobe": "builtin", "shower": "builtin", "toilet": "builtin", "va
 for f in PLAN["furniture"]:
     t = f["type"]
     STAGE[0] = STAGE_OF.get(t, "furniture")
+    if t in ("sofa", "bed") and soft(f):
+        continue
     if t in BUILD:
         BUILD[t](f)
     elif t in ("plant", "model", "armchair"):
@@ -925,6 +958,13 @@ for k, (h_, mat) in enumerate(((0.035, M["art"]), (0.03, M["linen_greige"]), (0.
     z_ = 0.5 + sum(v for v, _ in ((0.035, 0), (0.03, 0), (0.04, 0))[:k])
     box("book", 10.45, 10.68, 18.75 - 0.01 * k, 19.05 + 0.01 * k, z_, z_ + h_, mat, bevel=0.003)
 place("ceramic_vase_01", 10.56, 17.75, z=0.5, height=0.34)
+# what a kitchen in use has out: a board and lemons by the sink, a bowl of apples; a photo by the television, a basket
+for mid_, x_, y_, z_, yaw_ in (("wooden_cutting_board", 9.15, 14.56, 0.9, 8), ("lemon", 8.84, 14.62, 0.9, 40), ("lemon", 8.93, 14.5, 0.9, 200),
+                               ("wooden_bowl_01", 10.05, 14.55, 0.9, 0), ("food_apple_01", 10.01, 14.53, 0.925, 0),
+                               ("food_apple_01", 10.1, 14.58, 0.925, 130), ("food_apple_01", 10.06, 14.5, 0.93, 250),
+                               ("standing_picture_frame_02", 10.57, 18.35, 0.5, 90), ("wicker_basket_01", 7.5, 16.98, 0.0, 20)):
+    if mid_ in ASSETS:  # fetched since: an older asset folder simply has a barer room
+        place(mid_, x_, y_, z=z_, yaw=yaw_)
 
 STAGE[0] = "ground"
 if FILM:
