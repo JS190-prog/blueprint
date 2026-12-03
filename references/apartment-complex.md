@@ -175,8 +175,20 @@ stack up. Around it:
 - **Read the caption rows before the encode.** The Short's assembler prints each line's rows; a row break inside a
   phrase ("작은 / 방이", "옆의 / 흙이", "칠한 / 뒤") was only seen after a 15-minute encode. Print the rows first
   (`shorts.py N --rows`), add the phrase to the never-break list, then encode.
-- **Before the upload**: music under the film, a thumbnail (a frame of the film with a title band that covers its
-  burned-in caption completely: at 88% opacity the caption showed through), chapters from the cut's subtitle times,
-  the CC BY credits, the estimate notice once. Give a Short its publish time in the upload itself (`publish_at`): an
+- **Before the upload**: music under the film, a thumbnail, chapters from the cut's subtitle times, the CC BY
+  credits, the estimate notice once.
+- **Title and thumbnail give a reason to click, with facts only.** A title that only says what the film is ("2029년
+  입주할 ○○ 아파트, 3D로 먼저 지어봤습니다") and a thumbnail that repeats it in a band drew few clicks. Open the title
+  with what people search (the complex name, then 청약), then the hook after a comma: a question the film answers
+  ("아파트에서 한 집만 꺼내 보면?"), or the surprise ("아직 짓지도 않은 84A 집 안을"). Name the unit type that is
+  shown. Write five candidates and drop any the film does not keep (a film about one home cannot promise a comparison
+  of three). The thumbnail is `tools/thumbnail.py <spec.json>`: the pulled-out home large on the left in a red ring,
+  the furnished room it leads to on the right, a reaction of 2-6 letters ("이 집 안은?", "아직 없는 집") instead of
+  the title, and a small "3D 예상도" tag. The Short that opens on the pulled-out home held viewers best, so use its
+  frame. Pick crop boxes between the burned-in caption rows (count bright pixels per row; one first box clipped the
+  caption above and the next the caption below), check it at full size and at 320 px wide, and keep the older
+  thumbnail as `thumbnail_v1.png`. A title band over a frame must cover its caption completely: at 88% opacity the
+  caption showed through. Titles can be changed after the upload only in YouTube Studio when the token is upload-only;
+  `thumbnails.set` works with it. Give a Short its publish time in the upload itself (`publish_at`): an
   upload-only token cannot schedule a video afterwards, which then has to be done by hand in YouTube Studio. Link each
   Short's "related video" to the film only after the film is public (the picker lists public videos only).

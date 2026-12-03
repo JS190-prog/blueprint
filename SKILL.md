@@ -339,6 +339,9 @@ asset, the Blender ones run with `blender -b --factory-startup --python-exit-cod
   they were. `wear(material, ...)` takes the showroom finish off a Principled material.
 - `finish.py`: temporal stabilise, optional vignette and frame-seeded grain into a new folder, resumable. Add it to a
   long render job as a `finish` step ahead of the assembly.
+- `thumbnail.py <spec.json>`: the upload thumbnail from two frames (the pulled-out home in a red ring, the room it leads
+  to), a 2-6 letter reaction and a small estimate tag, 1280x720 under 2 MB. The rule is in the reference's "Title and
+  thumbnail".
 
 ## Rules that cost a day each to learn
 
