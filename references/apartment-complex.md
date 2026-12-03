@@ -109,6 +109,12 @@ stack up. Around it:
 
 (Persistent data, the HDRI sun cap and coplanar black dots are in "Rules that cost a day" in `SKILL.md`.)
 
+- **Two passes only: a 480p preview, then 1080p.** The cut the person reviews is rendered at 854x480 (Shorts 480x854)
+  with 8-16 samples, every scene at its clock length, assembled with the voice and captions (the assembler's picture size
+  is a setting; captions are laid out once and scaled). Both presale films showed a 720p rough cut first (about two hours
+  of renders for one) and then rendered everything again at 1080p; at 480p the preview costs under half of that. The 480p
+  frame times also size the 1080p job: multiply by the pixel ratio (5.06), then check against the first 1080p frames.
+
 - **First-frame cost per scene family sizes the whole render.** At 1920x1080 and 32 samples on an RTX 5050 laptop: tower
   7.4 s, car park 9.3 s, home interior 9.8 s, exterior 9.8 s, information cards 2.1 s a frame. For 5,218 frames that
   gave 10 h 24 min by first frame and 5 h 51 min by scaling the 720p intervals by the pixel ratio (2.25); tell the

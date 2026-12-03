@@ -61,7 +61,8 @@ python tools/music.py --film blueprint-out/courtyard/silent.mp4 --score houses/c
 crash cut short is deleted and rendered again, so running the same line again picks up where it stopped; `--overwrite`
 renders everything again. A folder holding frames of another size is refused, so give a preview its own folder:
 `--stills 0,6,13` renders single moments for checks, `--step 3 --res 480x270 --samples 6 --out blueprint-out/<house>/preview`
-a quick preview of the whole film.
+a quick preview of the whole film, and `--res 854x480 --samples 12 --out blueprint-out/<house>/preview480` the preview
+the person reviews before 1080p (step 9).
 
 After the render, before captions: `frameqc.py` fails on missing or damaged frames and on fireflies and names black
 frames, blown-out white and frames that flash or jump (pass `--cuts` with the first frame of each new shot); `finish.py`
@@ -164,6 +165,12 @@ things out: a board and fruit on the worktop, a photo, a basket.
    spoken Hangul before synthesis (`12개` → 열두 개, `Have a daily AI` → 해브 어 데일리 에이아이); preview with
    `python -I <that skill>/scripts/pron.py check narration.json` and respell any word it marks as a guess.
 9. **Check frames, not code.** Contact sheets every second of the film at low resolution before the long render.
+   **The first whole film the person sees is a 480p preview, then 1080p; never a 720p cut in between.** Render every
+   clip at 854x480 (upright 480x854, or 640x360 when only timing and camera are in question) with 8-16 samples, cut it
+   with the narration and show that. It settles timing, cameras and content at 44% of the pixels of 720p; once it is
+   approved, the 1080p render (a resumable job, `references/apartment-complex.md` section 5) is the only other full
+   render. A presale film showed a 720p rough cut first, and its two hours of renders were then done again at 1080p
+   (the person, 2026-12-03). Single stills for a look are still 960x540 (step 4).
 
 ## A park from landscape drawings
 
