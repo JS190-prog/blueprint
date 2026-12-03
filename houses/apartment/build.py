@@ -473,6 +473,10 @@ def model_src(mid):
     before = set(bpy.data.objects)
     bpy.ops.import_scene.gltf(filepath=ASSETS[mid])
     new = [o for o in bpy.data.objects if o not in before]
+    for o in new if "picture_frame" in mid else ():  # its glTF pane comes in as a dark slab over the photo
+        for slot in o.material_slots:
+            if slot.material and slot.material.name.split(".")[0].endswith("_glass"):
+                slot.material = M["glass"]
     coll = bpy.data.collections.new("src_" + mid)
     for o in new:
         for c in list(o.users_collection):
@@ -1119,7 +1123,7 @@ for s_ in (-1, 1):
 for mid_, x_, y_, z_, yaw_ in (("wooden_cutting_board", 9.15, 14.56, 0.9, 8), ("lemon", 8.84, 14.62, 0.9, 40), ("lemon", 8.93, 14.5, 0.9, 200),
                                ("wooden_bowl_01", 10.05, 14.55, 0.9, 0), ("food_apple_01", 10.01, 14.53, 0.925, 0),
                                ("food_apple_01", 10.1, 14.58, 0.925, 130), ("food_apple_01", 10.06, 14.5, 0.93, 250),
-                               ("standing_picture_frame_02", 10.57, 18.35, 0.5, 90), ("wicker_basket_01", 7.5, 16.98, 0.0, 20)):
+                               ("standing_picture_frame_02", 10.57, 18.35, 0.5, 165), ("wicker_basket_01", 7.5, 16.98, 0.0, 20)):
     if mid_ in ASSETS:  # fetched since: an older asset folder simply has a barer room
         place(mid_, x_, y_, z=z_, yaw=yaw_)
 
