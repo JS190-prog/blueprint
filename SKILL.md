@@ -385,6 +385,21 @@ asset, the Blender ones run with `blender -b --factory-startup --python-exit-cod
   in the opening, then pulls back into the room.
 - **Films run a length that is not round** (18-25 s), and each house gets its own.
 - **Images in the repo:** only what the person owns or CC0. A brochure plan stays with the person who brought it.
+- **Each film picks its fonts, and only from open-licence fonts the project carries.** Choose them for the film the
+  way the news-explainer-video skill picks a theme (`references/theme.md`: a pair from the Google Fonts with a Korean
+  subset, all OFL, different from the last films), one pair for the 3D letters (station names, card titles) and the
+  burned-in captions alike, and copy the files with their licence into the project's `assets/fonts`. Never a system
+  font: the third presale film used Malgun Gothic everywhere, which is licensed to one Windows machine, so its 3D
+  letters could not move to a cloud GPU unchanged (2026-12-04). Builders read the font relative to themselves, with an
+  environment override; variable fonts open at their thinnest weight in Blender, so use one file per weight.
+- **A cloud GPU (Modal) renders the same stages, the laptop assembles.** What it took on the third presale film:
+  Blender of the same version for Linux in the image; the inputs on a volume with every Windows path in a JSON turned
+  into the container's; the project copied into the container (builders resolve their own path and refuse output
+  outside ROOT/out, so a symlink farm fails); OpenImageDenoise on the GPU, because the containers lack OptiX's
+  denoiser weights (`nvoptix.bin`) and every render failed at the denoise step; frames downloaded to where the local
+  pipeline looks for them, so it skips Blender and only publishes and assembles. Modal runs GPU functions only with a
+  payment method on file, and raises the usage limit when one is added: set the usage limit to the free credit and
+  the spend limit to 0 so nothing is charged. In Git Bash, `modal volume` remote paths need `MSYS_NO_PATHCONV=1`.
 - **Build every stage before a long render renders any.** Each scene script takes `--dry` (build the scene against the
   current inputs, then exit before the first frame) and the long render runs all of them first (`longrender.py` stage
   `dry`). A scene copied from another film with that film's narration lines built in failed in 5 seconds, three and a
