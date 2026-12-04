@@ -210,6 +210,12 @@ stack up. Around it:
   counter with sneeze guard and 4-6 seat tables by a window on the forest; 3-4 screen-golf bays with padded partitions,
   a procedural fairway on each screen (no brand); rows of high-partition carrels with a lamp each, lockers and a
   manager's desk. No readable text anywhere. One later line says they are planned services.
+  People make the hook read as a service in use (the person asked for diners and golfers): seated diners in still
+  poses (people at a table barely move), plates and cups in front of them, one guest with a tray; a golfer only with a
+  real swing, never a pose frozen mid-swing. A login-free licensed route that worked: MakeHuman/MPFB2 humans, clothes
+  and hair (CC0), posed through their rig in code, and the CMU motion-capture golf swing (64_01, free for any use)
+  retargeted and resampled from 120 to 24 fps, impact near the middle of the shot and the ball flying on the screen
+  after it. A thin tint over a casual suit read as a grey bodysuit; check every standing figure's clothes on a still.
 - **A garden is planted, not a lawn with one pergola.** The person called the first garden "성의없다". At eye height:
   a curving paver path with edging, layered beds (ground cover, flowering shrubs, grasses, feature trees of several
   species from the park library), benches, bollard lights, a pergola plaza, a dry stream, a play corner in the back,
