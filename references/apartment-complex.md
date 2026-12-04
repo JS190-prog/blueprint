@@ -233,5 +233,11 @@ stack up. Around it:
 - **Numbers the voice must say the Korean way are written that way.** "4정거장" was read as 사정거장; the narration
   says "네 정거장, 여덟 정거장, 두 정거장" while the top caption keeps digits. A word the voice softens is respelt as
   said in the assembler's reading table only (`"깎은": "까끈"`), so the caption keeps the spelling.
+- **A comma is a pause, so it goes only where a clause ends.** The second preview still had "점심과 저녁을, 단지 안
+  식당에서", "바로, 경기광주역…", "살기 좋은, 방 세 개짜리": the voice stops mid-phrase and the caption shows it. Keep a
+  comma after a clause ending (-고, -며, -면, -는데, -어서) or between listed items, nowhere else. Run
+  `python -I <news-explainer-video>/scripts/pron.py check film/script.json` before recording; its `[쉼표]` lines
+  (a comma after 을·를·은·는·에·에서·부터·으로·에게, or after a lone opening adverb) must come back empty. Only the
+  edited lines are spoken again (takes are named by their text).
 - **Story frame windows are keyed by line id.** The tower's construction scene maps line ids (`s06`…`s12`) to its
   660-step timeline, so new opening lines take ids that sort before them (`s00a`…) instead of renumbering the film.
