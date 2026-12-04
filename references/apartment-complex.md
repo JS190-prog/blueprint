@@ -148,11 +148,15 @@ stack up. Around it:
 - **A wait has a limit; the job does not.** The tool that waits for the job in the background stops after 2 hours. When it
   stops, read the status file at once and set a new wait if the job is still running; a stopped wait says nothing about
   the job. The failure above sat unseen for an hour that way.
-- **The film says what it is at the end, not at the start.** The first line starts the story (where the complex is, then
-  the question the film answers); the last line says once, plainly, that the sources are still thin and part of it is
-  an estimate, with "an expected look made from the notice and the site plan, which may differ from the real thing" on
-  screen over that shot, and the same once in the description (see `news-explainer-video`). A presale film that spent
-  its second and third lines (about 10 s) on why it was built in 3D and that it may differ started its story late.
+- **The film says what it is at the end, not at the start.** The first lines are a hook and the complex itself (see
+  section 7), then the question the film answers; the last line says once, plainly, that part of it is an estimate and
+  the homes and facility interiors are examples, with the same on screen over that shot and once in the description
+  (see `news-explainer-video`). A presale film that spent its second and third lines (about 10 s) on why it was built
+  in 3D and that it may differ started its story late. **Nothing in between says "example", "styled as", or where a
+  fact came from** (2026-12-04 review): no "공사 과정 예시" label, no "이해를 돕기 위한 예시로", no "미드센추리 스타일로
+  꾸몄습니다", no "가구와 꾸밈은 예시입니다", no "롯데캐슬 공식 공사 현황 사진에도". Say the fact ("비탈에는 낙석
+  방지망과 물길을 냅니다"); the sources stay in the script's `basis` and the description. A unit is named once as
+  "<type> 예시" (narration and top label) and then described by what is in it.
 - **Moving or dropping a line need not mean a new render.** Each clip is cut from its rendered film in script order, so
   when an opening line goes, the next line of the same film takes `"start": <frames to skip>` and the frames already
   rendered stay usable; the render job counts a clip's length as its first `start` plus its lines, the way the
@@ -192,3 +196,42 @@ stack up. Around it:
   `thumbnails.set` works with it. Give a Short its publish time in the upload itself (`publish_at`): an
   upload-only token cannot schedule a video afterwards, which then has to be done by hand in YouTube Studio. Link each
   Short's "related video" to the film only after the film is public (the picker lists public videos only).
+
+## 7. What the person sent back after the 270p preview (third presale film, 2026-12-04)
+
+- **Open on what a resident gets, not on how it is built.** "산을 깎아 짓는…" as the first line lost the person: nobody
+  wonders how a slope is cut. The film now opens on a hook scene (the residents' restaurant serving lunch and dinner,
+  the indoor golf range, the managed study room, each 2-4 s at eye height), then names the complex over the bird's-eye
+  view, then asks its question. The construction stays, after the complex is introduced. Write the title the same way
+  (the service or the price first, the construction last or not at all).
+- **Services the official page lists are shown, not listed.** "중식·석식 · 실내 골프 · 관리형 독서실" over an orbit was a
+  caption the eye skips. Build the rooms as estimated interiors (a separate builder with the unit builders' CLI:
+  `--walk name:frames --step N --dry --cpu`, out `$BLUEPRINT_OUT/<group>/walk_<name>[_check]/%04d.png`): a serving
+  counter with sneeze guard and 4-6 seat tables by a window on the forest; 3-4 screen-golf bays with padded partitions,
+  a procedural fairway on each screen (no brand); rows of high-partition carrels with a lamp each, lockers and a
+  manager's desk. No readable text anywhere. One later line says they are planned services.
+- **A garden is planted, not a lawn with one pergola.** The person called the first garden "성의없다". At eye height:
+  a curving paver path with edging, layered beds (ground cover, flowering shrubs, grasses, feature trees of several
+  species from the park library), benches, bollard lights, a pergola plaza, a dry stream, a play corner in the back,
+  lawn with colour variation; ~7.5 s a 1080p frame (RTX 5050, 32 samples).
+- **A unit is built on its plan before it is shown furnished.** Pulling the unit out of the tower and cutting to the
+  finished furnished model skipped the part the person wanted: from the drawing, the walls go up and each room gets
+  its themed furniture one piece at a time. `tools/unit_assemble.py` does this in the dollhouse orbit of any builder
+  that tags objects with a build wave (`PARTS` of `(object, stage)`): the walls start as 3 cm lines (the drawing), the
+  floors rise from under it, the walls rise with their doors and windows (scaled about the floor), the built-ins drop
+  in run by run, then rugs, furniture, decor and lamps land room after room, biggest first, with a small overshoot.
+  Two traps measured on three units: the builders make one sofa out of a dozen root objects (group consecutive roots
+  of one wave within 1.2 m into a piece, or 269 parts rain down at once), and floor rectangles are not rooms (one wood
+  floor runs through the flat), so two pieces share a room when a level ray between them just under the wall tops
+  (above the door heads, with the lintels of the openings wave included) meets no wall.
+- **A route on an aerial shot is red, above the trees, and something follows it.** A pale blue ribbon 1.2 m over the
+  ground disappeared under the canopy at 1.5 km. Draw it red (emission ~1.4 so it stays red, not pink, after the view
+  transform), 20+ m above the ground and 20 m wide, with a map pin riding its head; put the station's name over the
+  station in 3D letters (Malgun Gothic Bold, 70 m tall at 2 km); pin and name the moving vehicle ("셔틀버스", "경강선")
+  in the follow shots, and put the station name on its glass front, not over the roof, when the camera is close. Add
+  each name to the shot's on-screen check and the pins to the occlusion check's ignore list.
+- **Numbers the voice must say the Korean way are written that way.** "4정거장" was read as 사정거장; the narration
+  says "네 정거장, 여덟 정거장, 두 정거장" while the top caption keeps digits. A word the voice softens is respelt as
+  said in the assembler's reading table only (`"깎은": "까끈"`), so the caption keeps the spelling.
+- **Story frame windows are keyed by line id.** The tower's construction scene maps line ids (`s06`…`s12`) to its
+  660-step timeline, so new opening lines take ids that sort before them (`s00a`…) instead of renumbering the film.
