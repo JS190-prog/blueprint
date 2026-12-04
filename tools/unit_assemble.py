@@ -45,7 +45,10 @@ def centre(o):
 def prepare(parts, skip=None):
     """The schedule: one entry per root object of the dollhouse that takes part in the build."""
     hidden = set(skip.all_objects) if skip is not None else set()
-    roots = [(o, st) for o, st in parts if o.parent is None and o not in hidden and not o.hide_render]
+    # only geometry is built: a sun or camera made under a late stage label (the builders link the sun while STAGE is
+    # "light") stayed hidden until 70 % of the build and lit the whole model at once (lum 96 -> 154, 2026-12-04)
+    roots = [(o, st) for o, st in parts if o.parent is None and o not in hidden and not o.hide_render
+             and o.type not in {"LIGHT", "CAMERA", "LIGHT_PROBE", "SPEAKER"}]
     floors = [o for o, st in roots if st == "floor" and o.type == "MESH"]
 
     sched = []
@@ -154,6 +157,7 @@ def selftest(sched):
     assert sched, "nothing to assemble"
     kinds = {e["kind"] for e in sched}
     assert {"floor", "rise", "furniture"} <= kinds, kinds
+    assert not [e["o"].name for e in sched if e["o"].type == "LIGHT"], "a light is scheduled: the model would light up mid-build"
     assert all(0.0 <= e["t0"] < e["t1"] <= 0.95 for e in sched), [(e["o"].name, e["t0"], e["t1"]) for e in sched if e["t1"] > 0.95]
     apply(sched, 1.0)
     for e in sched:

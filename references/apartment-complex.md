@@ -223,7 +223,12 @@ stack up. Around it:
   Two traps measured on three units: the builders make one sofa out of a dozen root objects (group consecutive roots
   of one wave within 1.2 m into a piece, or 269 parts rain down at once), and floor rectangles are not rooms (one wood
   floor runs through the flat), so two pieces share a room when a level ray between them just under the wall tops
-  (above the door heads, with the lintels of the openings wave included) meets no wall.
+  (above the door heads, with the lintels of the openings wave included) meets no wall. A third trap, seen by the
+  person as "the colour suddenly changes just before the end": the builders link the sun while their stage label is
+  still "light", so the sun was scheduled like a lamp, stayed hidden through 70 % of the build and then lit the whole
+  model at once (mean luminance 96 -> 154 in one step). Only geometry is assembled; lights and cameras never are, and
+  the selftest refuses a scheduled light. Measure the mean luminance of the frames of an assembly before showing it:
+  it should only drift as the floors and furniture come in.
 - **A route on an aerial shot is red, above the trees, and something follows it.** A pale blue ribbon 1.2 m over the
   ground disappeared under the canopy at 1.5 km. Draw it red (emission ~1.4 so it stays red, not pink, after the view
   transform), 20+ m above the ground and 20 m wide, with a map pin riding its head; put the station's name over the
