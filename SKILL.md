@@ -227,6 +227,25 @@ another or hangs in a corner of the frame in the next. Things learnt on the apar
    spoken Hangul before synthesis (`12개` → 열두 개, `Have a daily AI` → 해브 어 데일리 에이아이); preview with
    `python -I <that skill>/scripts/pron.py check narration.json` and respell any word it marks as a guess.
 9. **Check frames, not code.** Contact sheets every second of the film at low resolution before the long render.
+   **A narrated film is approved three times, cheapest first: a plan film before anything is built, one 270p preview
+   of the built scenes, then 1080p.** The plan film (`tools/animatic.py`) is the script spoken by the film's own voice
+   over one generated still per shot (a `shot` field on the line that starts it, the lines after it keep it) with the
+   film's captions, and a numbered sheet of the shots. Generate the stills with the machine's image model (Codex:
+   `animatic.py images plan/shots.json --imagegen <codex_imagegen.py> --homes main,alt`, one job per account at a time;
+   check the accounts' credit first); the plan is shown only when every shot has its image, a grey card with words is not a plan (the person, 2026-12-04). The
+   person settles on it what the film says and shows: the opening hook, which rooms and places appear, what a route or
+   a label should look like, every sentence and how it is read (the takes are named by their text, so the film reuses
+   them). On the third presale film (2026-12-04) all ten points of the first preview review and the stray commas after
+   it were of this kind, and each round of them cost a rebuild and an hour of 270p render; the plan film takes the
+   voice time plus a few minutes. The stills are a brief, not the look: they are never cut into the film, and their
+   text is drawn by the tool, never by the image model.
+   After the 270p preview, a fix is checked the cheapest way that shows it, never with a whole new preview:
+   a sentence, a reading or a comma: speak the line again, `clock.py frames`, and cut the approved 270p frames of the
+   scenes whose length changed to the new length (trim the end, or drop frames evenly) under the new voice, minutes;
+   a look (a colour, a sign, a piece of furniture): two to four stills of that scene; a camera move or an order:
+   render only that scene at 270p, every other clip reused. The 1080p render then makes everything at its true length.
+   The resumable job builds only the stages it still has to render for its preflight (`tools/longrender.py`); a
+   pipeline that preflights every stage, reused or not, spent 38 of its 60 minutes of a one-line fix doing so.
    **Check first, then make the final: the first whole film the person sees is a 270p preview of every third frame,
    then 1080p. Nothing in between.** Render every clip at 480x270 (upright 270x480) with 6 samples and `--step 3`, cut
    it with the narration at a third of the frame rate and show that: the apartment's 24.6 s film takes about 8 minutes
@@ -327,6 +346,9 @@ asset, the Blender ones run with `blender -b --factory-startup --python-exit-cod
   and `check` refuses a clip whose frame count differs. Also reading overrides, caption wrapping and a fixed-gain voice level.
 - `music.py bed`: a quiet music bed under the voice (18 LU below it, one fixed gain), repeated on the beat with crossfades,
   with 45 s previews of each candidate track. The cue-sheet mix of `music.py --film` is unchanged.
+- `animatic.py`: the plan film before anything is built: one prompt per shot from the script's `shot` fields, the
+  missing stills from an image wrapper (one job per account, accounts in parallel), and the stills with the voice on the
+  clock and the captions as an mp4 plus a numbered sheet of shots (step 9).
 - `stillness.py`: the share of still frame pairs in a caption-free band of a finished cut (under 0.12 mean luma difference).
 - `longrender.py`: the long render as a resumable job from a JSON file of stages (status file with phase and ETA, stop file,
   reuse of valid frames and clips, SLOW line, idle-GPU wait, a crashed renderer started again on what is missing up to
