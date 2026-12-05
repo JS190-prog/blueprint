@@ -37,7 +37,7 @@ t_start = time.time()
 FPS = 30
 T_END = 24.0
 NF = int(round(T_END * FPS))
-OUTDIR = str(OPTS.get("out", os.path.join(os.environ.get("BLUEPRINT_OUT", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "blueprint-out")), "courtyard", "film")))
+OUTDIR = os.path.abspath(str(OPTS.get("out", os.path.join(os.environ.get("BLUEPRINT_OUT", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "blueprint-out")), "courtyard", "film"))))
 os.makedirs(OUTDIR, exist_ok=True)
 
 

@@ -583,7 +583,7 @@ def main(argv):
         return selftest()
     if not a.items:
         ap.error("--items is required")
-    out = a.out or os.path.join(os.environ.get("BLUEPRINT_OUT", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "blueprint-out")), "soft")
+    out = os.path.abspath(a.out or os.path.join(os.environ.get("BLUEPRINT_OUT", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "blueprint-out")), "soft"))
     os.makedirs(out, exist_ok=True)
     todo = items(load_items(a.items, a.key))
     assert not a.only or a.only in todo, (a.only, sorted(todo))

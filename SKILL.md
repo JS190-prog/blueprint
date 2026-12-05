@@ -8,8 +8,10 @@ description: Turn a floor plan (an image or a DWG/DXF drawing), a pen sketch or 
 One input, one Blender scene in code, a set of stills, one film. Nothing is modelled by hand and no 3D file of the
 house exists: the scene is a Python script that Claude writes, renders, looks at and fixes.
 
-`SKILL_DIR` is the folder this file lives in. Renders go to `$BLUEPRINT_OUT` (default `SKILL_DIR/blueprint-out`, wherever the script is started from, so no stray
-`blueprint-out` folder appears in the current folder). Run the commands below from `SKILL_DIR`.
+`SKILL_DIR` is the folder this file lives in. Renders go to `$BLUEPRINT_OUT` (default `SKILL_DIR/blueprint-out`). Run the commands below from `SKILL_DIR`.
+Blender on Windows saves a relative output path (one not starting with `//`) under `C:\`, not the current folder: `--out tex`
+or `image.save()` to `tex/a.png` writes `C:\tex\a.png`. The scripts here turn `$BLUEPRINT_OUT` and `--out` into absolute paths;
+any path you hand Blender yourself (`--blend`, `render.filepath`, `filepath_raw`, a scratch script) goes through `os.path.abspath` first.
 
 ## What you need
 

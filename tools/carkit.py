@@ -489,7 +489,7 @@ def main(argv):
     ap = argparse.ArgumentParser(prog="carkit.py", description=__doc__.split("\n\n")[0])
     ap.add_argument("--pack", help="the car pack (.glb or .gltf)")
     ap.add_argument("--licence", help="the pack's licence file (required)")
-    ap.add_argument("--out", help="folder for cars.blend and cars.credits.json")
+    ap.add_argument("--out", type=os.path.abspath, help="folder for cars.blend and cars.credits.json")
     ap.add_argument("--kinds", help="JSON table of kinds (default: the built-in one)")
     ap.add_argument("--lit", help="the kind that also gets a car_<kind>_lit mesh with its tail lamps on (default: hatch when the table has it; none = no lit car)")
     ap.add_argument("--wheel-prefix", default=WHEEL)

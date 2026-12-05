@@ -34,7 +34,7 @@ LOOK = str(OPTS.get("look", "day"))
 DAY = LOOK == "day"
 SUN_AZ, SUN_EL = math.radians(float(OPTS.get("sun_az", 300))), math.radians(float(OPTS.get("sun_el", 30)))
 FILM = K.FILM
-OUT = os.path.join(os.environ.get("BLUEPRINT_OUT", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "blueprint-out")), "courtyard")
+OUT = os.path.abspath(os.path.join(os.environ.get("BLUEPRINT_OUT", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "blueprint-out")), "courtyard"))
 os.makedirs(OUT, exist_ok=True)
 t0 = time.time()
 

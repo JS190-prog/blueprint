@@ -21,7 +21,7 @@ from tools.dxf_read import to_rects  # noqa: E402  (one rectangle cover for plan
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.environ.get("BLUEPRINT_PLAN", os.path.join(HERE, "plan.png"))
-DBG = os.path.join(os.environ.get("BLUEPRINT_OUT", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "blueprint-out")), "apartment")
+DBG = os.path.abspath(os.path.join(os.environ.get("BLUEPRINT_OUT", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "blueprint-out")), "apartment"))
 os.makedirs(DBG, exist_ok=True)
 
 im = cv2.imread(SRC)  # BGR, 2x the listing

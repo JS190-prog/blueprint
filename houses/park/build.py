@@ -42,7 +42,7 @@ LIB = os.path.join(os.path.expanduser("~"), ".blueprint", "park-library", "manif
 ASSETS = None if OPTS.get("no-assets") else OPTS.get("assets") or (LIB if os.path.exists(LIB) else None)
 assert ASSETS is None or os.path.exists(ASSETS), f"asset manifest not found: {ASSETS}"  # this used to mean stand-in trees, silently
 MAN = json.load(open(ASSETS, encoding="utf-8")) if ASSETS else {}
-OUT = OPTS.get("out", os.path.join(os.environ.get("BLUEPRINT_OUT", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "blueprint-out")), "park"))
+OUT = os.path.abspath(OPTS.get("out", os.path.join(os.environ.get("BLUEPRINT_OUT", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "blueprint-out")), "park")))
 os.makedirs(OUT, exist_ok=True)
 SHOTS = [s for s in str(OPTS.get("shots", "top,hero,play")).split(",") if s]
 RES = tuple(map(int, str(OPTS.get("res", "960x540")).split("x")))
