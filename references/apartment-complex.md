@@ -130,6 +130,13 @@ stack up. Around it:
   gave 10 h 24 min by first frame and 5 h 51 min by scaling the 720p intervals by the pixel ratio (2.25); tell the
   person the range (6 to 10.7 h with preparation and encoding). The real first seven frames averaged 5.8 s. A furnished
   flat with the town outside its windows costs far more: 35-52 s a frame at 64 samples (the apartment house, 2026-12-03).
+- **The final 1080p is 16 samples, not 32** (Gwangju, 2026-12-05, user decision on the test below). Same 48 consecutive
+  1080p frames at 16 and 32 samples on the laptop: the orbit 8.91 → 6.17 s a frame, the 59 m² living-room walk 12.37 →
+  8.60 s (about 30% less; on a Modal L40S 1.40 → 0.88 s). Flicker, the mean |f(t+1) − 2f(t) + f(t−1)| of the luma, was
+  the same (16 ÷ 32 = 0.98 and 1.02), the two renders differ by 36.5 / 38.8 dB PSNR, and 1:1 crops of trees, windows,
+  leather and curtains read the same. Transit and the community rooms were not part of the test, so look at them in the
+  270p preview. Set this in a new film's `render_all.py` when the folder is made; changing it in a finished film's
+  `render_all.py` changes every stage's signature and renders the whole film again.
 - **A long 1080p render is a resumable job** (`tools/longrender.py job.json`; a scheduled task if you like, but not
   required): one job file lists the stages (frames, clip, the Blender command, a first guess of seconds a frame), and the
   job keeps a status file with the phase and the ETA, a stop request file (it stops after the current frame, or after the
@@ -216,6 +223,27 @@ stack up. Around it:
   and hair (CC0), posed through their rig in code, and the CMU motion-capture golf swing (64_01, free for any use)
   retargeted and resampled from 120 to 24 fps, impact near the middle of the shot and the ball flying on the screen
   after it. A thin tint over a casual suit read as a grey bodysuit; check every standing figure's clothes on a still.
+  Seated people get Mixamo sway layered on the code-solved pose, never a raw Mixamo clip (Gwangju follow-up test,
+  2026-12-06, the person chose this). Raw retargeted clips (sitting talking, drinking, writing) know no table: one
+  diner stared up and sideways, forearms went 2-3 cm into the table top, the writing student lay face-down on the desk
+  with hands under it (the clip's chair and desk sit ~8 cm off ours), feet floated 6-17 cm. What they do better is the
+  small sway of spine, neck and shoulders. So solve hands, gaze, feet and pelvis on the seat in code as before, take
+  only the spine/neck/head/clavicle rotations of the clip as a delta from its own mean over the window (scale 1.0
+  spine, 0.6 neck/head, 0.5 clavicles; caps 4-6 degrees a bone, the drinking clip lifts a shoulder 21), clamp gaze within
+  10 degrees of its target and re-solve the arms after the layer: `layer_sway(seat, clip, clip.busiest(4.0), frames,
+  area=<table top world xy range>)` in place of `Seat.perform()` and before any `grip()`, checked by `check_sway`.
+  Measured honestly: the layer removed every raw-clip defect but adds only 1-5 degrees of torso motion, which hides
+  under the code pose's own breathing (8.5 degrees on the colleague); on screen it is barely different. Match the clip
+  to the action (the drinking clip's head fought the chopsticks and pressed on the 10-degree clamp). The bigger win of
+  the test was the hands: `Pose.aim` keeps the A-pose roll, so a hand "on the table" stood on its edge and the little
+  finger went 4.6-6 cm into the top in every frame. Lay table and hold hands palm-down, lift the wrist target until the
+  deformed skin clears the surface, swivel the elbow to free the forearm and lift the fingers joint by joint
+  (`flatten_hand`, `clear_surface`, `SkinProbe` measures the real skin; fold these into the next film's `Seat.limb`).
+  Clips live in `~/.blueprint/mixamo` (free Adobe ID, royalty-free, credit "인물 동작 일부: Adobe Mixamo"; how to
+  re-export in its LICENCE.md); code and the A/B/C sheets are in `D:/tmp/mixamo-test` (`mixamo_retarget.py`, built on
+  the Gwangju `houses/community/community_people.py`). Mixamo has no eating motion. Free props for these rooms
+  (cafeteria table and chair, task chair, clamp lamp, books, golf iron and ball) are in `~/.blueprint/blendkit`, each
+  with its licence; the book covers carry readable titles.
 - **A garden is planted, not a lawn with one pergola.** The person called the first garden "성의없다". At eye height:
   a curving paver path with edging, layered beds (ground cover, flowering shrubs, grasses, feature trees of several
   species from the park library), benches, bollard lights, a pergola plaza, a dry stream, a play corner in the back,
