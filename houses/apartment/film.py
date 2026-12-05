@@ -32,7 +32,7 @@ t_start = time.time()
 FPS = 30
 T_END = 24.6
 NF = int(round(T_END * FPS))
-OUTDIR = str(OPTS.get("out", os.path.join(os.environ.get("BLUEPRINT_OUT", "blueprint-out"), "apartment", "film")))
+OUTDIR = str(OPTS.get("out", os.path.join(os.environ.get("BLUEPRINT_OUT", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "blueprint-out")), "apartment", "film")))
 os.makedirs(OUTDIR, exist_ok=True)
 
 
@@ -451,7 +451,7 @@ scene.render.image_settings.file_format = "PNG"
 print(f"set up in {time.time() - t_start:.1f} s; frames {scene.frame_start}-{scene.frame_end} step {scene.frame_step}")
 G["lookkit"].autofocus(scene, cam, OPTS)  # --fstop: the lens follows the middle of the frame
 if OPTS.get("blend"):
-    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(os.path.join(os.environ.get("BLUEPRINT_OUT", "blueprint-out"), "apartment"), "film.blend"))
+    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(os.path.join(os.environ.get("BLUEPRINT_OUT", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "blueprint-out")), "apartment"), "film.blend"))
 if OPTS.get("debug-cam"):
     for tt in (0.3, 1.0, 2.6, 4.0):
         scene.frame_set(F(tt))

@@ -573,7 +573,7 @@ def main(argv):
     ap = argparse.ArgumentParser(prog="softkit.py", description=__doc__.split("\n\n")[0])
     ap.add_argument("--items", help="JSON file of the items")
     ap.add_argument("--key", help="the key of the list inside an object (default: items)")
-    ap.add_argument("--out", help="folder for the .blend files (default: $BLUEPRINT_OUT/soft or ./blueprint-out/soft)")
+    ap.add_argument("--out", help="folder for the .blend files (default: $BLUEPRINT_OUT/soft or SKILL_DIR/blueprint-out/soft)")
     ap.add_argument("--only", help="one item name, e.g. bed_102x195")
     ap.add_argument("--colours", help="JSON {material: [r, g, b]} for --look (default: grey-brown illustration colours)")
     ap.add_argument("--look", action="store_true", help="render each item to <out>/check_<item>.png (GPU)")
@@ -583,7 +583,7 @@ def main(argv):
         return selftest()
     if not a.items:
         ap.error("--items is required")
-    out = a.out or os.path.join(os.environ.get("BLUEPRINT_OUT", "blueprint-out"), "soft")
+    out = a.out or os.path.join(os.environ.get("BLUEPRINT_OUT", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "blueprint-out")), "soft")
     os.makedirs(out, exist_ok=True)
     todo = items(load_items(a.items, a.key))
     assert not a.only or a.only in todo, (a.only, sorted(todo))

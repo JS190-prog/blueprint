@@ -22,7 +22,7 @@ import bpy
 from mathutils import Matrix, Vector, noise
 
 ASSETS = json.load(open(os.path.join(os.environ.get("BLUEPRINT_ASSETS", os.path.join(os.path.expanduser("~"), ".blueprint", "polyhaven")), "assets.json")))
-OUT = os.path.join(os.environ.get("BLUEPRINT_OUT", "blueprint-out"), "villa")
+OUT = os.path.join(os.environ.get("BLUEPRINT_OUT", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "blueprint-out")), "villa")
 os.makedirs(OUT, exist_ok=True)
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []

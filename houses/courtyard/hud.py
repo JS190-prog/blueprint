@@ -32,7 +32,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--frames", required=True, help="the rendered film frames f_0001.png ...")
     ap.add_argument("--out", required=True)
-    ap.add_argument("--hud-dir", default=os.path.join(os.environ.get("BLUEPRINT_OUT", "blueprint-out"), "courtyard", "hud"))
+    ap.add_argument("--hud-dir", default=os.path.join(os.environ.get("BLUEPRINT_OUT", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "blueprint-out")), "courtyard", "hud"))
     ap.add_argument("--crf", default="16")
     ap.add_argument("--test", help="'seconds,background.png,out.png': draw one frame over an image and stop")
     a = ap.parse_args()

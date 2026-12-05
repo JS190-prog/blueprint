@@ -8,7 +8,8 @@ description: Turn a floor plan (an image or a DWG/DXF drawing), a pen sketch or 
 One input, one Blender scene in code, a set of stills, one film. Nothing is modelled by hand and no 3D file of the
 house exists: the scene is a Python script that Claude writes, renders, looks at and fixes.
 
-`SKILL_DIR` is the folder this file lives in. Renders go to `$BLUEPRINT_OUT` (default `./blueprint-out`).
+`SKILL_DIR` is the folder this file lives in. Renders go to `$BLUEPRINT_OUT` (default `SKILL_DIR/blueprint-out`, wherever the script is started from, so no stray
+`blueprint-out` folder appears in the current folder). Run the commands below from `SKILL_DIR`.
 
 ## What you need
 
