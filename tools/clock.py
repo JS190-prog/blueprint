@@ -251,6 +251,147 @@ def wrap(text, measure, width, keep=(), amounts=True):
     raise AssertionError(f"too wide: {text}")
 
 
+# ---------------------------------------------------------------- claims: minutes and metres carry their basis
+# A time or distance said in the film is a claim: {"text", "mode", "from", "to", "value", "source", "date",
+# "planned": {"target_year", "by"}?, "note"?} (fields and footnote in tools/overlay.py). Claims live in script["claims"]
+# by id; a line names its own with "claims": [id, ...] (or inline dicts). A line in `sets` or `shorts` whose text is a
+# scene's line inherits that scene's claims.
+_NUM_WORD = r"(?<![가-힣])(?:한|두|세|네|다섯|여섯|일곱|여덟|아홉|열|십|이십|삼십|사십|오십)"
+CLAIM_PATTERNS = (
+    re.compile(rf"(?:\d[\d,.]*|{_NUM_WORD})\s*(?:분(?![양기석류할배열쟁])|시간)"),       # minutes, hours (not 분양, 분기)
+    re.compile(rf"(?:\d[\d,.]*|{_NUM_WORD})\s*(?:킬로미터|킬로|km|㎞|미터|m(?![²2a-zA-Z]))"),  # 제곱미터 never matches
+    re.compile(rf"(?:\d+|{_NUM_WORD})\s*정거장"),
+)
+_LABEL_FIELDS = ("say", "top", "label", "caption")
+
+
+def claim_phrases(text):
+    """(start, end, phrase) of every minute, hour, kilometre, metre and stop count in a line."""
+    out = []
+    for pat in CLAIM_PATTERNS:
+        out += [(m.start(), m.end(), m.group(0)) for m in pat.finditer(text)]
+    return sorted(out)
+
+
+def _overlay():
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import overlay
+    return overlay
+
+
+def _lines(script):
+    """(where, line dict) for every scene, set line and Short line."""
+    out = [(f"scene {s.get('id', i)}", s) for i, s in enumerate(script.get("scenes", []))]
+    for name, lines in (script.get("sets") or {}).items():
+        out += [(f"set {name}[{i}]", ln if isinstance(ln, dict) else {"say": ln}) for i, ln in enumerate(lines)]
+    for k, short in enumerate(script.get("shorts") or []):
+        out += [(f"short {k + 1}[{i}]", ln if isinstance(ln, dict) else {"say": ln}) for i, ln in enumerate(short.get("lines", []))]
+    return out
+
+
+def claim_issues(script):
+    """Every minute, hour, km, metre or stop count without a claim that covers it, and every claim that lacks a field."""
+    ov = _overlay()
+    table = script.get("claims", {})
+    issues = []
+    for cid, c in table.items():
+        issues += [f"claim {cid}: {b}" for b in ov.claim_problems(c)]
+    by_text = {s.get("say"): s.get("claims", []) for s in script.get("scenes", []) if s.get("say")}
+    for where, ln in _lines(script):
+        refs = ln.get("claims") or by_text.get(ln.get("say"), [])
+        claims = []
+        for r in refs:
+            if isinstance(r, dict):
+                issues += [f"{where}: inline claim: {b}" for b in ov.claim_problems(r)]
+                claims.append(r)
+            elif r in table:
+                claims.append(table[r])
+            else:
+                issues.append(f"{where}: claim {r!r} is not in script['claims']")
+        for field in _LABEL_FIELDS:
+            text = ln.get(field)
+            if not isinstance(text, str):
+                continue
+            spans = [(i, i + len(c["text"])) for c in claims if c.get("text")
+                     for i in [m.start() for m in re.finditer(re.escape(c["text"]), text)]]
+            for a, b, phrase in claim_phrases(text):
+                if not any(x <= a and b <= y for x, y in spans):
+                    issues.append(f"{where} {field}: '{phrase}' has no claim (mode, from, to, source, date): {text}")
+    return issues
+
+
+# ---------------------------------------------------------------- facts: what a buyer expects, each with its source
+# facts.json: {"complex": str, "checked": "YYYY-MM-DD",
+#              "items": {key: {"value": ..., "source": path|URL, "page"?: n, "find"?: [str, ...], "date"?: str}
+#                             | {"skip": "why this film leaves it out"}},
+#              "types": [{"type": "84A", "area_m2": 84.98, "units": 423, "price_max": 882000000 | null,
+#                         "price_note"?: "미정", "contract_pct"?: 5, "source": ..., "find"?: [...]}, ...]}
+# `find` strings are looked up in a local source file (relative to facts.json), as the presale films' card facts did.
+ESSENTIAL = {
+    "developer": "시행사", "builder": "시공사", "site_area_m2": "대지면적", "far_pct": "용적률",
+    "households": "총 세대수", "buildings": "동수", "floors": "층수(지하·지상)",
+    "contract": "계약금", "interim": "중도금 비율", "interim_loan": "중도금 대출 조건(무이자·이자후불·자납)",
+    "balance": "잔금", "balcony_cost": "발코니 확장비", "paid_options": "유상 옵션(품목·금액)",
+    "included_items": "기본 제공 품목", "parking": "주차 대수(세대당)", "school": "배정 예정 초등학교",
+    "heating": "난방 방식", "structure": "구조", "schedule": "청약 일정(특별공급·1순위·발표·계약)",
+    "eligibility": "신청 자격·거주 요건", "resale": "전매 제한", "rewin": "재당첨 제한", "residence": "실거주 의무",
+    "move_in": "입주 예정", "community": "커뮤니티 시설", "transit": "가까운 역까지(경로 claim)",
+}
+TYPE_FIELDS = ("type", "area_m2", "units", "source")
+_NUMBERS = re.compile(r"\d")
+
+
+def _find_problems(entry, base, where):
+    src = entry.get("source", "")
+    path = src if os.path.isabs(src) else os.path.join(base, src)
+    if not entry.get("find") or re.match(r"https?://", src) or not os.path.isfile(path):
+        return []
+    with open(path, encoding="utf-8", errors="replace") as fh:
+        text = fh.read()
+    return [f"{where}: {f!r} is not in {src}" for f in entry["find"] if f not in text]
+
+
+def facts_issues(facts, base=".", script=None):
+    """Buyer-essential items missing (neither a value with its source nor a skip with a reason), values without a
+    source, `find` strings the source does not contain, unit types without their numbers, and (with the script) lines
+    that say a number with no basis, facts or claim."""
+    issues = []
+    items = facts.get("items", {})
+    for key, label in ESSENTIAL.items():
+        e = items.get(key)
+        if e is None:
+            issues.append(f"missing: {key} ({label}): give value and source, or skip with a reason")
+        elif "skip" in e:
+            if not str(e["skip"]).strip():
+                issues.append(f"{key} ({label}): skip needs a reason")
+    for key, e in items.items():
+        if "skip" in e:
+            continue
+        if e.get("value") in (None, "", []):
+            issues.append(f"{key}: no value")
+        if not str(e.get("source", "")).strip():
+            issues.append(f"{key}: value {e.get('value')!r} has no source")
+        issues += _find_problems(e, base, key)
+    types = facts.get("types")
+    if not types:
+        issues.append("missing: types (타입별 전용면적·세대수·분양가)")
+    for t in types or []:
+        name = t.get("type", "?")
+        issues += [f"type {name}: no {f}" for f in TYPE_FIELDS if t.get(f) in (None, "")]
+        if t.get("price_max") in (None, "") and not t.get("price_note"):
+            issues.append(f"type {name}: price_max, or price_note saying why there is none (미정)")
+        issues += _find_problems(t, base, f"type {name}")
+    if script is not None:
+        for where, ln in _lines(script):
+            say = ln.get("say", "")
+            if _NUMBERS.search(say) and not (str(ln.get("basis", "")).strip() or ln.get("facts") or ln.get("claims")):
+                issues.append(f"{where}: says a number with no basis, facts or claims: {say}")
+            for k in ln.get("facts", []):
+                if k not in items and not any(t.get("type") == k for t in types or []):
+                    issues.append(f"{where}: facts {k!r} not in facts.json")
+    return issues
+
+
 # ---------------------------------------------------------------- selftest
 def _voice_like(sr, parts, seed=0):
     """Mono int16 bytes: (seconds, kind) parts, kind 'v' a voiced burst, 's' silence, 'b' a breath 30 dB under the voice."""
@@ -355,7 +496,46 @@ def selftest():
     assert all(not (x.endswith("5,700만") and y.startswith("원")) for x, y in zip(r, r[1:])), r
     r = wrap("aaa bbb ccc ddd eee fff ggg", row, 140, keep=("ccc ddd",))
     assert all("ccc" not in x or "ddd" in x for x in r), r
+    _selftest_claims_facts()
     print("clock selftest ok")
+
+
+def _selftest_claims_facts():
+    import tempfile
+
+    found = lambda t: [p for _, _, p in claim_phrases(t)]
+    assert found("역까지 도보 9분, 약 1.5킬로미터이고 판교역까지 네 정거장입니다.") == ["9분", "1.5킬로미터", "네 정거장"]
+    assert found("30분 걸리는 549m 길과 한 시간") == ["30분", "549m", "한 시간"]
+    assert found("분양가는 84제곱미터 기준, 1분기 분양, 84m² 세대, 구분, 충분한") == []   # none of these is a claim
+    walk = {"text": "9분", "mode": "도보", "from": "2번 출구", "to": "정문", "value": "9분",
+            "source": "카카오맵 도보 경로", "date": "2026-12-06"}
+    script = {"claims": {"walk": walk},
+              "scenes": [{"id": "s1", "say": "2번 출구에서 정문까지 걸어서 9분입니다.", "claims": ["walk"]},
+                         {"id": "s2", "say": "셔틀로는 10분 정도 걸립니다.", "top": "역까지 1.5km"}],
+              "sets": {"v": ["2번 출구에서 정문까지 걸어서 9분입니다."]}}
+    issues = claim_issues(script)
+    assert len(issues) == 2 and all("scene s2" in i for i in issues), issues         # the set line inherits s1's claim
+    script["claims"]["walk"] = {**walk, "source": ""}
+    assert any("claim walk: source" in i for i in claim_issues(script))
+    script["scenes"][0]["claims"] = ["nope"]
+    assert any("'nope' is not in" in i for i in claim_issues(script))
+    with tempfile.TemporaryDirectory() as tmp:
+        with open(os.path.join(tmp, "notice.txt"), "w", encoding="utf-8") as fh:
+            fh.write("84A 423세대 공급금액 882,000,000 시공 ○○건설")
+        facts = {"items": {k: {"skip": "공고 전"} for k in ESSENTIAL}, "types": [
+            {"type": "84A", "area_m2": 84.98, "units": 423, "price_max": 882000000, "source": "notice.txt",
+             "find": ["84A", "882,000,000"]}]}
+        assert facts_issues(facts, tmp) == []
+        facts["items"]["builder"] = {"value": "○○건설", "source": "notice.txt", "find": ["시공 ○○건설"]}
+        facts["items"]["parking"] = {"value": 924}
+        facts["items"]["heating"] = {"skip": " "}
+        del facts["items"]["school"]
+        facts["types"].append({"type": "59A", "area_m2": 59.9, "units": 100, "source": "notice.txt", "find": ["59A"]})
+        got = facts_issues(facts, tmp, {"scenes": [{"id": "s1", "say": "주차는 924대입니다."},
+                                                   {"id": "s2", "say": "84A는 423세대입니다.", "facts": ["84A"]}]})
+        want = ["missing: school", "heating (난방 방식): skip needs a reason", "parking: value 924 has no source",
+                "type 59A: price_max", "type 59A: '59A' is not in notice.txt", "scene s1: says a number"]
+        assert all(any(i.startswith(w) for i in got) for w in want) and len(got) == len(want), got
 
 
 def main():
@@ -377,15 +557,38 @@ def main():
     t.add_argument("src")
     t.add_argument("dst")
     t.add_argument("--say", required=True)
+    f.add_argument("--no-claims-check", action="store_true",
+                   help="write the clock even when minutes or metres lack a claim (an old film; never a new one)")
     lv = sub.add_parser("level", help="print the ffmpeg filter for a fixed-gain voice level")
     lv.add_argument("wav")
     lv.add_argument("--target", type=float, default=VOICE_LUFS)
+    cl = sub.add_parser("claims", help="refuse minutes, hours, km, metres and stop counts that carry no claim")
+    cl.add_argument("script")
+    fa = sub.add_parser("facts", help="buyer-essential items missing, values without a source, numbers said without basis")
+    fa.add_argument("facts")
+    fa.add_argument("--script", help="also check the script's lines against the facts and claims")
     ap.add_argument("--selftest", action="store_true")
     a = ap.parse_args()
     if a.selftest or a.cmd is None and sys.argv[1:] == ["selftest"]:
         return selftest()
+    if a.cmd in ("claims", "facts"):
+        script = json.load(open(a.script, encoding="utf-8")) if getattr(a, "script", None) else None
+        if a.cmd == "claims":
+            issues = claim_issues(script)
+        else:
+            issues = facts_issues(json.load(open(a.facts, encoding="utf-8")), os.path.dirname(os.path.abspath(a.facts)), script)
+            if script is not None:
+                issues += claim_issues(script)
+        for i in issues:
+            print(" -", i)
+        print(f"{a.cmd}: {len(issues)} to fix" if issues else f"{a.cmd}: ok")
+        sys.exit(1 if issues else 0)
     if a.cmd == "frames":
         script = json.load(open(a.script, encoding="utf-8"))
+        issues = [] if a.no_claims_check else claim_issues(script)
+        if issues:
+            raise SystemExit("minutes and metres without a claim (clock.py claims lists them; --no-claims-check for an "
+                             "old film):\n - " + "\n - ".join(issues))
         reading = json.load(open(a.reading, encoding="utf-8")) if a.reading else {}
         clock = Clock(script, a.voice, a.tidy or os.path.join(os.path.dirname(os.path.abspath(a.out)), "tidy"), reading, a.fps, a.gap, a.rest,
                       lead=a.lead, tail=a.tail, pause=a.pause, stop=a.stop)

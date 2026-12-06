@@ -27,6 +27,17 @@ were set aside.
   thickness and the window sat 10 cm too deep.
 - Where a window's height is a guess (the plan shows position and width only), say "estimate" in the plan file and in
   the report.
+- **The sale documents become `facts.json` before a line is written.** A buyer looks for the same things on every
+  builder's sale page (사업개요, 단지·동호 배치, 기본제공품목, 평형, 분양일정, 공급안내, 계약 안내; benchmark of 15
+  presale films and one sale site, 2026-12-06), and a film that skipped them gave the furniture's colours instead.
+  `tools/clock.py facts facts.json --script film/script.json` lists every buyer-essential item (`clock.ESSENTIAL`:
+  시행·시공사, 대지면적·용적률, 세대·동·층, 타입별 전용·세대수·분양가, 계약금·중도금·잔금, 중도금 대출 조건, 발코니
+  확장비, 유상 옵션, 기본 제공 품목, 주차 대수, 배정 예정 초등학교, 난방·구조, 청약 일정, 자격·거주 요건, 전매·
+  재당첨·실거주, 입주 예정, 커뮤니티, 역까지) that has neither a value with its source nor a `skip` with a reason, every
+  value without a source, every `find` string its local source does not contain, unit types without their numbers, and
+  every line that says a number with no `basis`, `facts` or `claims`. Exit 1 until it is clean. The info cards
+  (`tools/infocard.py`: the type table, 시행·시공 line, section band, recap) read only this file, and refuse a number a
+  row's facts do not hold and selling words ("프리미엄", "탁월", "1위" …).
 
 ## 2. The construction film follows the real order
 
@@ -111,6 +122,16 @@ stack up. Around it:
   the track was then picked without the person's audition and laid under the finished picture without re-encoding it.
   Pick the track (audition, the person's choice) while the preview is reviewed, and let the 1080p assembly stop when
   the script names none.
+- **Minutes and metres carry their basis.** 'N분' is the number viewers doubt most, and the builders' own ads hedge
+  it in a footnote ("※네이버지도 경로 검색 기준", "GTX-C노선(국토부 '18.12 보도자료) 참조"); independent channels
+  say "서울역까지 10분" for a line not yet open with no source at all. Every minute, hour, km, metre or stop count in a
+  line (`say`, `top`, `label`, `caption`) is a claim: `{"text", "mode" (도보/차/철도/버스/셔틀/직선/자전거), "from", "to",
+  "value", "source", "date", "planned": {"target_year", "by"}}` in `script["claims"]` by id, named by the line's
+  `"claims"`. `tools/clock.py claims script.json` lists every phrase no claim covers, and `clock.py frames` refuses
+  to write the clock until there are none (`--no-claims-check` only for a film made before the rule). On screen the
+  claim's footnote is drawn small at the right above the captions (`tools/overlay.py`, `claim_note`): route, source,
+  date, and for a planned line "예정: <who> 발표, <year>년 개통 목표". Walking times come from the route guide's
+  measured walk and kakaomap's `get_route` (references/route-guide.md), never from an ad.
 
 ## 5. The long render
 
@@ -164,6 +185,11 @@ stack up. Around it:
   꾸몄습니다", no "가구와 꾸밈은 예시입니다", no "롯데캐슬 공식 공사 현황 사진에도". Say the fact ("비탈에는 낙석
   방지망과 물길을 냅니다"); the sources stay in the script's `basis` and the description. A unit is named once as
   "<type> 예시" (narration and top label) and then described by what is in it.
+  No standing "3D 예상도" corner label either (decided 2026-12-06): the builders' 3D films run a small disclaimer on
+  every frame, but the notice here is said once, as the last sentence, with one screen and the description; source
+  footnotes for claims are not notices and stay. YouTube's altered or synthetic content disclosure is for
+  photorealistic AI-generated footage (people, places or events that look real); these films are 3D renders of
+  documents, so it is not ticked, unless a film adds generated photoreal footage.
 - **Moving or dropping a line need not mean a new render.** Each clip is cut from its rendered film in script order, so
   when an opening line goes, the next line of the same film takes `"start": <frames to skip>` and the frames already
   rendered stay usable; the render job counts a clip's length as its first `start` plus its lines, the way the
@@ -203,6 +229,22 @@ stack up. Around it:
   `thumbnails.set` works with it. Give a Short its publish time in the upload itself (`publish_at`): an
   upload-only token cannot schedule a video afterwards, which then has to be done by hand in YouTube Studio. Link each
   Short's "related video" to the film only after the film is public (the picker lists public videos only).
+- **Four hooks that held viewers in other people's presale videos, each only when a fact carries it** (benchmark,
+  2026-12-06; views per subscriber, because the builders' own view counts follow their ad spend):
+  - the number that does not fit: "17억대 분양가 … 대장 아파트 실거래가는 16억 5천 … 그런데 저렴하다는 말이 나온다"
+    (실거주부동산, 9.4만 views, 1.0x subscribers). Only with the real-sale price and its source in `facts.json`.
+  - who may apply: "수도권 전 지역 청약 가능?", answered by the sale notice.
+  - the home first: "84A타입 내부공개", a walk through the rooms with the price, the commute and the loan terms as
+    big captions (모델하우스 전체관람가, 12x its subscribers in views, the best of the set).
+  - a resident's day: the service or the walk the film shows (section 7, the hook rooms; the route guide's exit to
+    gate walk).
+  The title takes the same hook after the complex name and 청약. Films that opened on a legal notice, a white logo or
+  a greeting drew the fewest views per subscriber of the set.
+- **What not to copy from those videos**: a minute or a distance with no basis ("역까지 5분"), or a time on a line that
+  is not open yet; superlatives, awards, "프리미엄", "투자 가치", 시세 차익 talk (infocard refuses them); a legal
+  notice, a builder's logo or a greeting as the opening; brand logos and the builder's CI; a phone number or "지금
+  상담 예약" call to action; screen captures of Naver/Kakao maps or road view (draw the map with locmap.py from OSM);
+  photoreal AI lifestyle scenes; long stretches of a presenter or a captured price table (one card per fact instead).
 
 ## 7. What the person sent back after the 270p preview (third presale film, 2026-12-04)
 
@@ -243,7 +285,9 @@ stack up. Around it:
   re-export in its LICENCE.md); code and the A/B/C sheets are in `D:/tmp/mixamo-test` (`mixamo_retarget.py`, built on
   the Gwangju `houses/community/community_people.py`). Mixamo has no eating motion. Free props for these rooms
   (cafeteria table and chair, task chair, clamp lamp, books, golf iron and ball) are in `~/.blueprint/blendkit`, each
-  with its licence; the book covers carry readable titles.
+  with its licence; the book covers carry readable titles, so use the `_notext.blend` beside each. For a station,
+  street or bus scene use the Korean transit kit in `~/.blueprint/kit` and the metro-car interior in
+  `~/.blueprint/sketchfab/korean_subway_interior` (glass windows: the scene supplies what is outside).
 - **A garden is planted, not a lawn with one pergola.** The person called the first garden "성의없다". At eye height:
   a curving paver path with edging, layered beds (ground cover, flowering shrubs, grasses, feature trees of several
   species from the park library), benches, bollard lights, a pergola plaza, a dry stream, a play corner in the back,
@@ -263,12 +307,26 @@ stack up. Around it:
   model at once (mean luminance 96 -> 154 in one step). Only geometry is assembled; lights and cameras never are, and
   the selftest refuses a scheduled light. Measure the mean luminance of the frames of an assembly before showing it:
   it should only drift as the floors and furniture come in.
+- **집 안 문장은 꾸밈보다 품목(기본/유상)과 치수.** The builders' unit films tag what a buyer pays for on the object
+  itself ("유상 3연동 중문", "기본 제공 품목 시스템에어컨", "발코니 확장 무상"), and keep a floor-plan minimap with a
+  pin in a corner for the whole walk (푸르지오 84㎡B unit film, 2:02). "월넛 가구와 머스터드색 의자로 따뜻한 느낌" tells
+  the buyer nothing they can buy: the furniture is an example. So a room's line says what comes with the home, what is
+  a paid option, and a size where it helps ("안방 붙박이장은 기본, 시스템에어컨은 유상 옵션입니다"), from the notice's
+  기본제공품목 and 유상옵션 tables in `facts.json` (`included_items`, `paid_options`). On screen: an item anchor on the
+  object (`overlay.Recorder`, `"kind": "item", "badge": "기본"|"유상"`) and the minimap (`"minimap"` in the compose
+  spec: a `rooms.json` of room rectangles or polygons read off the plan, in plan metres, with the builder's
+  `walls.json`; the camera goes to plan metres as the builders' `P(x, y) = (x - cx, cy - y)` does, the pin shows where
+  it stands, a wedge where it looks, and the room's name under the map). Furniture gets no badge.
 - **A route on an aerial shot is red, above the trees, and something follows it.** A pale blue ribbon 1.2 m over the
   ground disappeared under the canopy at 1.5 km. Draw it red (emission ~1.4 so it stays red, not pink, after the view
-  transform), 20+ m above the ground and 20 m wide, with a map pin riding its head; put the station's name over the
-  station in 3D letters (Malgun Gothic Bold, 70 m tall at 2 km); pin and name the moving vehicle ("셔틀버스", "경강선")
-  in the follow shots, and put the station name on its glass front, not over the roof, when the camera is close. Add
-  each name to the shot's on-screen check and the pins to the occlusion check's ignore list.
+  transform), 20+ m above the ground and 20 m wide, with a map pin riding its head. Names are 2D tags, not 3D letters
+  (changed 2026-12-06: the 3D station name in Malgun Gothic broke both the no-text-in-3D rule and the font rule): the
+  scene records an anchor on the station, the moving vehicle ("셔틀버스", "경강선") and the gate with
+  `overlay.Recorder` (Blender's own `world_to_camera_view` and one ray cast each, so a name hidden behind a tower fades
+  out), and `tools/overlay.py compose` draws each as a tag with a leader line in the film's fonts, outside the caption
+  band. Add the ribbon and pins to the recorder's `ignore`. A wider view of lines, stations and schools is the 2D
+  location map (`tools/locmap.py`: OSM through route.py's cached fetch, line colours, planned lines dashed with their
+  source, a circular inset on the complex, the route drawing itself, the OSM attribution on every frame).
 - **Numbers the voice must say the Korean way are written that way.** "4정거장" was read as 사정거장; the narration
   says "네 정거장, 여덟 정거장, 두 정거장" while the top caption keeps digits. A word the voice softens is respelt as
   said in the assembler's reading table only (`"깎은": "까끈"`), so the caption keeps the spelling.
