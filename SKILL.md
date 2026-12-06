@@ -180,8 +180,10 @@ Things learnt building the transit kit (bus, EMU, street; 2026-12-06):
   or only at a door's end positions, missed a door that hit the mirror from 3.75% open.
 - Street furniture follows the 교통약자 이동편의시설 설치·관리 매뉴얼 and 교통약자법 시행규칙 별표1 (sources and
   pages in `kit/check/tactile_refs/`): handrails 0.85/0.65 m over every nosing, 32-38 mm, 0.3 m level ends; KS F
-  4561 tactile blocks (36 dots, 6±1 mm) laid by `korean_street.tactile_field` 0.3 m before stairs and escalators;
-  an escalator appended into a scene of another fps needs `retime(root, scene_fps)`.
+  4561 tactile blocks (36 dots, 6±1 mm) laid by `korean_street.tactile_field` 0.3 m before stairs and escalators.
+  Lay only what the guideline requires (warning rows at stairs, escalators, crossings and the guiding line between
+  them): a first pass that paved 20.2 m² looked wrong to the person and was cut to 9.0 m², and the yellow is a
+  muted safety yellow, not saturated and not brownish. An escalator appended into a scene of another fps needs `retime(root, scene_fps)`.
 
 ## Building a new house
 

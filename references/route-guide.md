@@ -136,6 +136,13 @@ into a film, never committed and never uploaded, which is also why they need no 
 
 ## What the code decides, and why
 
+- **Where the effort goes** (user decisions, 2026-12-06):
+  - Buildings and landmarks come before cars and small furniture. The viewer finds the way by recognising buildings,
+    so storeys, roof shapes, facade colours, shopfront bays and their signs are built first, starting with the
+    buildings at each turn and decision point. Cars are background: a few, and none that hide a facade.
+  - A test route that will not become a film stops at verification of a few opening checkpoints: `--check`,
+    `--dry`/preflight and 3 stills or so. Full checkpoint-by-checkpoint matching is for a real job. Write what was
+    left out into "Not built yet" instead of polishing it.
 - **Projection:** east/north metres on the WGS84 tangent plane at the start (exact ECEF to ENU). Plane distances fall
   short of ground distances by about d³/6R², under 1 mm within 5 km. The ground is flat unless the job has NGII
   contour sheets and the scene runs with `--terrain`: neither OSM nor this VWorld key gives heights (see "Terrain").
@@ -159,7 +166,7 @@ into a film, never committed and never uploaded, which is also why they need no 
   module cannot be imported). The gate is a 문주 (`streetscape.build_gate`), built against the test route's road view:
   charcoal granite pylons either side of a 16 m opening, a 1.6 m beam at 7.6 m with a wood-tone soffit, a rust
   (corten) panel on the left pylon, a grey guard house with dark glass inside the portal on the right, two barrier
-  arms; no name, number or logo. Its way in is the checkpoint's observed `facing_deg` (compass), else the walk's last
+  arms; its name, gate number and building number come only from `signs.json` (see "Text in 3D"). Its way in is the checkpoint's observed `facing_deg` (compass), else the walk's last
   direction. Trees are the park library's zelkova LOD every 9 m beside the walk, never coded trees, and none beside
   the village's narrow roads (`streetscape.VILLAGE`), which have none in the road view.
 - **Buildings: VWorld first, OSM where VWorld has none.** A VWorld footprint replaces every OSM one it overlaps
