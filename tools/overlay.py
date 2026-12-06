@@ -38,7 +38,8 @@ spec.json for compose (paths relative to the spec):
      "footnotes": [{"claim": "walk_exit2", "frames": [1, 240]}, {"text": "...", "frames": [241, 400]}],
      "script": "film/script.json",                       # where claim ids are looked up (script["claims"])
      "minimap": {"plan": "houses/unit84e/plan.json", "rooms": "houses/unit84e/rooms.json"},
-     "safe_bottom": 0.2}                                  # the burned-in caption band, kept clear of tags
+     "safe_bottom": 0.2,                                  # the burned-in caption band, kept clear of tags
+     "max_depth_m": 60}                                   # optional: no tags for points farther than this
 Fonts: the film's open-licence fonts (SKILL.md: each film picks them and carries them in assets/fonts), else the
 FILM_FONT_CAPTION / FILM_FONT_BOLD environment variables as the film's other builders read them. A font from the
 Windows font folder is refused (licensed to one machine; the third presale film's lesson).
@@ -334,9 +335,10 @@ def _rgba(c, a):
     return (*c, int(round(255 * a)))
 
 
-def tag_boxes(items, size, fonts, safe_bottom=0.2):
+def tag_boxes(items, size, fonts, safe_bottom=0.2, keep_out=()):
     """Where each tag's box goes: above its point with a leader, flipped left near the right edge, pushed up when it
-    would overlap an earlier box or the caption band. items: [{"xy", "label", "badge"}] -> list of (x0, y0, x1, y1)."""
+    would overlap an earlier box or the caption band, and moved right of (else below) a `keep_out` box such as the
+    counter panel. items: [{"xy", "label", "badge"}] -> list of (x0, y0, x1, y1)."""
     from PIL import Image, ImageDraw
     w, h = size
     d = ImageDraw.Draw(Image.new("RGB", (8, 8)))
@@ -364,6 +366,12 @@ def tag_boxes(items, size, fonts, safe_bottom=0.2):
                     moved = True
         if y0 < pad:
             y0, y1 = pad, pad + bh
+        for k in keep_out:   # the counter panel: step right of it, or below it when the frame is too narrow
+            if x0 < k[2] + gap and k[0] - gap < x0 + bw and y0 < k[3] + gap and k[1] - gap < y1:
+                if k[2] + gap + bw <= w - pad:
+                    x0 = k[2] + gap
+                else:
+                    y0, y1 = k[3] + gap, k[3] + gap + bh
         it["box"] = (x0, y0, x0 + bw, y1)
         boxes.append(it["box"])
     return items
@@ -410,7 +418,28 @@ def draw_footnotes(layer, texts, fonts, safe_bottom=0.2):
     w, h = layer.size
     f = fonts.get(max(9, h * 0.017))
     y = h * (1 - safe_bottom) - h * 0.012
-    for t in reversed(texts):
+    room = w - 2 * h * 0.03
+    lines = []
+    for t in texts:   # a note wider than the frame wraps at its " · " joints (then anywhere), never off the edge
+        parts, cur = t.split(" · "), ""
+        for i, p in enumerate(parts):
+            cand = p if not cur else cur + " · " + p
+            if d.textlength(cand, font=f) <= room or not cur:
+                cur = cand
+            else:
+                lines.append(cur)
+                cur = "  " + p
+            while d.textlength(cur, font=f) > room and len(cur) > 1:
+                k = len(cur)
+                while k > 1 and d.textlength(cur[:k], font=f) > room:
+                    k -= 1
+                sp = cur.rfind(" ", 0, k)
+                if sp > len(cur[:k]) // 3:   # break at a space rather than inside a word
+                    k = sp
+                lines.append(cur[:k])
+                cur = "  " + cur[k:]
+        lines.append(cur)
+    for t in reversed(lines):
         d.text((w - h * 0.03, y), t, font=f, fill=(255, 255, 255, 235), anchor="rs", stroke_width=max(1, int(h / 540)),
                stroke_fill=(0, 0, 0, 200))
         y -= f.size * 1.35
@@ -432,14 +461,23 @@ def counter_text(rec, first, mode):
     return f"남은 거리 {rec['left_m']:.0f} m", f"도보 약 {max(1, math.ceil(rec['left_min']))}분"
 
 
-def draw_counter(layer, rec, first, mode, fonts):
-    """Top-left panel of a route film: distance and minutes (left or walked), and the next turn."""
+def counter_box(size, rec, first, mode, fonts):
+    """The counter panel's rectangle (what draw_counter fills), for tags to keep clear of."""
+    from PIL import Image
+    layer = Image.new("RGBA", (int(size[0]), int(size[1])))
+    return draw_counter(layer, rec, first, mode, fonts, measure_only=True)
+
+
+def draw_counter(layer, rec, first, mode, fonts, measure_only=False):
+    """Top-left panel of a route film: distance and minutes (left or walked), and the next turn. Returns its box."""
     from PIL import ImageDraw
     d = ImageDraw.Draw(layer)
     w, h = layer.size
     big, small = fonts.get(h * 0.04, True), fonts.get(h * 0.026)
     l1, l2 = counter_text(rec, first, mode)
     turn = rec.get("next_turn")
+    if turn:   # route.py writes "왼쪽"/"오른쪽"; older overlay files say "left"/"right"
+        turn = {**turn, "direction": {"왼쪽": "left", "오른쪽": "right"}.get(turn["direction"], turn["direction"])}
     l3 = None
     if turn and turn["in_m"] <= 60:
         l3 = f"{turn['in_m']:.0f} m 앞 {'왼쪽' if turn['direction'] == 'left' else '오른쪽'}"
@@ -448,6 +486,8 @@ def draw_counter(layer, rec, first, mode, fonts):
              d.textlength(l3, font=small) + small.size * 1.4 if l3 else 0) + 2 * pad
     bh = big.size + small.size * (2.5 if l3 else 1.2) + 2 * pad
     x0, y0 = h * 0.03, h * 0.03
+    if measure_only:
+        return (x0, y0, x0 + bw, y0 + bh)
     d.rounded_rectangle((x0, y0, x0 + bw, y0 + bh), radius=pad, fill=(*NAVY, 215))
     d.text((x0 + pad, y0 + pad), l1, font=big, fill=(255, 255, 255, 255))
     d.text((x0 + pad, y0 + pad + big.size * 1.15), l2, font=small, fill=(210, 222, 240, 255))
@@ -455,6 +495,7 @@ def draw_counter(layer, rec, first, mode, fonts):
         yy = y0 + pad + big.size * 1.15 + small.size * 1.3
         _arrow(d, x0 + pad + small.size * 0.5, yy + small.size * 0.55, small.size, turn["direction"], (255, 80, 70, 255))
         d.text((x0 + pad + small.size * 1.4, yy), l3, font=small, fill=(255, 255, 255, 255))
+    return (x0, y0, x0 + bw, y0 + bh)
 
 
 def plan_image(rooms, size_px=600, walls=None, fonts=None, margin=0.4):
@@ -528,6 +569,10 @@ def build_layer(size, n, ctx):
     layer = Image.new("RGBA", size, (0, 0, 0, 0))
     fonts, safe = ctx["fonts"], ctx["safe_bottom"]
     an = ctx.get("anchors")
+    cnt = ctx.get("counter")
+    keep_out = []
+    if cnt and cnt["rows"]:
+        keep_out.append(counter_box(size, cnt["rows"][min(n, len(cnt["rows"])) - 1], cnt["rows"][0], cnt["mode"], fonts))
     if an:
         row = an["rows"].get(n)
         sx, sy = size[0] / an["res"][0], size[1] / an["res"][1]
@@ -542,7 +587,7 @@ def build_layer(size, n, ctx):
             items.append({"xy": (p["xy"][0] * sx, p["xy"][1] * sy), "label": ctx["labels"].get(aid, meta["label"]),
                           "kind": meta.get("kind"), "badge": meta.get("badge"), "alpha": alpha})
         if items:
-            draw_tags(layer, tag_boxes(items, size, fonts, safe), fonts)
+            draw_tags(layer, tag_boxes(items, size, fonts, safe, keep_out), fonts)
     mm = ctx.get("minimap")
     if mm and an and an["rows"].get(n):
         row = an["rows"][n]
@@ -550,7 +595,6 @@ def build_layer(size, n, ctx):
         f2 = world_to_plan((row["cam"][0] + row["fwd"][0], row["cam"][1] + row["fwd"][1]), mm["center"], mm.get("affine"))
         heading = math.atan2(f2[1] - pin[1], f2[0] - pin[0]) if math.hypot(row["fwd"][0], row["fwd"][1]) > 0.05 else None
         draw_minimap(layer, mm["img"], mm["t"], pin, heading, room_at(pin, mm["rooms"]), fonts)
-    cnt = ctx.get("counter")
     if cnt:
         rows = cnt["rows"]
         if rows:
@@ -572,7 +616,9 @@ def context(spec, base, allow_default_font=False):
         a = _load(rel(spec["anchors"]))
         rows = {r["f"]: r for r in a["per_frame"]}
         n = max(rows) if rows else 0
-        alpha = {aid: fades([bool(rows.get(f) and rows[f]["a"].get(aid, {}).get("in") and not rows[f]["a"][aid]["occ"])
+        far = spec.get("max_depth_m")   # tags of points farther than this fade out (a route's far corners clutter)
+        alpha = {aid: fades([bool(rows.get(f) and rows[f]["a"].get(aid, {}).get("in") and not rows[f]["a"][aid]["occ"]
+                                  and (far is None or rows[f]["a"][aid]["z"] <= far))
                              for f in range(1, n + 1)]) for aid in a["anchors"]}
         ctx["anchors"] = {"res": a["res"], "meta": a["anchors"], "rows": rows, "alpha": alpha}
     if spec.get("counter"):
@@ -716,7 +762,18 @@ def selftest():
     rec = {"left_m": 320.0, "left_min": 4.1, "next_turn": {"direction": "right", "in_m": 40.0}}
     assert counter_text(rec, {"left_m": 549.0, "left_min": 7.0}, "left")[1] == "도보 약 5분"
     assert counter_text(rec, {"left_m": 549.0, "left_min": 7.0}, "elapsed") == ("걸은 거리 229 m", "도보 2분 54초")
-    draw_counter(layer, rec, rec, "left", fonts)
+    panel = draw_counter(layer, rec, rec, "left", fonts)
+    assert panel == counter_box(size, rec, rec, "left", fonts)
+    # a tag whose point is under the counter panel steps right of it
+    t = tag_boxes([{"xy": (panel[0] + 5, panel[3] + 10), "label": "역"}], size, fonts, 0.2, [panel])[0]["box"]
+    assert t[0] >= panel[2] or t[1] >= panel[3], (t, panel)
+    # a footnote wider than an upright frame wraps instead of running off its left edge
+    narrow = Image.new("RGBA", (270, 480), (0, 0, 0, 0))
+    draw_footnotes(narrow, ["※ 도보 출발지 이름이 아주 긴 출구→도착지 이름이 아주 긴 정문 · 카카오맵 길찾기(도보) 기준 · 2026-12-06"],
+                   fonts, 0.2)
+    assert not any(narrow.getpixel((x, y))[3] for x in range(0, 3) for y in range(0, 480))
+    rows_used = {y for y in range(480) if any(narrow.getpixel((x, y))[3] for x in range(0, 270, 2))}
+    assert max(rows_used) - min(rows_used) > 14, "expected more than one line"
     assert layer.getpixel((int(540 * 0.03) + 3, int(540 * 0.03) + 30))[3] > 150
     plan, t = plan_image(rooms, 300, [{"x0": 4.9, "y0": 0, "x1": 5.1, "y1": 3}], fonts)
     assert plan.getpixel(tuple(map(int, t((5.0, 1.5)))))[:3] == (40, 46, 58)             # the wall

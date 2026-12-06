@@ -43,6 +43,12 @@ Assets a person supplied for an earlier film are kept beside them and are looked
 furniture in `~/.blueprint/soft`, park trees in `~/.blueprint/park-library`. **Before modelling or downloading a
 thing, look there and in `references/` for one already made**: the town's cars were coded twice and then fetched as a
 toy-like kit while a licensed pack retouched for an earlier film sat on disk, and the person had to point it out.
+Free licence-checked models downloaded for the community films sit in `~/.blueprint/blendkit`, `fab`, `sketchfab`,
+`cgtrader` and motion clips in `~/.blueprint/mixamo`; each folder's `LICENCE.md` lists every asset with its licence,
+credit line, imported size and caveats (which have readable text and use the `_notext.blend` beside them, which are
+low-poly dioramas, which need a background behind their glass). Korean transit is code-built in `~/.blueprint/kit`
+(city bus, metro EMU, subway exit/escalator/bus shelters with tactile paving) by `tools/korean_*.py`, each checked
+against real photos and the legal dimensions listed in `kit/check/refs*.md`.
 
 ## The three houses inside
 
@@ -122,7 +128,10 @@ Things learnt on them:
   trees are Poly Haven scans (one mesh per species, every tree an object sharing it, leaf alpha kept in front of the
   haze); the cars are the person's retouched pack when it is on disk, else the kit (a real silhouette but toy
   proportions: stretched to a car's length with the wheels kept round, repainted white, silver, grey and black).
-  A vehicle there is no asset for is left out: the coded buses and vans were removed, not improved.
+  A vehicle there is no asset for is left out: the coded buses and vans were removed, not improved. The exception is
+  a vehicle built against photos until it passes up close: the Korean city bus and metro EMU in `~/.blueprint/kit`
+  took four review rounds each (photo comparison sheets side by side, a cross-review by the other model, a 1% sweep
+  of every moving part for collisions) and are fine to use; a quick coded box still is not.
 - Shared meshes are counted once in the face budget; what costs memory is the number of different meshes.
 - A room without a window is black until it gets its own downlights (bathrooms, dressing room, laundry, hall).
 - A door leaf that stops at the opening's edge leaks a line of light at each jamb: run it 4 cm into the walls.
@@ -149,6 +158,30 @@ another or hangs in a corner of the frame in the next. Things learnt on the apar
   sofa with softkit and model the chair (the apartment's `chair`: round legs, a seat frame, a spindle back that leans).
 - A preview is cheap, so make one before judging motion: the 8 s interior walk at `--res 480x270 --samples 6 --step 3`
   took 2 min 22 s on the RTX 5050 (78 frames, 1.7 s each, scene build included), the whole 24.6 s film about 8 min.
+
+Things learnt building the transit kit (bus, EMU, street; 2026-12-06):
+- Check a built thing against real photos, not memory, side by side on one sheet. The person caught yellow grab poles
+  in a metro car (they are stainless), straps on one side only and pink/blue alternating seats (a bench is all
+  teal-blue, pink is one pregnant-woman seat at its end); a city bus's poles are green-coated, not stainless.
+- A sign or lamp is a box lit on its outer face only, with an opaque housing behind it: a single emissive plane also
+  glows into the cabin. Wind every outward part (lamps, glass, plates) so its normal points out of the vehicle; the
+  kerb side is where mirrored code gets this wrong.
+- A red lamp brighter than about 1.2 emission turns pink under Khronos Neutral; separate tail, brake and indicators
+  and leave brake and indicators off by default, so a daytime still does not look like a braking bus.
+- Moving parts are driven from root custom properties with simple-expression drivers, so an appended kit still opens
+  its doors and switches its lights with Python auto-exec off; keyframe the root property, not the part.
+- Textures on moving parts read baked rest-position coordinates, never world or root object space (`lookkit.wear`
+  is world space: not on a vehicle); otherwise the grime swims when a door slides.
+- Find nodes by type, never by name: a Korean-locale Blender names a new World node "배경", and a script looking for
+  "Background" rendered every check still with a black sky behind the windows.
+- OCR (`kordoc --ocr`) a crop of the sign or panel, not the whole still: on a whole still window-frame corners read
+  as digits.
+- Self-checks run in the root's own space and restore the pose they found; a check that only passes at the origin,
+  or only at a door's end positions, missed a door that hit the mirror from 3.75% open.
+- Street furniture follows the 교통약자 이동편의시설 설치·관리 매뉴얼 and 교통약자법 시행규칙 별표1 (sources and
+  pages in `kit/check/tactile_refs/`): handrails 0.85/0.65 m over every nosing, 32-38 mm, 0.3 m level ends; KS F
+  4561 tactile blocks (36 dots, 6±1 mm) laid by `korean_street.tactile_field` 0.3 m before stairs and escalators;
+  an escalator appended into a scene of another fps needs `retime(root, scene_fps)`.
 
 ## Building a new house
 
@@ -345,6 +378,20 @@ asset, the Blender ones run with `blender -b --factory-startup --python-exit-cod
   JSON (a plan's own furniture rectangles work as they are).
 - `carkit.py` (Blender): a licensed car pack retouched into `cars.blend` (body colour from the object's colour, blank plates,
   a lit car); it refuses to run without the pack's licence file and writes the changes the description's credit must name.
+- `korean_bus.py`, `korean_emu.py`, `korean_street.py` (Blender): the Korean city bus (green/blue Gyeonggi liveries,
+  doors, steering, lights), the stainless metro EMU (4-8 cars, pocket doors, pantograph) and the street kit (subway
+  exit with stairs and a looping escalator, smart and ordinary bus shelters, tactile paving) into `~/.blueprint/kit`.
+  They share `kitparts.py` and check themselves with `--check` instead of `--selftest`; the API is in each docstring.
+- `overlay.py`: 2D place tags with leader lines on 3D points (a Blender-side `Recorder` writes screen positions and
+  occlusion per frame), the walking counter, source footnotes for every time/distance claim, a floor-plan minimap with
+  a pin and the room's name, and 기본/유상 item badges. Names never go into the 3D scene as text.
+- `infocard.py`: type table, developer/builder line, section band and a closing recap, all read from `facts.json`;
+  `check` rejects sales superlatives and numbers that differ from the facts.
+- `locmap.py`: a 2D location map from OpenStreetMap (line colours, stations, schools, parks, the complex, a circular
+  zoom inset, the route drawing itself; planned lines dashed with their source).
+- `clock.py claims` / `clock.py facts`: every "N분 / N km / N정거장" in a script needs a basis (mode, from, to, value,
+  source, date), and the buyer-essential facts list is complete or skipped with a reason; `frames` refuses unbased
+  claims (`--no-claims-check` to override). How they are used in a presale film: `references/apartment-complex.md`.
 - `clock.py`: the narration clock. Tidies the spoken takes, writes every scene's length in frames into one `frames.json`,
   and `check` refuses a clip whose frame count differs. Also reading overrides, caption wrapping and a fixed-gain voice level.
 - `music.py bed`: a quiet music bed under the voice (18 LU below it, one fixed gain), repeated on the beat with crossfades,
@@ -367,6 +414,22 @@ asset, the Blender ones run with `blender -b --factory-startup --python-exit-cod
 - `thumbnail.py <spec.json>`: the upload thumbnail from two frames (the pulled-out home in a red ring, the room it leads
   to), a 2-6 letter reaction and a small estimate tag, 1280x720 under 2 MB. The rule is in the reference's "Title and
   thumbnail".
+
+## A walking route guide
+
+A film of the walk from a subway exit to a complex's gate is a 3D re-creation of the street; street view (Kakao,
+Naver) is only looked at, to learn what stands at each checkpoint, and none of it goes into the film. Read
+[references/route-guide.md](references/route-guide.md) before starting. `tools/route.py` (plain Python) turns
+coordinates from the kakaomap MCP into `route.json`: the path from one cached OSRM foot request (or manual waypoints),
+the street from one cached Overpass request, building footprints with floor counts from VWorld's GIS건물통합정보 when
+a key file is given (`--vworld-env`; the key is never printed or cached), turns, crossings (underpasses marked), and
+checkpoints with street-view links and fields the agent fills after looking. `tools/route_scene.py` (Blender) builds
+the corridor with the street kit at the checkpoints and Korean street fronts on the walls facing the walk
+(`tools/facade.py`), walks a camera at eye height along it (whole, or round the checkpoints with cuts), writes the
+2D caption data, and `--check` measures that the walk clears everything and that no text is in the scene except shop
+signs: real sign lettering re-created by hand from the latest (2025) road view in an open-licence font, from the job's
+`signs.json`, tagged `shop_sign` (never road-view pixels; logos as plain shapes; the rule and its legal basis are in the
+route guide). Both have a `--selftest`.
 
 ## Rules that cost a day each to learn
 
