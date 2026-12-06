@@ -382,6 +382,159 @@ def plan_noise_barrier(route, walk, roads):
     return out
 
 
+# ------------------------------------------------------------------------------------------------ observed furniture
+# Street furniture OSM does not map, read off a road view by the agent: each item in a checkpoint's
+# observed.furniture, placed at the x, y the pano's bearing and distance give (its `source` says which pano, pan and
+# pixel). Kinds: bus_shelter (the kit's shelter, set back kerb_offset_m from the nearest carriageway), billboard,
+# pole (a signal and/or sign pole with an arm, boards and signal heads), hatched_island (the yellow hatched 안전지대
+# between two carriageways, with chain posts), planted_strip (a kerbed hedge bed along a carriageway), banner (a
+# plain-colour banner on the nearest hoarding), tree and no_trees (route_scene's street trees).
+def observed(route, kind):
+    """Every checkpoint's observed.furniture entries of one kind, each with its checkpoint id."""
+    out = []
+    for c in route["checkpoints"]:
+        for it in (c.get("observed") or {}).get("furniture") or []:
+            if it.get("kind") == kind:
+                out.append(dict(it, cp=c["id"]))
+    return out
+
+
+def clip_to_polygon(p, q, poly):
+    """The parts of segment p-q inside a polygon, as (start, end) pairs."""
+    hits = sorted(t for a, b in zip(poly, poly[1:] + poly[:1]) for t in [R._intersect(p, q, a, b)] if t is not None)
+    ts = [t for i, t in enumerate(hits) if i == 0 or t - hits[i - 1] > 1e-7]   # a vertex hit counts once, not twice
+    if R.point_in_polygon(p, poly):
+        ts = [0.0] + ts
+    if len(ts) % 2:
+        ts.append(1.0)
+    at = lambda t: (p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t)
+    return [(at(ts[i]), at(ts[i + 1])) for i in range(0, len(ts) - 1, 2) if ts[i + 1] - ts[i] > 1e-6]
+
+
+def plan_islands(route, step=1.0, hatch_pitch=1.5):
+    """Hatched islands {cp, outline, a_edge, b_edge, posts, hatch}: the gore between two carriageways ("between":
+    [way a, way b]) along way a wherever their kerbs are 0.3 to max_gap_m (10) apart (the longest such stretch);
+    chain posts every post_pitch_m (2.5) 0.3 m inside way a's kerb ("posts_on": "b" for the other); yellow hatching
+    at 45 degrees every 1.5 m as (start, end) segments."""
+    roads = {str(r["id"]): r for r in route["osm"]["roads"]}
+    out = []
+    for it in observed(route, "hatched_island"):
+        a, b = (roads.get(str(w)) for w in it["between"])
+        if a is None or b is None:
+            continue
+        ha, hb = a["width_m"] / 2, b["width_m"] / 2
+        bl = [tuple(p) for p in b["line"]]
+        runs, cur = [], []
+        for p in R.resample([tuple(p) for p in a["line"]], step):
+            (d, t, _), q1, q2 = min(((R.seg_point(p, q1, q2), q1, q2) for q1, q2 in zip(bl, bl[1:])), key=lambda e: e[0][0])
+            foot = (q1[0] + t * (q2[0] - q1[0]), q1[1] + t * (q2[1] - q1[1]))
+            end = (q1 == bl[0] and t < 1e-6) or (q2 == bl[-1] and t > 1 - 1e-6)   # beyond way b: no gore there
+            if not end and 0.3 < d - ha - hb < float(it.get("max_gap_m", 10.0)):
+                u = ((foot[0] - p[0]) / d, (foot[1] - p[1]) / d)
+                cur.append(((p[0] + u[0] * ha, p[1] + u[1] * ha), (foot[0] - u[0] * hb, foot[1] - u[1] * hb)))
+            else:
+                if len(cur) >= 3:
+                    runs.append(cur)
+                cur = []
+        if len(cur) >= 3:
+            runs.append(cur)
+        if not runs:
+            continue
+        run = max(runs, key=len)
+        ea, eb = [x for x, _ in run], [y for _, y in run]
+        outline = ea + eb[::-1]
+        k = max(1, int(round(float(it.get("post_pitch_m", 2.5)) / step)))
+        on_b = it.get("posts_on") == "b"
+        posts = []
+        for i in range(0, len(run), k):
+            pa, pb = run[i]
+            u = _unit((pb[0] - pa[0], pb[1] - pa[1]))
+            posts.append((pb[0] - u[0] * 0.3, pb[1] - u[1] * 0.3) if on_b else (pa[0] + u[0] * 0.3, pa[1] + u[1] * 0.3))
+        da = _unit((ea[-1][0] - ea[0][0], ea[-1][1] - ea[0][1]))
+        c45, s45 = math.cos(math.radians(45)), math.sin(math.radians(45))
+        sd = (da[0] * c45 - da[1] * s45, da[0] * s45 + da[1] * c45)
+        if sum((eb[len(eb) // 2][j] - ea[len(ea) // 2][j]) * (-da[1], da[0])[j] for j in (0, 1)) < 0:
+            sd = (da[0] * c45 + da[1] * s45, -da[0] * s45 + da[1] * c45)   # lean the stripes toward way b
+        span = float(it.get("max_gap_m", 10.0)) * 2
+        length = R.cumulative(ea)[-1]
+        hatch = []
+        s = -span
+        while s < length + span:
+            o = (ea[0][0] + da[0] * s - sd[0], ea[0][1] + da[1] * s - sd[1])
+            hatch += clip_to_polygon(o, (o[0] + sd[0] * (span + 2), o[1] + sd[1] * (span + 2)), outline)
+            s += hatch_pitch
+        out.append({"cp": it["cp"], "between": it["between"], "outline": outline, "a_edge": ea, "b_edge": eb,
+                    "posts": posts, "chain": bool(it.get("chain", True)), "hatch": hatch})
+    return out
+
+
+def plan_planted_strips(route, step=1.0):
+    """Planted strips {cp, line, width}: a hedge bed along way ("way") on its side_deg side, offset_m past the kerb
+    (0.3), width_m wide (2.0), trim_m short of the way's ends (6), cut where it would come within 1.5 m of the walk."""
+    roads = {str(r["id"]): r for r in route["osm"]["roads"]}
+    walk = [tuple(p) for p in route["walk"]]
+    out = []
+    for it in observed(route, "planted_strip"):
+        r = roads.get(str(it["way"]))
+        if r is None:
+            continue
+        line = R.resample([tuple(p) for p in r["line"]], step)
+        trim = int(round(float(it.get("trim_m", 6.0)) / step))
+        line = line[trim:len(line) - trim]
+        if len(line) < 3:
+            continue
+        width = float(it.get("width_m", 2.0))
+        f = math.radians(it["side_deg"])
+        dirs = _dirs(line)
+        mid = len(line) // 2
+        sgn = 1 if (-dirs[mid][1] * math.sin(f) + dirs[mid][0] * math.cos(f)) > 0 else -1
+        centre = offset_line(line, sgn * (r["width_m"] / 2 + float(it.get("offset_m", 0.3)) + width / 2))
+        runs, cur = [], []
+        for q in centre:
+            if walk_distance(q, walk) > width / 2 + 1.5:
+                cur.append(q)
+            else:
+                if len(cur) >= 3:
+                    runs.append(cur)
+                cur = []
+        if len(cur) >= 3:
+            runs.append(cur)
+        out += [{"cp": it["cp"], "line": run, "width": width} for run in runs]
+    return out
+
+
+def place_shelter(it, roads):
+    """(location, yaw) of an observed bus shelter: at the observed point, or kerb_offset_m from the nearest
+    carriageway's kerb if given; local +y away from the road (as route_scene.plan_placements turns the kit)."""
+    p = (it["x"], it["y"])
+    near = R.road_near(p, roads, 40.0)
+    if not near:
+        return None
+    r = near[0][3]
+    (_, t, _), a, b = min(((R.seg_point(p, a, b), a, b) for a, b in zip(r["line"], r["line"][1:])), key=lambda e: e[0][0])
+    foot = (a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]))
+    d = _unit((b[0] - a[0], b[1] - a[1]))
+    nrm = (-d[1], d[0])
+    if (p[0] - foot[0]) * nrm[0] + (p[1] - foot[1]) * nrm[1] < 0:
+        nrm = (-nrm[0], -nrm[1])
+    off = r["width_m"] / 2 + float(it["kerb_offset_m"]) if "kerb_offset_m" in it else math.dist(p, foot)
+    xaxis = (nrm[1], -nrm[0])
+    return (foot[0] + nrm[0] * off, foot[1] + nrm[1] * off), math.atan2(xaxis[1], xaxis[0])
+
+
+def observed_masts(route):
+    """Observed poles as signal masts in plan_signal_masts' form, plus their boards and pedestrian heads."""
+    out = []
+    for it in observed(route, "pole"):
+        a = math.radians(it.get("arm_deg", 0.0))
+        f = math.radians(it.get("face_deg", 0.0))
+        out.append({"x": it["x"], "y": it["y"], "arm": (math.sin(a), math.cos(a)), "arm_len": float(it.get("arm_m", 0.0)),
+                    "faces": (math.sin(f), math.cos(f)), "height": float(it.get("height_m", 6.2)),
+                    "signal": bool(it.get("signal", True)), "boards": it.get("boards", []),
+                    "ped_face_deg": it.get("ped_face_deg"), "observed": True})
+    return out
+
+
 GATE_HALF, GATE_H, BEAM_T, PYLON_W, PYLON_D = 8.0, 7.6, 1.6, 1.8, 2.6
 
 
@@ -440,7 +593,9 @@ def build(bpy, sc, facade, mat, RS, col_name="Route | street"):
     # lamps
     steel = mat("Route | lamp steel", (0.42, 0.44, 0.46), 0.4, metal=0.7)
     led = mat("Route | lamp head", (0.15, 0.15, 0.16), 0.4)
-    lamps = plan_lamps(walk, step, roads, keepouts, avoid)
+    islands = plan_islands(route)   # a hatched island is carriageway: no lamp stands on it
+    lamps = [L for L in plan_lamps(walk, step, roads, keepouts, avoid)
+             if not any(R.polygon_distance((L["x"], L["y"]), isl["outline"]) < 0.5 for isl in islands)]
     for k, L in enumerate(lamps):
         h = LAMP_H if L["kind"] == "street" else 4.2
         pole = RS.box_at(f"Lamp pole {k}", (L["x"], L["y"], h / 2), (0.16, 0.16, h), 0.0, steel, col)
@@ -498,23 +653,46 @@ def build(bpy, sc, facade, mat, RS, col_name="Route | street"):
     for cross in route["crossings"]:
         if cross.get("signals") or signalled_cp(cross):
             signalled += [(g["centre"], g["dir"], g["hw"]) for g in RS.crosswalk_geometry(route, cross, walk)]
-    masts = [m for m in plan_signal_masts(signalled, keepouts) if walk_distance((m["x"], m["y"]), walk) > 0.9]
+    # observed poles (road view) replace the planned masts within 15 m of one that carries signals (a junction's corner)
+    seen = observed_masts(route)
+    masts = [m for m in plan_signal_masts(signalled, keepouts) if walk_distance((m["x"], m["y"]), walk) > 0.9 and
+             not any(o["signal"] and math.dist((m["x"], m["y"]), (o["x"], o["y"])) < 15.0 for o in seen)] + seen
+    ped = mat("Route | signal lens green", (0.05, 0.6, 0.35), 0.3, emission=1.2)
     for k, m in enumerate(masts):
-        pole = RS.box_at(f"Signal mast {k}", (m["x"], m["y"], 3.1), (0.26, 0.26, 6.2), 0.0, pole_mat, col)
+        top = m.get("height", 6.2)
+        pole = RS.box_at(f"Signal mast {k}", (m["x"], m["y"], top / 2), (0.26, 0.26, top), 0.0, pole_mat, col)
         sc.register(pole)
         ax, ay = m["arm"]
         yaw = math.atan2(ay, ax)
         L = m["arm_len"]
-        RS.box_at(f"Signal arm {k}", (m["x"] + ax * L / 2, m["y"] + ay * L / 2, 5.9), (L, 0.14, 0.14), yaw, pole_mat, col)
-        hx, hy = m["x"] + ax * (L - 0.7), m["y"] + ay * (L - 0.7)
-        RS.box_at(f"Signal head {k}", (hx, hy, 5.55), (1.25, 0.32, 0.38), yaw, head, col)
+        if L > 0:
+            RS.box_at(f"Signal arm {k}", (m["x"] + ax * L / 2, m["y"] + ay * L / 2, top - 0.3), (L, 0.14, 0.14), yaw,
+                      pole_mat, col)
         fx, fy = m["faces"]
-        RS.box_at(f"Signal lens {k}", (hx - ax * 0.42 + fx * 0.17, hy - ay * 0.42 + fy * 0.17, 5.55), (0.24, 0.02, 0.24),
-                  yaw, red, col)
-        if k % 2 == 0:
+        if L > 0 and m.get("signal", True):
+            hx, hy = m["x"] + ax * (L - 0.7), m["y"] + ay * (L - 0.7)
+            RS.box_at(f"Signal head {k}", (hx, hy, top - 0.65), (1.25, 0.32, 0.38), yaw, head, col)
+            RS.box_at(f"Signal lens {k}", (hx - ax * 0.42 + fx * 0.17, hy - ay * 0.42 + fy * 0.17, top - 0.65),
+                      (0.24, 0.02, 0.24), yaw, red, col)
+        if not m.get("observed") and k % 2 == 0:
             RS.box_at(f"Blank sign {k}", (m["x"] + ax * L * 0.45, m["y"] + ay * L * 0.45, 6.9), (2.6, 0.08, 1.3), yaw,
                       blue, col)
+        for j, bd in enumerate(m.get("boards") or []):   # direction and name boards, blank (no lettering)
+            f = math.radians(bd.get("face_deg", 0.0))
+            bfx, bfy = math.sin(f), math.cos(f)
+            al = float(bd.get("along_m", 0.0))
+            bx, by = m["x"] + ax * al + bfx * 0.2, m["y"] + ay * al + bfy * 0.2
+            RS.box_at(f"Blank sign {k}.{j}", (bx, by, float(bd["z_m"])), (float(bd["w_m"]), 0.08, float(bd["h_m"])),
+                      math.atan2(bfy, bfx) - math.pi / 2, mat(f"Route | board {k}.{j}", tuple(bd["rgb"]), 0.5) if bd.get("rgb") else blue, col)
+        if m.get("ped_face_deg") is not None:
+            f = math.radians(m["ped_face_deg"])
+            px_, py_ = m["x"] + math.sin(f) * 0.25, m["y"] + math.cos(f) * 0.25
+            pyaw = math.atan2(math.cos(f), math.sin(f)) - math.pi / 2
+            RS.box_at(f"Pedestrian signal head {k}", (px_, py_, 2.75), (0.32, 0.25, 0.62), pyaw, head, col)
+            RS.box_at(f"Pedestrian signal lens {k}", (px_ + math.sin(f) * 0.13, py_ + math.cos(f) * 0.13, 2.6),
+                      (0.22, 0.02, 0.22), pyaw, ped, col)
     counts["signal_masts"] = len(masts)
+    counts["observed_poles"] = len(seen)
     # cars
     # no car parked on a still camera's spot (the street view cars stand on the road, where its car drove)
     cars = plan_cars(walk, roads, keepouts, spare=getattr(sc, "view_points", ()))
@@ -557,6 +735,26 @@ def build(bpy, sc, facade, mat, RS, col_name="Route | street"):
                                  None))
             n_runs += 1
     counts["hoarding_m"] = round(sum(R.cumulative(run)[-1] for f in fences for run in f["runs"]), 1)
+    # banners on the hoarding (road view): plain colour, a stripe along the top; lettering only by the sign rules
+    segs = [(a, b) for f in fences for run in f["runs"] for a, b in zip(run, run[1:])]
+    banners = observed(route, "banner")
+    for k, it in enumerate(banners if segs else []):
+        p = (it["x"], it["y"])
+        (_, t, _), a, b = min(((R.seg_point(p, a, b), a, b) for a, b in segs), key=lambda e: e[0][0])
+        q = (a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]))
+        d = _unit((b[0] - a[0], b[1] - a[1]))
+        n = (-d[1], d[0])
+        if (p[0] - q[0]) * n[0] + (p[1] - q[1]) * n[1] < 0:
+            n = (-n[0], -n[1])
+        w, h, z = float(it["w_m"]), float(it["h_m"]), float(it.get("z_m", 1.0))
+        yaw = math.atan2(d[1], d[0])
+        RS.box_at(f"Banner {k}", (q[0] + n[0] * 0.06, q[1] + n[1] * 0.06, z + h / 2), (w, 0.02, h), yaw,
+                  mat(f"Route | banner {k}", tuple(it.get("bg", (0.92, 0.92, 0.90))), 0.7), col)
+        if it.get("stripe"):
+            sz = z + h * (0.12 if it.get("stripe_at") == "bottom" else 0.88)
+            RS.box_at(f"Banner stripe {k}", (q[0] + n[0] * 0.075, q[1] + n[1] * 0.075, sz), (w, 0.01, h * 0.24),
+                      yaw, mat(f"Route | banner stripe {k}", tuple(it["stripe"]), 0.6), col)
+    counts["banners"] = len(banners) if segs else 0
     # noise barriers (road view cp05): a concrete base, a band of green-grey translucent panels, ribbed metal panels
     # above in alternating light grey and pinkish beige bands about 1.1 m tall, galvanised H-posts every 4 m
     base_m = mat("Route | barrier base", (0.55, 0.53, 0.48), 0.85, tex="noise")
@@ -594,6 +792,90 @@ def build(bpy, sc, facade, mat, RS, col_name="Route | street"):
                 s += BARRIER_PITCH
             total += cum[-1]
     counts["noise_barrier_m"] = round(total, 1)
+    # hatched islands: road surface (the slab is cut there, route_scene), yellow hatching and edge lines, chain posts
+    asphalt = bpy.data.materials.get("Route | asphalt") or mat("Route | asphalt", (0.17, 0.17, 0.18), 0.8)
+    black = mat("Route | chain post", (0.03, 0.03, 0.03), 0.5)
+    band = mat("Route | chain post band", (0.85, 0.65, 0.05), 0.5)
+    zr = RS.ROAD_Z
+
+    def flat_quad(pts, z):
+        area = sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(pts, pts[1:] + pts[:1]))
+        return [(x, y, z) for x, y in (pts if area > 0 else pts[::-1])]
+
+    def strip_quads(seg, width, z):
+        (a, b), w2 = seg, width / 2
+        d = _unit((b[0] - a[0], b[1] - a[1]))
+        n = (-d[1] * w2, d[0] * w2)
+        return flat_quad([(a[0] - n[0], a[1] - n[1]), (b[0] - n[0], b[1] - n[1]), (b[0] + n[0], b[1] + n[1]),
+                          (a[0] + n[0], a[1] + n[1])], z)
+
+    n_posts = 0
+    for k, isl in enumerate(islands):
+        verts, faces = [], []
+        for (a0, b0), (a1, b1) in zip(zip(isl["a_edge"], isl["b_edge"]), list(zip(isl["a_edge"], isl["b_edge"]))[1:]):
+            q = flat_quad([a0, a1, b1, b0], zr + 0.0002)
+            faces.append(tuple(range(len(verts), len(verts) + 4)))
+            verts += q
+        RS.mesh_obj(f"Hatched island {k}", verts, faces, asphalt, col)
+        verts, faces = [], []
+        segs = list(isl["hatch"]) + list(zip(isl["a_edge"], isl["a_edge"][1:])) + list(zip(isl["b_edge"], isl["b_edge"][1:]))
+        for j, sg in enumerate(segs):
+            q = strip_quads(sg, 0.3 if j < len(isl["hatch"]) else 0.15, zr + 0.006)
+            faces.append(tuple(range(len(verts), len(verts) + 4)))
+            verts += q
+        if faces:
+            RS.mesh_obj(f"Island hatching {k}", verts, faces, yellow, col)
+        for j, (x, y) in enumerate(isl["posts"]):
+            RS.box_at(f"Chain post {k}.{j}", (x, y, zr + 0.45), (0.13, 0.13, 0.9), 0.0, black, col)
+            RS.box_at(f"Chain post band {k}.{j}", (x, y, zr + 0.72), (0.14, 0.14, 0.12), 0.0, band, col)
+            n_posts += 1
+        if isl["chain"] and len(isl["posts"]) > 1:
+            chain = bpy.data.curves.new(f"Island chain {k}", "CURVE")
+            chain.dimensions, chain.bevel_depth = "3D", 0.012
+            for a, b in zip(isl["posts"], isl["posts"][1:]):
+                sp = chain.splines.new("POLY")
+                sp.points.add(6)
+                for j, pt in enumerate(sp.points):
+                    t = j / 6
+                    pt.co = (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, zr + 0.62 - 0.14 * 4 * t * (1 - t), 1)
+            chain.materials.append(black)
+            col.objects.link(bpy.data.objects.new(f"Island chain {k}", chain))
+    counts["hatched_islands"] = len(islands)
+    counts["island_posts"] = n_posts
+    # planted strips: a 0.25 m concrete kerb round a bed, a clipped hedge 0.9 m tall
+    kerb_m = mat("Route | planter kerb", (0.55, 0.55, 0.53), 0.8, tex="noise")
+    hedge_m = mat("Route | hedge", (0.07, 0.15, 0.05), 0.9, tex="noise")
+    strips = plan_planted_strips(route)
+    for k, ps in enumerate(strips):
+        for name, half, z0, z1, m_ in (("kerb", ps["width"] / 2, 0.0, 0.25, kerb_m),
+                                       ("hedge", ps["width"] / 2 - 0.25, 0.2, 1.0, hedge_m)):
+            left, right = R.ribbon(ps["line"], half)
+            n = len(left)
+            verts = [(x, y, z0) for x, y in left + right] + [(x, y, z1) for x, y in left + right]
+            faces = []
+            for i in range(n - 1):
+                faces += [(2 * n + i, 2 * n + i + 1, 3 * n + i + 1, 3 * n + i),   # top
+                          (i, i + 1, 2 * n + i + 1, 2 * n + i), (n + i, 3 * n + i, 3 * n + i + 1, n + i + 1)]
+            faces += [(0, n, 3 * n, 2 * n), (n - 1, 2 * n - 1, 4 * n - 1, 3 * n - 1)]
+            RS.mesh_obj(f"Planted strip {k} {name}", verts, faces, m_, col)
+    counts["planted_strips_m"] = round(sum(R.cumulative(ps["line"])[-1] for ps in strips), 1)
+    # billboards: a main column at one end, a post under the panel, a grey frame and a blank face
+    frame_m = mat("Route | billboard frame", (0.42, 0.43, 0.44), 0.5, metal=0.5)
+    face_m = mat("Route | billboard face", (0.60, 0.61, 0.60), 0.7)
+    boards = observed(route, "billboard")
+    for k, it in enumerate(boards):
+        a, f = math.radians(it["axis_deg"]), math.radians(it["face_deg"])
+        ax, ay, fx, fy = math.sin(a), math.cos(a), math.sin(f), math.cos(f)
+        w, h, bot = float(it["w_m"]), float(it["h_m"]), float(it["bottom_m"])
+        x0, y0 = it["x"], it["y"]
+        sc.register(RS.box_at(f"Billboard column {k}", (x0, y0, (bot + h + 0.4) / 2), (0.7, 0.7, bot + h + 0.4), a, frame_m, col))
+        p2 = (x0 + ax * w * 0.6, y0 + ay * w * 0.6)
+        sc.register(RS.box_at(f"Billboard post {k}", (p2[0], p2[1], bot / 2), (0.3, 0.3, bot), a, frame_m, col))
+        cx, cy = x0 + ax * w / 2, y0 + ay * w / 2
+        yaw = math.atan2(ay, ax)
+        RS.box_at(f"Billboard frame {k}", (cx, cy, bot + h / 2), (w, 0.5, h), yaw, frame_m, col)
+        RS.box_at(f"Billboard face {k}", (cx + fx * 0.27, cy + fy * 0.27, bot + h / 2), (w - 0.3, 0.04, h - 0.3), yaw, face_m, col)
+    counts["billboards"] = len(boards)
     return counts
 
 
@@ -691,6 +973,30 @@ def selftest():
     pts = [q for run in nb[0]["runs"] for q in run]
     assert len(nb[0]["runs"]) == 2 and all(abs(q[1] - 19.8) < 0.05 for q in pts), nb   # 14 + 5 + 0.8, north only
     assert all(abs(q[0]) > BARRIER_GAP - 0.01 and abs(q[0]) <= 61 for q in pts)
+    # observed furniture: a gore between way a (y 0, 6 m) and way b diverging north (4 m), posts inside a's kerb
+    wa = {"id": 5, "highway": "tertiary", "width_m": 6.0, "line": [(-50.0, 0.0), (50.0, 0.0)]}
+    wb = {"id": 6, "highway": "tertiary", "width_m": 4.0, "line": [(-50.0, 6.5), (50.0, 20.0)]}
+    furn = [{"kind": "hatched_island", "between": ["5", "6"]},
+            {"kind": "planted_strip", "way": "5", "side_deg": 180},
+            {"kind": "pole", "x": 1.0, "y": -4.0, "arm_deg": 90, "arm_m": 5, "boards": [{"z_m": 7, "w_m": 3, "h_m": 1}]}]
+    rt = {"checkpoints": [{"id": "cpf", "x": 0.0, "y": -10.0, "observed": {"furniture": furn}}],
+          "osm": {"roads": [wa, wb]}, "walk": [(-60.0, -40.0 + i * 0.0) for i in range(2)]}
+    isl = plan_islands(rt)
+    assert len(isl) == 1 and isl[0]["posts"] and isl[0]["hatch"], isl
+    assert all(abs(p[1] - 3.3) < 0.05 for p in isl[0]["posts"]), isl[0]["posts"]   # 0.3 m inside way a's kerb
+    gaps = [math.dist(p, q) for p, q in zip(isl[0]["a_edge"], isl[0]["b_edge"])]
+    assert all(0.3 < g < 10.0 for g in gaps) and max(gaps) > 9.0, gaps                # 1.5 m at the nose, cut at 10 m
+    mids = [((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) for a, b in isl[0]["hatch"]]
+    assert all(R.point_in_polygon(m, isl[0]["outline"]) for m in mids)
+    ps = plan_planted_strips(rt)
+    assert len(ps) == 1 and all(abs(q[1] + 4.3) < 0.05 for q in ps[0]["line"]), ps   # south of way a: 3 + 0.3 + 1
+    assert min(q[0] for q in ps[0]["line"]) >= -44.1 and max(q[0] for q in ps[0]["line"]) <= 44.1
+    (sx, sy), yaw = place_shelter({"x": 0.0, "y": -6.0, "kerb_offset_m": 2.0}, [wa])
+    assert abs(sx) < 1e-6 and abs(sy + 5.0) < 1e-6 and abs(abs(yaw) - math.pi) < 1e-6, (sx, sy, yaw)
+    (sx, sy), _ = place_shelter({"x": 0.0, "y": -6.0}, [wa])
+    assert abs(sx) < 1e-6 and abs(sy + 6.0) < 1e-6, (sx, sy)
+    m = observed_masts(rt)
+    assert len(m) == 1 and abs(m[0]["arm"][0] - 1) < 1e-9 and m[0]["observed"] and m[0]["boards"]
     print("streetscape selftest ok")
 
 

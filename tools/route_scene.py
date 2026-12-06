@@ -732,6 +732,16 @@ def plan_placements(route):
                     d = (math.sin(f), math.cos(f))
                 entry.update(loc=(end[0] + d[0] * 0.8, end[1] + d[1] * 0.8), dir=d)
             out.append(entry)
+        for it in c["observed"].get("furniture") or []:   # a shelter read off a road view, where it stands
+            if it.get("kind") != "bus_shelter":
+                continue
+            entry = {"cp": c["id"], "kit": it.get("kit", "smart_shelter"), "i": nearest_index(walk, (it["x"], it["y"]))}
+            at = streetscape.place_shelter(it, roads)
+            if at is None:
+                entry["skip"] = "no carriageway within 40 m"
+            else:
+                entry.update(loc=at[0], yaw=at[1])
+            out.append(entry)
     return out
 
 
@@ -1162,6 +1172,8 @@ class Scene:
         scale = TREE_H / max(1e-3, max(zs) - min(zs))
         walk, step = self.route["walk"], self.route["step_m"]
         busy = [(c["x"], c["y"]) for c in self.route["checkpoints"]]
+        # road-view corrections: no rule-placed tree inside a no_trees circle (none stands there), and trees placed by hand
+        bare = [((it["x"], it["y"]), float(it.get("r_m", 8.0))) for it in streetscape.observed(self.route, "no_trees")]
         roads = self.route["osm"]["roads"]
         placed = 0
         s = 6.0
@@ -1176,7 +1188,7 @@ class Scene:
             nrm = fr[2] if fr and R.dist(p, fr[0]) < 15 else (d[1], -d[0])
             side = -1 if fr and R.dist(p, fr[0]) < 15 else 1   # toward the kerb, else to the walker's right
             q = (p[0] + nrm[0] * side * 1.6, p[1] + nrm[1] * side * 1.6)
-            ok = all(R.dist(q, b) > 8 for b in busy)
+            ok = all(R.dist(q, b) > 8 for b in busy) and all(R.dist(q, c) > r for c, r in bare)
             ok = ok and not any(R.point_in_polygon(q, [tuple(x) for x in b["outline"]]) for b in blds(self.route))
             ok = ok and not any(dd < r["width_m"] / 2 + 0.4 for dd, _, _, r in R.road_near(q, roads, 0.4))
             ok = ok and all(R.polygon_distance(q, poly) > 1.0 for _, poly, _ in self.obstacles)
@@ -1191,6 +1203,24 @@ class Scene:
                 self.obstacles.append((f"tree trunk {placed}", trunk, None))
                 placed += 1
             s += TREE_PITCH
+        for k, it in enumerate(streetscape.observed(self.route, "tree")):
+            sp = next((v for v in manifest["species"].values() if it.get("species", "zelkova") in v.get("lod", "")), spec)
+            if sp is spec:
+                src_obj = source
+            else:
+                with bpy.data.libraries.load(sp["lod"], link=False) as (src, dst):
+                    dst.objects = [n for n in sp["object_names"] if n in src.objects]
+                src_obj = dst.objects[0]
+            bz = [v[2] for v in src_obj.bound_box]
+            sc_ = float(it.get("h_m", TREE_H)) / max(1e-3, max(bz) - min(bz))
+            t = src_obj.copy()
+            t.location = (it["x"], it["y"], -min(bz) * sc_)
+            t.scale = (sc_, sc_, sc_)
+            t.rotation_euler = (0, 0, (k * 2.39996) % (2 * math.pi))
+            link(t, self.col["trees"])
+            self.obstacles.append((f"observed tree {k}", [(it["x"] + 0.25 * math.cos(a), it["y"] + 0.25 * math.sin(a))
+                                                          for a in (j * math.pi / 4 for j in range(8))], None))
+            placed += 1
         self.report["trees"] = placed
         self.report["tree_licence"] = f"{spec.get('asset_id')} ({spec.get('licence')}, {spec.get('source_url')})"
 
@@ -1849,6 +1879,8 @@ def build(route, o):
             pts = [(root["opening_x_min_m"], root["opening_y_min_m"]), (root["opening_x_max_m"], root["opening_y_min_m"]),
                    (root["opening_x_max_m"], root["opening_y_max_m"]), (root["opening_x_min_m"], root["opening_y_max_m"])]
             sc.cutters.append(("stair void", [tuple((m @ Vector((x, y, 0)))[:2]) for x, y in pts], -1.0))
+    for isl in streetscape.plan_islands(route):   # a hatched island is painted carriageway, not raised sidewalk
+        sc.cutters.append(("hatched island", isl["outline"], ROAD_Z - 0.2))
     sc.ground()
     sc.buildings()
     if not getattr(o, "no_street", False):

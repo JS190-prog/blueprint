@@ -233,6 +233,18 @@ into a film, never committed and never uploaded, which is also why they need no 
   stands on 경충대로's southern carriageway (way 973885907) and the barrier runs along its northern edge, between the
   two carriageways, by a yellow edge line: way, 0.5 m, 6 m. No barrier is mapped in OSM; the 120 m either side is the
   observation's estimate.
+- **Observed street furniture** (`streetscape.observed`, a checkpoint's `observed.furniture` list): what OSM does
+  not map, read off a road view, each item with x, y from the pano's bearing and distance and a `source` (pano,
+  pan, pixels). Kinds: `hatched_island` {between: [way a, way b], posts_on, post_pitch_m, max_gap_m}: the gore
+  where the two kerbs are 0.3-10 m apart is cut out of the sidewalk slab to carriageway level, hatched yellow at 45
+  degrees every 1.5 m, edged, with black-and-yellow chain posts 0.3 m inside way a's kerb (no lamp stands on it);
+  `bus_shelter` {kit}: the kit's shelter at the observed point (or kerb_offset_m from the kerb), facing the nearest
+  carriageway; `billboard` {axis_deg, face_deg, w_m, h_m, bottom_m}: column, post, frame, blank face; `pole`
+  {height_m, arm_deg, arm_m, face_deg, signal, boards [{along_m, z_m, w_m, h_m, face_deg, rgb}], ped_face_deg}:
+  replaces the planned signal masts within 15 m, boards blank; `planted_strip` {way, side_deg, width_m}: a kerbed
+  hedge bed past the kerb, cut 1.5 m short of the walk; `banner` {w_m, h_m, z_m, bg, stripe, stripe_at}: plain
+  colour on the nearest hoarding run; `tree` {h_m, species: a park-library LOD name} and `no_trees` {r_m} correct the
+  rule-placed street trees.
 - **Road widths:** a `width` tag, else `lanes` x 3.25 m, else the highway's default; a oneway way with neither tag
   is one carriageway of a dual road and gets half the default, at least a lane (경충대로's two primary ways were
   20 m each until 2026-12-06, which pushed the barrier 20 m back from the cp05 view).
@@ -444,6 +456,11 @@ Every film from this workflow carries in its description:
   5 exact, 4 of 5 within one letter. `--check` ok, 7 shop signs, doorsteps at most 0.10 m. After the stills, the
   complex's shop row (vw5, named 근린생활시설-1 with no use code) was found parsed as `other`, a shed to facade.py;
   route.py now reads that name as a shop (10 glass bays planned), not rendered yet.
+- Fourth pass (2026-12-06, `job/compare_v6`, the opening views cp00-cp02 only, same settings): observed furniture at
+  cp01 (hatched island with 14 chain posts, the smart shelter, the billboard, a 42 m planted strip) and cp02 (two
+  signal poles with arms and a blank blue board, a banner on the hoarding, a maple for the rule-placed zelkova that
+  stood 6 m from the camera and covered 48% of the frame). Ratios: cp00 0.97, cp01 1.31, cp02 0.89 (0.75 before).
+  `--terrain --check` ok.
 
 ## Not built yet
 
@@ -452,7 +469,19 @@ Every film from this workflow carries in its description:
 - Balconies, rooftop crowns as shapes (towers have a dark crown band, not a structure), block numbers (108동 stands
   outside the corridor, as massing); no clouds (the road views at cp05-cp07 are overcast).
 - The underpass itself (stairs, tunnel): the film cuts across it.
-- Arrows, the yellow hatched island with chain bollards, kerb bollards, guardrails, manholes, the overhead
-  direction-sign gantry, pedestrian signal heads, bus stop poles, the plaza pergola and benches.
+- Arrows, kerb bollards, guardrails and pedestrian fences (cp02's railing with hanging banners), manholes, the
+  overhead direction-sign gantry (not in the cp01 view; the billboard is), bus stop poles, the cp02 guard house,
+  plaza pergola and benches (not in the VWorld data: an observed-building kind), the rail viaduct west of the
+  station (cp00, cp01 skyline), hills and tree lines on the horizon.
+- Exposure (measured, not applied; compare_v5 and four test stills): every view's lower third is 15-40% darker
+  than its road view because the ground is too dark (texture mean albedo: asphalt_02 0.11, rectangular_paving
+  0.215/0.151/0.094, concrete_pavement 0.218/0.179/0.137; current tints give asphalt 0.07, paving 0.12). Tints
+  asphalt (1.40, 1.40, 1.45), paving (1.21, 1.59, 2.34), kerb (1.38, 1.68, 2.19) with glass (0.19, 0.22, 0.25), tower
+  crown 0.30 and white paint 0.60 moved cp02 0.75 to 1.01 and cp07 0.73 to 0.97, and matched the lower thirds, but
+  left cp01 (1.31) and cp03 (1.19) bright: their middle third is 0.71-0.75 against 0.49-0.56, an empty pale horizon
+  (no hills, tree lines, viaduct) at cp01 and a sunlit painted wall where the 2021 road view has shutters, tarps
+  and weeds at cp03. Apply the tints and fill the horizon together, then check all eight.
+- cp01: the billboard face (albedo 0.60) reads white where the road view shows a grey frame; the hedge reads as a
+  flat green band. vw5 (the complex's shop row) has not been rendered since it became a shop.
 - People: no licensed, cheap walking figure on disk yet (Mixamo motions need a body such as MPFB2).
 - The location map (`tools/locmap.py`) and info cards (`tools/infocard.py`) are not wired into a route film yet.
