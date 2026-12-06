@@ -236,8 +236,8 @@ stack up. Around it:
   - who may apply: "수도권 전 지역 청약 가능?", answered by the sale notice.
   - the home first: "84A타입 내부공개", a walk through the rooms with the price, the commute and the loan terms as
     big captions (모델하우스 전체관람가, 12x its subscribers in views, the best of the set).
-  - a resident's day: the service or the walk the film shows (section 7, the hook rooms; the route guide's exit to
-    gate walk).
+  - a resident's day: the service the film shows (section 7, the hook rooms). The walk from the station is a 2D map
+    beat, not a hook (see "Getting there is a flat map").
   The title takes the same hook after the complex name and 청약. Films that opened on a legal notice, a white logo or
   a greeting drew the fewest views per subscriber of the set.
 - **What not to copy from those videos**: a minute or a distance with no basis ("역까지 5분"), or a time on a line that
@@ -286,7 +286,7 @@ stack up. Around it:
   the Gwangju `houses/community/community_people.py`). Mixamo has no eating motion. Free props for these rooms
   (cafeteria table and chair, task chair, clamp lamp, books, golf iron and ball) are in `~/.blueprint/blendkit`, each
   with its licence; the book covers carry readable titles, so use the `_notext.blend` beside each. For a station,
-  street or bus scene use the Korean transit kit in `~/.blueprint/kit` and the metro-car interior in
+  street or bus scene (only when the person asks for a rendered commute) use the Korean transit kit in `~/.blueprint/kit` and the metro-car interior in
   `~/.blueprint/sketchfab/korean_subway_interior` (glass windows: the scene supplies what is outside).
 - **A garden is planted, not a lawn with one pergola.** The person called the first garden "성의없다". At eye height:
   a curving paver path with edging, layered beds (ground cover, flowering shrubs, grasses, feature trees of several
@@ -317,6 +317,13 @@ stack up. Around it:
   spec: a `rooms.json` of room rectangles or polygons read off the plan, in plan metres, with the builder's
   `walls.json`; the camera goes to plan metres as the builders' `P(x, y) = (x - cx, cy - y)` does, the pin shows where
   it stands, a wedge where it looks, and the room's name under the map). Furniture gets no badge.
+- **Getting there is a flat map, not a render** (2026-12-06, the person: "오는 길 같은 걸 렌더해서 실제로 보여 주는 건
+  너무 비효율적 … 어느 골목에서 가면 된다 정도로 평면도에서만 보여 줘도 사람들은 쉽게 이해할 거야. 어차피 오는
+  사람들은 다른 앱을 통해서 올 거기 때문에 … 지루해지기만 할 거 같아"). Show the way from the station, the road and the
+  alley to the gate on the 2D location map (`tools/locmap.py`), one short beat, with the walking time and its source.
+  No 3D aerial route, no animated walk, no station, street, bus or metro-car scene for the commute. Spend the render
+  time on the complex, the community and the home. The 3D route rules in the next item apply only when the person
+  asks for a rendered route.
 - **A route on an aerial shot is red, above the trees, and something follows it.** A pale blue ribbon 1.2 m over the
   ground disappeared under the canopy at 1.5 km. Draw it red (emission ~1.4 so it stays red, not pink, after the view
   transform), 20+ m above the ground and 20 m wide, with a map pin riding its head. Names are 2D tags, not 3D letters
