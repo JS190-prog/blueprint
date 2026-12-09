@@ -247,6 +247,11 @@ Things learnt building the transit kit (bus, EMU, street; 2026-12-06):
    ahead of any render longer than a few minutes and its `after` command when the render ends, also when it fails or
    is stopped. Watch the first minutes with `nvidia-smi --query-gpu=power.draw,enforced.power.limit,temperature.gpu
    --format=csv -l 10`.
+   Run `after` only when nothing else is waiting for the card: a runner that rendered one clip switched the profile
+   back while the next clip's render was running (2026-12-08). In a batch, `before` once at the start and `after` once
+   after the last stage and the assembly. If the machine switches the profile by itself (a scheduled task), read its
+   log before a long render: the switcher on this laptop had failed every minute for six days on a state file two of
+   its runs wrote at once, so a render sat at 21 W, 35 s a frame against 14 s, before anyone looked.
    One render at a time. Start a long render only when `nvidia-smi --query-gpu=utilization.gpu,memory.used
    --format=csv` shows an idle card, and start nothing else on the GPU (a preview of the same film, a second
    Blender, a TTS model) until it ends. A render another session started beside a 40 s film took its frames from
@@ -296,6 +301,22 @@ Things learnt building the transit kit (bus, EMU, street; 2026-12-06):
    not answer (a flicker, a fast move). Once the preview is approved, the 1080p render (a resumable job,
    `references/apartment-complex.md` section 5) is the only other full render. A presale film showed a 720p rough cut
    first, and its two hours of renders were then done again at 1080p (the person, 2026-12-03).
+   **People are checked before a preview is approved, by number and on stills, not by watching the 270p film
+   (the person, 2026-12-08).** On the Seocho film the 1080p render finished before the person saw a woman's head swing
+   to the other chair in 0.7 s, a man perched on the edge of an armchair, a wrist bent back at 1.5 s of a meal and an
+   empty fist in the air. Resolution was not the cause (360p would not have shown the speed or the posture; only the
+   wrist is small enough to depend on it): nobody checked these. For every shot with a person, before the preview goes
+   to the person:
+   - head turn: yaw of the head per frame from the rig (no render needed); a look target that changes between two
+     frames is the usual cause. A turn to another person takes 1.2-1.6 s, eased; flag any frame step above about 4 deg;
+   - seat: hips on the cushion, back on the chair back, thighs supported, feet on the floor; a sitter whose pelvis
+     hangs over the seat edge reads as a half squat;
+   - hands: wrist flexion/extension per frame from the rig (flag a wrist bent back, or beyond about 45 deg in either
+     way), a fist or pinch with nothing in it, a forearm that rotates the wrong way between two poses, a hand speed that
+     jumps between frames;
+   - then 960x540 stills (CPU is enough) of every frame range the numbers flag and of the hands at the moments they
+     hold a cup, chopsticks or a spoon; look at them before the 270p film is cut.
+   Fix by the cheapest check above (a pose or a timing: stills of that range, never a new whole preview).
    Before that long render, render about one second at 1080p from the busiest stretch (`film.py --from 21.5 --to 22`):
    it measures the frame time and shows what only full size and motion blur show. On the apartment (RTX 5050, 64
    samples, 2026-12-03) a frame took 35 s in the kitchen and 52 s facing the windows, so the whole 738-frame film is
@@ -468,6 +489,17 @@ route guide). Both have a `--selftest`.
   pipeline looks for them, so it skips Blender and only publishes and assembles. Modal runs GPU functions only with a
   payment method on file, and raises the usage limit when one is added: set the usage limit to the free credit and
   the spend limit to 0 so nothing is charged. In Git Bash, `modal volume` remote paths need `MSYS_NO_PATHCONV=1`.
+  The fourth film's Shorts (2026-12-09) found a shorter way, with builders that hold Windows paths: mirror the laptop's
+  paths in the container instead of rewriting them (inputs at `/D:/tmp/...`, HOME at `/C:/Users/<name>`, `C:` and `D:`
+  links in the builder's working folder so its own `"D:/tmp/..."` strings land on the same files, `/c` and `/d` links
+  for the paths Blender turns them into). Take each stage's command, frames, size and samples from the local render
+  script's own functions, so the two paths cannot differ. Add a startup script that prints every image, library, font
+  or sound file the scene points at and the container lacks (Blender only warns), and expect none before `--final`. A
+  builder that picks the OptiX denoiser while it builds fails a dry run in a container without a GPU: dry-run that one
+  on the smallest GPU. A builder whose output path is a literal relative to the current folder fails there: derive it
+  from the file (`HERE.parents[1] / "out/..."`). Measured: 1,340 upright 1080x1920 frames at 2.0-4.7 s a frame on L40S
+  (4 cores, 16 GiB), 21 minutes wall clock, about $4.32 with the dry run and a four-frame measure per stage, against
+  6.6 hours estimated on the laptop. Offer it for any final render longer than an hour.
 - **Build every stage before a long render renders any.** Each scene script takes `--dry` (build the scene against the
   current inputs, then exit before the first frame) and the long render runs all of them first (`longrender.py` stage
   `dry`). A scene copied from another film with that film's narration lines built in failed in 5 seconds, three and a

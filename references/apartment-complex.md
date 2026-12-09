@@ -165,6 +165,10 @@ stack up. Around it:
   the cooling mode when the average of the last 20 frames passes twice that of the first 20. It starts a stage only on an
   idle GPU; after a crash or a reboot, run the same line again. `--plan` shows what is left, `--smoke` renders two frames
   of the first stage somewhere else first.
+- **The assembly holds the GPU lock too.** The Remotion assembly of a 254 s film (it decodes every clip in a browser)
+  failed at frame 7,509 of 7,621 after a run of frame timeouts while a Shorts preview was being prepared beside it
+  (2026-12-08; the load is the likely cause, not proven). Run again under the GPU lock, with nothing beside it, it
+  finished in 13 minutes. The clips were all encoded, so only the assembly ran again.
 - **Preflight before the first frame.** Every scene script takes `--dry`: it builds the scene against the current
   `frames.json` (and plan, script, site files) and exits before rendering, a few seconds each. The job file gives each
   stage that command as `dry`, and `longrender.py` runs every stage still to do this way before touching the GPU and stops
@@ -207,6 +211,13 @@ stack up. Around it:
   lens and look a little down (`shift_y` -0.06 more). Check first, middle and last frame of every stage at 540x960
   before the long render; one room walk that ran its whole landscape path in a short line ended facing a cupboard, so
   a line can ask for a longer render of the walk and use only its first frames (`"walk": 100`).
+  A builder that sets its own lens shift every frame can be framed upright without editing it: set the sensor fit and
+  width (36 mm x k) and add an offset to the builder's shift on every frame change and just before the render (the
+  Seocho `vstage.py`, `FILM_V_SHIFT`; refuse a keyed shift, and render wider and crop those stages instead).
+- **People must stay inside the upright frame.** A frame that keeps a seated pair in landscape can lose one of them at
+  the edge upright: the first Seocho lounge preview pushed the woman off the left edge by the end of the shot. Before the
+  preview, print where each person's head and hands land in the upright frame on every frame (`FILM_V_PROBE`) and flag
+  any outside the frame or under the caption rows; then look at 540x960 stills of the flagged frames.
 - **Upright rooms are slower**: 13-19 s a frame at 1080x1920 and 32 samples against 6-10 s for tower and aerial shots
   (RTX 5050 laptop); two 29 s Shorts took 3 h 45 min. Say so when giving the time.
 - **Read the caption rows before the encode.** The Short's assembler prints each line's rows; a row break inside a
@@ -227,7 +238,10 @@ stack up. Around it:
   thumbnail as `thumbnail_v1.png`. A title band over a frame must cover its caption completely: at 88% opacity the
   caption showed through. Titles can be changed after the upload only in YouTube Studio when the token is upload-only;
   `thumbnails.set` works with it. Give a Short its publish time in the upload itself (`publish_at`): an
-  upload-only token cannot schedule a video afterwards, which then has to be done by hand in YouTube Studio. Link each
+  upload-only token cannot schedule a video afterwards, which then has to be done by hand in YouTube Studio. The same
+  goes for the film: ask before the upload whether it goes public now, on a time, or stays private, and put that in the
+  upload. The Seocho film went up private and was made public in Studio, which first asked for Google's identity check
+  on the person's phone (2026-12-09); the agent cannot pass that, and the check's tab stayed open in the browser. Link each
   Short's "related video" to the film only after the film is public (the picker lists public videos only).
 - **Four hooks that held viewers in other people's presale videos, each only when a fact carries it** (benchmark,
   2026-12-06; views per subscriber, because the builders' own view counts follow their ad spend):
