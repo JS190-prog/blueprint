@@ -1111,11 +1111,18 @@ SHOT = {
 print(f"built in {time.time() - t0:.1f} s, {len(K.PARTS)} parts")
 if OPTS.get("blend"):
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "japan.blend"))
+if OPTS.get("passes"):  # --passes: geometry passes beside each still for the hand-drawn finish (tools/paintover.py)
+    import paintpass  # noqa: E402  (tools/ is on the path through bkit)
+
+    paintpass.enable(scene)
 for s in ([] if FILM else SHOTS):
     c = SHOT[s]
     scene.camera = camera(s, c["loc"], c["target"], c["lens"])
     scene.view_settings.exposure = float(OPTS.get(f"{s}_ev", c.get("ev", 0.0)))
     scene.render.filepath = os.path.join(OUT, f"render_{s}{OPTS.get('tag', '')}.png")
     t1 = time.time()
-    bpy.ops.render.render(write_still=True)
+    if OPTS.get("passes"):
+        paintpass.render(scene, scene.render.filepath)
+    else:
+        bpy.ops.render.render(write_still=True)
     print(f"{s}: rendered in {time.time() - t1:.1f} s")

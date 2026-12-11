@@ -496,6 +496,27 @@ signs: real sign lettering re-created by hand from the latest (2025) road view i
 `signs.json`, tagged `shop_sign` (never road-view pixels; logos as plain shapes; the rule and its legal basis are in the
 route guide). Both have a `--selftest`.
 
+## From a pen drawing to the render
+
+A still or a fixed-camera film can open as a pen drawing on paper, take its colour wash by wash, and then turn into
+the render in place. Every edge of the drawing is the render's own, because the drawing is painted from that render's
+geometry passes:
+
+```
+blender -b --factory-startup --python-exit-code 1 -P houses/courtyard/build.py -- aerial --samples 128 --res 1920x1080 --passes --tag _pp
+python tools/paintover.py paint blueprint-out/courtyard/render_aerial_pp.png --out blueprint-out/courtyard/drawn_aerial.png
+python tools/paintover.py film --real blueprint-out/courtyard/render_aerial_pp.png --drawn blueprint-out/courtyard/drawn_aerial.png --origin 6.1,7.6 --out-dir <frames> --step 3 --size 480x270
+```
+
+`--passes` (`tools/paintpass.py`) writes depth, normal, position, diffuse colour and object/material index beside
+each still as `<still>.npz`. `tools/paintover.py` runs in the `anime` conda env (numpy, opencv, numba;
+`~/miniconda3/envs/anime/python.exe`, no activation needed). `paint` writes the drawing, its ink and
+`.layers.npz`; `film` writes the frames: blank paper, the pen (`--pen` s), the colour (`--colour` s), the turn from
+`--origin` (x,y in metres, the tree the house is built round) outward with the sky last (`--turn` s). Every stage
+can be set to 0. Strokes and the pen's breaks are fixed to the surfaces, so in a moving camera's frames they stay on
+the house instead of sliding over it (on a 30 cm-a-frame truck at 960x540, 95 % of the large strokes and 88 % of the
+middle ones came back on the same spot; the finest, about a pixel apart there, blink more). A film is CPU work only: the preview (`--step 3 --size 480x270`) of a 15 s film takes under a minute.
+
 ## Rules that cost a day each to learn
 
 - **`scene.render.use_persistent_data = True`** on a film render: over twice as fast with the same frames (compared on
