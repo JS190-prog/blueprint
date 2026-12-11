@@ -20,6 +20,7 @@ Run in the `anime` conda env (numpy, opencv, numba):
         --drawn blueprint-out/courtyard/drawn_aerial.png --p 0.5 --origin 7,7.6 --out blueprint-out/courtyard/turn_aerial.png
     python tools/paintover.py film --real blueprint-out/courtyard/render_aerial_pp.png \
         --drawn blueprint-out/courtyard/drawn_aerial.png --origin 6.1,7.6 --out-dir <frames> --step 3 --size 480x270
+    python tools/paintover.py persist <frame_00.png> <frame_01.png> ...
     python tools/paintover.py --selftest
 
 `paint` reads `<render stem>.npz` beside the render (or `--npz`) and writes the drawing, `<out stem>.lines.png`
@@ -32,7 +33,8 @@ with a brushed front, a little wet light on it and the ink lingering just behind
 Every random choice comes from `--seed`, so a frame painted again is the same. Strokes, the pen's breaks and pressure
 and the wash's unevenness are fixed to the surfaces (the position pass, with the camera's focal length fitted to the
 passes), so in a moving camera's frames the paint stays on the house instead of sliding over it; only the sky's
-strokes and the paper stay on the screen.
+strokes and the paper stay on the screen. `persist` measures that on a moving camera's frames (tools/paintmove.py
+renders a short one): the share of each layer's strokes that come back on the same surface point.
 """
 import argparse
 import os
@@ -55,6 +57,11 @@ DARK_LIFT = np.array([0.11, 0.12, 0.16], np.float32)  # the colour a true black 
 DARK_LIFT_Y = 0.11  # how far the darkest value rises; colours keep their hue and saturation
 PAPER = np.array([0.965, 0.945, 0.9], np.float32)
 BACK = 150.0  # metres: past this the scene is backdrop (sky, hills, mist), laid in as washes without ink
+LAYERS = (  # the stroke layers: spacing (px at 1080p), width, opacity (built, natural), where, natural dab size
+    (9.0, (7.0, 10.0), (0.3, 0.85), None, 1.5),
+    (5.0, (3.5, 5.0), (0.3, 0.9), 0.035, 1.25),
+    (3.0, (1.6, 2.4), (0.25, 0.9), 0.08, 1.0),
+)
 
 
 # ---------------------------------------------------------------- small helpers
@@ -138,8 +145,9 @@ def unit(key, k):
 
 def anchor(P):
     """What fixing to the world needs from the passes: the surface pixels, their position and planar depth, and the
-    camera's focal length in pixels, fitted to the passes (x * z = f u.p + ...). None when the passes do not fit a
-    pinhole camera (a synthetic test scene): then everything stays on the screen. Cached in P."""
+    camera's focal length in pixels, fitted to the passes (x * z = f u.p + ...), with the whole projection (`cam`,
+    for `project`). None when the passes do not fit a pinhole camera (a synthetic test scene): then everything stays
+    on the screen. Cached in P."""
     if "_anchor" in P:
         return P["_anchor"]
     z = P["depth"]
@@ -154,20 +162,24 @@ def anchor(P):
         M = np.c_[pos, np.ones(len(zz))]
         a, *_ = np.linalg.lstsq(M, zz, rcond=None)
         axis = a[:3] / max(np.linalg.norm(a[:3]), 1e-9)
-        sx = xs + 0.5
         N = np.c_[pos, np.ones(len(zz)), zz]
-        v, *_ = np.linalg.lstsq(N, sx * zz, rcond=None)
-        fit = np.abs(N @ v / zz - sx)
-        # an edge pixel's position is the average of the surfaces it covers: fit again without those
-        ok = fit < 0.5
-        if ok.sum() > 100:
-            v, *_ = np.linalg.lstsq(N[ok], (sx * zz)[ok], rcond=None)
-            fit = np.abs(N @ v / zz - sx)
-        fu = v[:3] - (v[:3] @ axis) * axis  # the part along the axis trades off against the principal point
+
+        def screen(sc):  # sc * z is linear in the position and z
+            v, *_ = np.linalg.lstsq(N, sc * zz, rcond=None)
+            fit = np.abs(N @ v / zz - sc)
+            # an edge pixel's position is the average of the surfaces it covers: fit again without those
+            ok = fit < 0.5
+            if ok.sum() > 100:
+                v, *_ = np.linalg.lstsq(N[ok], (sc * zz)[ok], rcond=None)
+                fit = np.abs(N @ v / zz - sc)
+            return v, float(np.median(fit))
+
+        (vx, ex), (vy, ey) = screen(xs + 0.5), screen(ys + 0.5)
+        fu = vx[:3] - (vx[:3] @ axis) * axis  # the part along the axis trades off against the principal point
         f = float(np.linalg.norm(fu))
-        if abs(np.linalg.norm(a[:3]) - 1) < 0.01 and np.median(fit) < 0.1 and f > 1:
+        if abs(np.linalg.norm(a[:3]) - 1) < 0.01 and max(ex, ey) < 0.1 and f > 1:
             A = dict(pos=np.ascontiguousarray(P["position"], dtype=np.float32), z=z.astype(np.float32),
-                     valid=valid, f=f)
+                     valid=valid, f=f, cam=(a, vx, vy))
     P["_anchor"] = A
     return A
 
@@ -256,6 +268,53 @@ def stroke_sites(A, where, sp, salt):
     first = np.r_[True, ks[1:] != ks[:-1]]
     pick = order[first]
     return yy[pick], xx[pick], key[pick]
+
+
+def project(A, p):
+    """World points (n, 3) to the pixel coordinates (u, v; pixel edges at whole numbers) and planar depth in A's
+    camera."""
+    a, vx, vy = A["cam"]
+    z = p @ a[:3] + a[3]
+    N = np.c_[p, np.ones(len(p)), z]
+    return N @ vx / z, N @ vy / z, z
+
+
+def persist(Ps, spacings=None):
+    """Do the strokes hold still in a moving camera's frames (Ps: the passes of consecutive frames)? For each stroke
+    layer: of the strokes frame i lays on a surface point frame i+1 still sees (projected with i+1's fitted camera,
+    its depth there agreeing within 1 %), the share frame i+1 lays again, and how far (px) from where that point now
+    is. This counts the strokes themselves: comparing the paintings pixel by pixel, even warped onto each other with
+    the passes, mostly measures the render's own change from frame to frame (about 6/255 on a 32-sample CPU truck)."""
+    As = [anchor(P) for P in Ps]
+    if len(As) < 2 or any(A is None for A in As):
+        raise ValueError("persist needs two or more frames whose passes fit a camera")
+    h = As[0]["z"].shape[0]
+    out = []
+    for sp in spacings or [L[0] * h / 1080.0 for L in LAYERS]:
+        kept, total, off = 0, 0, [np.zeros(0)]
+        for A, B in zip(As, As[1:]):
+            ya, xa, ka = stroke_sites(A, np.ones(A["z"].shape, bool), sp, 1)
+            yb, xb, kb = stroke_sites(B, np.ones(B["z"].shape, bool), sp, 1)
+            if len(ka) == 0 or len(kb) == 0:
+                continue
+            u, v, z = project(B, A["pos"][ya, xa].astype(np.float64))
+            hb, wb = B["z"].shape
+            iu, iv = np.floor(u).astype(np.int64), np.floor(v).astype(np.int64)
+            seen = (iu >= 4) & (iv >= 4) & (iu < wb - 4) & (iv < hb - 4)
+            seen[seen] = np.abs(B["z"][iv[seen], iu[seen]] - z[seen]) < 0.01 * z[seen]
+            order = np.argsort(kb)
+            ks = kb[order]
+            i = np.minimum(np.searchsorted(ks, ka[seen]), len(ks) - 1)
+            hit = ks[i] == ka[seen]
+            j = order[i[hit]]
+            kept, total = kept + int(hit.sum()), total + int(seen.sum())
+            off.append(np.hypot(xb[j] + 0.5 - u[seen][hit], yb[j] + 0.5 - v[seen][hit]))
+        off = np.concatenate(off)
+        nan = float("nan")
+        out.append(dict(spacing=sp, share=kept / max(total, 1), strokes=total,
+                        median=float(np.median(off)) if len(off) else nan,
+                        p90=float(np.percentile(off, 90)) if len(off) else nan))
+    return out
 
 
 # ---------------------------------------------------------------- the stroke rasteriser
@@ -672,13 +731,8 @@ def strokes(canvas, base, region, depth, fx, fy, detail, nat, back, rng, s, P=No
     # a dab may run out over the sky only from inside a full clump: from a stray sprig it paints a dark dot in the sky
     k = int(9 * s) | 1
     full = cv2.blur((nat > 0.5).astype(np.float32) * ~back, (k, k)) > 0.5
-    layers = (  # spacing, width, opacity (built, natural), where, natural dab size
-        (9.0, (7.0, 10.0), (0.3, 0.85), None, 1.5),
-        (5.0, (3.5, 5.0), (0.3, 0.9), 0.035, 1.25),
-        (3.0, (1.6, 2.4), (0.25, 0.9), 0.08, 1.0),
-    )
     A = anchor(P) if P is not None else None
-    for li, (spacing, wr, (op0, op1), need, clump) in enumerate(layers):
+    for li, (spacing, wr, (op0, op1), need, clump) in enumerate(LAYERS):
         sp = spacing * s
         salt = int(rng.integers(1 << 30))
         # on the screen: a jittered grid, kept where there is no surface to fix a stroke to (the sky, or all of a
@@ -1173,12 +1227,12 @@ def _selftest():
     assert np.hypot(fx, fy).min() > 0.99, "a zero stroke direction paints a square"
     # strokes are fixed to the world: a pinhole view of a wall over the ground, and the same view panned 20 px (a
     # crop), lay the same strokes on the same spots, and the camera fit finds the focal length
-    def pinhole(h, w, f, x0):
+    def pinhole(h, w, f, x0, cx=0.0):
         ys, xs = np.mgrid[0:h, 0:w].astype(np.float64)
-        rx, rz = (xs + x0 + 0.5 - 100.0) / f, -(ys + 0.5 - h * 0.4) / f  # rays (rx, 1, rz) from a camera at z 1.5
+        rx, rz = (xs + x0 + 0.5 - 100.0) / f, -(ys + 0.5 - h * 0.4) / f  # rays (rx, 1, rz) from a camera at (cx, 0, 1.5)
         zg = np.where(rz < 0, 1.5 / np.maximum(-rz, 1e-6), np.inf)  # depth to the ground
         z = np.minimum(zg, 10.0)  # the wall at y 10
-        pos = np.stack([rx * z, z, 1.5 + rz * z], -1).astype(np.float32)
+        pos = np.stack([cx + rx * z, z, 1.5 + rz * z], -1).astype(np.float32)
         return dict(depth=z.astype(np.float32), position=pos, sky=np.zeros((h, w), bool))
     Pa, Pb = pinhole(120, 200, 100.0, 0), pinhole(120, 160, 100.0, 20)
     Aa, Ab = anchor(Pa), anchor(Pb)
@@ -1189,6 +1243,9 @@ def _selftest():
     sa = set(zip(ka[inner].tolist(), (xa[inner] - 20).tolist(), ya[inner].tolist()))
     sb = set(zip(kb.tolist(), xb.tolist(), yb.tolist()))
     assert len(sa) > 100 and len(sa & sb) / len(sa) > 0.97, "a pan keeps the strokes where they were"
+    # and a sideways move (the ground slides past the wall) lays most of them again on their own surface point
+    pm = persist([Pa, pinhole(120, 200, 100.0, 0, cx=0.05)], spacings=[6.0])[0]
+    assert Aa["cam"] is not None and pm["strokes"] > 300 and pm["share"] > 0.9 and pm["median"] < 0.75, pm
     # strokes stay inside their material: the red wall stays red right up to the corner, the blue wall blue
     h, w = left.shape
     band_l = left & (np.arange(w)[None, :] >= w * 0.5 - 4)
@@ -1244,6 +1301,9 @@ def main():
     pt.add_argument("--step", type=int, default=1, help="write every n-th frame (3 for a cheap preview)")
     pt.add_argument("--size", default="", help="WxH of the written frames, e.g. 480x270 (default: full size)")
     pt.add_argument("--seed", type=int, default=7)
+    pp = sub.add_parser("persist", help="how well the strokes hold still across a moving camera's frames (renders "
+                                         "with their .npz passes, in order)")
+    pp.add_argument("renders", nargs="+")
     a = ap.parse_args()
     if a.selftest:
         _selftest()
@@ -1257,6 +1317,19 @@ def main():
         cv2.imwrite(stem + ".lines.png", (lines * 255 + 0.5).astype(np.uint8))
         np.savez_compressed(stem + ".layers.npz", **{k: v.astype(np.float16) for k, v in layers.items()})
         print(f"painted {a.out}")
+    elif a.cmd == "persist":
+        if len(a.renders) < 2:
+            raise SystemExit("persist needs two or more frames")
+        Ps = []
+        for r in a.renders:
+            img = read_rgb(r)
+            Ps.append(load_passes(os.path.splitext(r)[0] + ".npz", img.shape[:2]))
+        h = Ps[0]["depth"].shape[0]
+        for L, m in zip(LAYERS, persist(Ps)):
+            print(f"strokes {L[0]:g} px apart at 1080p ({m['spacing']:.1f} px here): {100 * m['share']:.1f}% of "
+                  f"{m['strokes']} still-visible strokes come back, off their surface point by median "
+                  f"{m['median']:.2f} px (90% under {m['p90']:.2f} px)")
+        print(f"{len(Ps)} frames, {h} px high")
     elif a.cmd in ("blend", "film"):
         real, drawn = read_rgb(a.real), read_rgb(a.drawn)
         P = load_passes(a.npz or os.path.splitext(a.real)[0] + ".npz", real.shape[:2])

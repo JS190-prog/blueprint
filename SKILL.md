@@ -510,12 +510,32 @@ python tools/paintover.py film --real blueprint-out/courtyard/render_aerial_pp.p
 
 `--passes` (`tools/paintpass.py`) writes depth, normal, position, diffuse colour and object/material index beside
 each still as `<still>.npz`. `tools/paintover.py` runs in the `anime` conda env (numpy, opencv, numba;
-`~/miniconda3/envs/anime/python.exe`, no activation needed). `paint` writes the drawing, its ink and
+`~/miniconda3/envs/anime/python.exe`, no activation needed: it puts the env's `Library\bin` on PATH itself, without
+which numpy's LAPACK kills the process with no message, exit 0xC06D007F). `paint` writes the drawing, its ink and
 `.layers.npz`; `film` writes the frames: blank paper, the pen (`--pen` s), the colour (`--colour` s), the turn from
 `--origin` (x,y in metres, the tree the house is built round) outward with the sky last (`--turn` s). Every stage
 can be set to 0. Strokes and the pen's breaks are fixed to the surfaces, so in a moving camera's frames they stay on
-the house instead of sliding over it (on a 30 cm-a-frame truck at 960x540, 95 % of the large strokes and 88 % of the
-middle ones came back on the same spot; the finest, about a pixel apart there, blink more). A film is CPU work only: the preview (`--step 3 --size 480x270`) of a 15 s film takes under a minute.
+the house instead of sliding over it; the paper's grain stays on the screen on purpose, as the sheet in front of the
+lens. A film is CPU work only: the preview (`--step 3 --size 480x270`) of a 15 s film takes under a minute.
+
+Before a moving shot is painted, render a few frames of the move with the passes and count the strokes that come
+back on the same surface point (`--cpu`: half the cores, while another job has the GPU):
+
+```
+blender -b --factory-startup --python-exit-code 1 -P tools/paintmove.py -- --out blueprint-out/courtyard/move_test --frames 6 --truck 0.3 --target 8,8.5,1.4 --cpu houses/courtyard/build.py corner --samples 32 --res 960x540
+python tools/paintover.py persist blueprint-out/courtyard/move_test/render_0?.png
+```
+
+- **What holds is how far apart the strokes are on the screen, not their layer.** On a 30 cm-a-frame truck, strokes
+  4.5 px apart came back 95 %, 2.5 px 88 %, 1.5 px 68 % (73 % in the same move at 180p), under a pixel 15-35 %. The
+  finest layer is 3 px apart at 1080p, so it should hold near 88 % in the film (not measured at 1080p yet), and a
+  270p preview of a moving shot blinks far more than the film will: judge the blinking from `persist`, not from
+  that preview.
+- **Count strokes, not pixels.** Comparing two painted frames pixel by pixel, even warped onto each other with the
+  passes, measured mostly the render's own change from frame to frame (about 6/255 at 32 CPU samples) and barely told
+  screen-fixed paint from world-fixed paint. A pan cut from one 1080p frame (no render change) did: 4.20/255 to
+  0.34/255.
+- Leaving out the lattice cells a surface only grazes made the large strokes worse (95 to 90 %): kept as it is.
 
 ## Rules that cost a day each to learn
 
