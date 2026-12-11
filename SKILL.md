@@ -527,10 +527,10 @@ python tools/paintover.py persist blueprint-out/courtyard/move_test/render_0?.pn
 ```
 
 - **What holds is how far apart the strokes are on the screen, not their layer.** On a 30 cm-a-frame truck, strokes
-  4.5 px apart came back 95 %, 2.5 px 88 %, 1.5 px 68 % (73 % in the same move at 180p), under a pixel 15-35 %. The
-  finest layer is 3 px apart at 1080p, so it should hold near 88 % in the film (not measured at 1080p yet), and a
-  270p preview of a moving shot blinks far more than the film will: judge the blinking from `persist`, not from
-  that preview.
+  9 px apart came back 97 %, 4.5-5 px 95 %, 2.5-3 px 88 %, 1.5 px 68-73 %, under a pixel 15-35 % (the same move
+  rendered at 1080p, 540p and 180p). So the film at 1080p keeps all three layers (97 / 95 / 88 %), while a 270p
+  preview of a moving shot blinks far more than the film will: judge the blinking from `persist`, not from that
+  preview. The 1080p check (6 frames, 32 samples, GPU) took 3.5 min to render and 40 s to measure.
 - **Count strokes, not pixels.** Comparing two painted frames pixel by pixel, even warped onto each other with the
   passes, measured mostly the render's own change from frame to frame (about 6/255 at 32 CPU samples) and barely told
   screen-fixed paint from world-fixed paint. A pan cut from one 1080p frame (no render change) did: 4.20/255 to
