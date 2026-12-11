@@ -781,11 +781,16 @@ def fetch(url, cache_dir, data=None, offline=False, refresh=False, counter=None)
     req = urllib.request.Request(url, data=body, headers={"User-Agent": USER_AGENT, "Accept": "application/json"})
     try:
         with urllib.request.urlopen(req, timeout=120) as resp:
-            payload = json.loads(resp.read().decode("utf-8"))
+            raw = resp.read()
     except urllib.error.HTTPError as exc:
         # no automatic retry: a busy public server is not asked again by a loop
         raise RuntimeError(f"{host} answered HTTP {exc.code}; run again later or pick another instance "
                            f"(--overpass-url for Overpass): {exc.read()[:200]!r}") from None
+    try:
+        payload = json.loads(raw.decode("utf-8"))
+    except ValueError:  # not UTF-8 or not JSON: some instances answer HTTP 200 with an error page
+        raise RuntimeError(f"{urllib.parse.urlparse(url).netloc} answered a body that is not JSON; run again later "
+                           f"or pick another instance (--overpass-url for Overpass): {raw[:200]!r}") from None
     os.makedirs(cache_dir, exist_ok=True)
     with open(path, "w", encoding="utf-8") as fh:
         json.dump(payload, fh, ensure_ascii=False)
