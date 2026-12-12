@@ -105,6 +105,24 @@ into a film, never committed and never uploaded, which is also why they need no 
    red route draws itself, `--shot opener`) and `walk`; every stage has a `dry` command with `--expect-frames {count}`
    so the preflight refuses a scene whose frame count differs from the job's. Run `--preflight` first.
 
+## The route as one 3D map shot
+
+When the film only needs "this is the way, N minutes on foot" (an arrival guide where the host wants one map and no
+street scenes, 더파인하우스 2026-12-11), `tools/route_map.py` renders the same `route.json` as a single shot: a dark
+massing model, the red route drawing itself, a pin landing on the destination, one camera move from map-like to
+leaning toward the house. It is made for an upright frame: the route is fitted into the window the player leaves
+clear, and the run fails when the route leaves it by more than 3 % of the frame or buildings hide more than 12 % of the line.
+
+- No text is rendered. `track.json` gives the two pins' places in every frame, and the film (Remotion, HTML) lays the
+  name labels there. A second language then swaps labels without a new render.
+- The frame count and the seconds at which the line draws come from a timing file the film writes from its
+  narration. A narration in another language is a different length (Korean 122 frames, English 149 for the same
+  sentence), so each language renders its own frames: about 2.5 minutes at 1080x1920, 48 samples.
+- Preview at 270x480, `--step 3`, 8 samples first; `--check` alone prints the fit and writes `track.json` in seconds.
+- Name the destination building (`--dest`) when the door is on a side a neighbour is nearer to: the default is the
+  footprint nearest the path's end.
+- Attribution is the route's own (OpenStreetMap ODbL; VWorld buildings CC BY).
+
 ## The upright short
 
 - `--res 1080x1920` (preview 480x854, or 270x480 for stills) makes the walk a short: the lens is 24 mm x 0.72
