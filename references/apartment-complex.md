@@ -243,6 +243,15 @@ stack up. Around it:
   upload. The Seocho film went up private and was made public in Studio, which first asked for Google's identity check
   on the person's phone (2026-12-09); the agent cannot pass that, and the check's tab stayed open in the browser. Link each
   Short's "related video" to the film only after the film is public (the picker lists public videos only).
+- **What the channel's own presale films measured** (YouTube Studio, lifetime to 2026-12-12; OpenCrab YouTube project
+  `4f21aae5-b561-4c89-b34f-6321ee09ce17`, pack `11c6359b-…`): the three presale films (190-255 s) are the channel's best
+  long-forms. Thumbnail click-through 9.5-12.3%, average percentage viewed 49-62%, still watching at 0:30 65.8-79.4%,
+  against 1.8-6.1% / 7-30% / 29-59% for the MCPWorld lectures. Most views come from YouTube search on the complex name
+  (Wangsuk: 423 of 463 views; searches '왕숙 한신더휴센텀', '서초 롯데캐슬 아트팰리스'), so keep the complex name first in
+  the title and keep the film short; lengthen it only for what buyers ask (the plan's weak points per unit type, price,
+  who may apply). The long-form audience is 95.8% men, 80% aged 45-64, watching 59% on a computer or TV (last 28 days),
+  so captions and cards stay large. Viewers of other presale films commented on plan flaws ("화장실 옆 화장실"); name a
+  unit's weak point when the plan shows one, as a fact of the plan, not an opinion.
 - **Four hooks that held viewers in other people's presale videos, each only when a fact carries it** (benchmark,
   2026-12-06; views per subscriber, because the builders' own view counts follow their ad spend):
   - the number that does not fit: "17억대 분양가 … 대장 아파트 실거래가는 16억 5천 … 그런데 저렴하다는 말이 나온다"
