@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__ · 미리보기</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #111; color: #ddd; font: 14px/1.4 system-ui, sans-serif; }
+  body { display: flex; flex-direction: column; }
+  #stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; position: relative; }
+  canvas { max-width: 100%; max-height: 100%; display: block; background: #000; }
+  #note { position: absolute; left: 12px; top: 10px; font-size: 12px; color: #aaa; text-shadow: 0 1px 2px #000; }
+  #load { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 16px; }
+  #bar { padding: 8px 12px 12px; background: #1b1b1b; display: grid; grid-template-columns: auto 1fr auto; gap: 6px 12px; align-items: center; }
+  #bar button { background: #2c2c2c; color: #eee; border: 1px solid #444; border-radius: 6px; padding: 5px 12px; font: inherit; cursor: pointer; }
+  #bar button:focus-visible, #time:focus-visible { outline: 2px solid #8ab4f8; }
+  #track { position: relative; }
+  #time { width: 100%; margin: 0; }
+  #ticks { position: relative; height: 14px; }
+  #ticks i { position: absolute; top: 0; width: 2px; height: 10px; background: #e8a33c; transform: translateX(-1px); }
+  #read { font-variant-numeric: tabular-nums; min-width: 9em; text-align: right; }
+  #chips { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; }
+  #chips button { padding: 2px 9px; font-size: 12px; }
+  #opts { grid-column: 1 / -1; display: flex; gap: 16px; align-items: center; font-size: 12px; color: #aaa; }
+  @media (prefers-reduced-motion: reduce) { #bar button { transition: none; } }
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="c" aria-label="장면 미리보기"></canvas><div id="note">three.js 미리보기 · 동선·타이밍·구도·배치·해 방향을 봅니다. 재질·유리·실내광은 Cycles 스틸로 확인합니다.</div><div id="load">장면을 여는 중…</div></div>
+<div id="bar">
+  <button id="play" type="button" aria-label="재생">재생</button>
+  <div id="track"><input id="time" type="range" min="0" max="1" step="0.001" value="0" aria-label="시간"><div id="ticks"></div></div>
+  <span id="read">0.00 s</span>
+  <div id="chips"></div>
+  <div id="opts">
+    <label>노출 <input id="exp" type="range" min="-3" max="3" step="0.1" value="0"></label>
+    <label><input id="fx" type="checkbox" checked> 흐림·AO·필름 결</label>
+    <span>스페이스 재생 · ←/→ 한 프레임 · Shift+←/→ 1초 · Home/End</span>
+  </div>
+</div>
+<script>/*THREE*/</script>
+<script>/*KIT*/</script>
+<script>
+(async () => {
+  const DATA = '__DATA__';
+  const packed = await (await fetch('data:application/octet-stream;base64,' + DATA)).blob();
+  const buf = await new Response(packed.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+  const hl = new DataView(buf).getUint32(0, true);
+  const head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, hl)));
+  const base = 4 + hl;
+  const view = (ref, T) => new T(buf, base + ref[0], ref[1] / T.BYTES_PER_ELEMENT);
+  const q = new URLSearchParams(location.search);
+
+  const [W, H] = head.size;
+  const rw = Math.min(+q.get('w') || 1600, Math.floor(innerWidth * devicePixelRatio)), rh = Math.round(rw * H / W);
+  const canvas = document.getElementById('c');
+  const mulberry = (a) => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  const real = MCPWorldPhotoreal(THREE, { size: [rw, rh], random: mulberry }, canvas, { samples: 4 });
+  const scene = new THREE.Scene();
+  scene.fog = new THREE.FogExp2(new THREE.Color(0, 0, 0), head.fog);
+  scene.add(real.sky);
+
+  // Radiometric scale: the scene's strongest sun becomes the kit's sun (22, the scale its sky is made for); every lamp,
+  // glow and the sun itself are Blender's values times K, and the exposure divides K out again, so a surface comes out
+  // as bright as in Blender at the scene's own exposure.
+  const suns = head.suns.map((s) => view(s.track, Float32Array));
+  let sMax = 0;
+  for (const s of suns) for (let i = 3; i < s.length; i += 7) sMax = Math.max(sMax, s[i]);
+  const K = 22 / (sMax || 4);
+
+  const textures = await Promise.all(head.images.map(async (im) => {
+    const img = new Image();
+    img.src = URL.createObjectURL(new Blob([new Uint8Array(buf, base + im.data[0], im.data[1])], { type: im.mime }));
+    await img.decode();
+    const tx = new THREE.Texture(img);
+    tx.wrapS = tx.wrapT = THREE.RepeatWrapping;
+    tx.anisotropy = 8;
+    tx.needsUpdate = true;
+    return tx;
+  }));
+  const tex = (i, colour) => {
+    const t = textures[i];
+    if (colour) t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  };
+  const mats = head.materials.map((d) => {
+    if (d.glass) return new THREE.MeshStandardMaterial({ color: new THREE.Color(0.02, 0.025, 0.03), roughness: 0.04, metalness: 1,
+      transparent: true, opacity: 0.35, depthWrite: false });
+    const m = new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(...d.color), roughness: d.rough, metalness: d.metal });
+    if (d.map != null && textures[d.map]) m.map = tex(d.map, true);
+    if (d.roughMap != null && textures[d.roughMap]) m.roughnessMap = tex(d.roughMap);
+    if (d.normalMap != null && textures[d.normalMap]) { m.normalMap = tex(d.normalMap); m.normalScale.setScalar(d.normalScale ?? 1); }
+    if (d.emissive) m.emissive.setRGB(...d.emissive.map((v) => v * K));
+    if (d.sheet) Object.assign(m, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 });
+    if (d.alphaTest) { m.alphaTest = d.alphaTest; m.side = THREE.DoubleSide; if (d.alphaMap != null && textures[d.alphaMap]) m.alphaMap = tex(d.alphaMap); }
+    return real.pbr(m);
+  });
+
+  const geos = head.meshes.map((g) => {
+    if (!g) return null;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(view(g.pos, Float32Array), 3));
+    geo.setAttribute('normal', new THREE.BufferAttribute(view(g.nrm, Int16Array), 3, true));
+    geo.setAttribute('uv', new THREE.BufferAttribute(view(g.uv, Float32Array), 2));
+    geo.setIndex(new THREE.BufferAttribute(view(g.idx, g.wide ? Uint32Array : Uint16Array), 1));
+    g.groups.forEach(([s, c], i) => geo.addGroup(s, c, i));
+    geo.userData.mats = g.groups.map((x) => mats[x[2]]);
+    return geo;
+  });
+
+  // Samples and poses: (x, y, z, qx, qy, qz, qw, sx, sy, sz) per sample, interpolated between samples.
+  const F = head.frames, fps = head.fps, duration = (F[F.length - 1] - F[0]) / fps;
+  const at = (t) => {
+    const f = F[0] + Math.max(0, Math.min(duration, t)) * fps;
+    let lo = 0, hi = F.length - 1;
+    while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (F[mid] <= f) lo = mid; else hi = mid; }
+    return [lo, F.length > 1 ? Math.max(0, Math.min(1, (f - F[lo]) / ((F[hi] - F[lo]) || 1))) : 0];
+  };
+  const pa = new THREE.Vector3(), pb = new THREE.Vector3(), qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), sa = new THREE.Vector3(), sb = new THREE.Vector3();
+  const poseAt = (arr, stride, rows, i, u, pos, quat, scl) => {
+    const r0 = Math.max(0, Math.min(rows - 1, i)), r1 = Math.max(0, Math.min(rows - 1, i + 1)), o0 = r0 * stride, o1 = r1 * stride;
+    pa.fromArray(arr, o0); pb.fromArray(arr, o1); pos.lerpVectors(pa, pb, u);
+    qa.fromArray(arr, o0 + 3); qb.fromArray(arr, o1 + 3); quat.slerpQuaternions(qa, qb, u);
+    if (scl) { sa.fromArray(arr, o0 + 7); sb.fromArray(arr, o1 + 7); scl.lerpVectors(sa, sb, u); }
+  };
+
+  // Objects: what never moves and is always there is merged by material; the rest moves on its own track.
+  const movers = [], buckets = new Map(), box = new THREE.Box3(), moverBox = new THREE.Box3();
+  const mtx = new THREE.Matrix4(), nmx = new THREE.Matrix3(), v = new THREE.Vector3();
+  const tp = new THREE.Vector3(), tq = new THREE.Quaternion(), ts = new THREE.Vector3();
+  for (const o of head.objects) {
+    const geo = geos[o.mesh];
+    if (!geo) continue;
+    if (o.pose && !o.vis) {
+      mtx.compose(tp.fromArray(o.pose), tq.fromArray(o.pose, 3), ts.fromArray(o.pose, 7));
+      nmx.getNormalMatrix(mtx);
+      const P = geo.attributes.position, N = geo.attributes.normal, U = geo.attributes.uv, I = geo.index.array;
+      geo.groups.forEach((g, gi) => {
+        const m = geo.userData.mats[gi];
+        if (!buckets.has(m)) buckets.set(m, { p: [], n: [], u: [] });
+        const b = buckets.get(m);
+        for (let k = g.start; k < g.start + g.count; k += 1) {
+          const j = I[k];
+          v.fromBufferAttribute(P, j).applyMatrix4(mtx); b.p.push(v.x, v.y, v.z); box.expandByPoint(v);
+          v.fromBufferAttribute(N, j).applyMatrix3(nmx).normalize(); b.n.push(v.x, v.y, v.z);
+          b.u.push(U.getX(j), U.getY(j));
+        }
+      });
+      continue;
+    }
+    const mesh = new THREE.Mesh(geo, geo.userData.mats);
+    mesh.matrixAutoUpdate = false;
+    mesh.castShadow = mesh.receiveShadow = true;
+    const track = o.track ? view(o.track, Float32Array) : Float32Array.from(o.pose);
+    mesh.userData = { o, track, rows: track.length / 10 };
+    poseAt(track, 10, mesh.userData.rows, mesh.userData.rows - 1, 0, tp, tq, ts);
+    if (!geo.boundingBox) geo.computeBoundingBox();
+    moverBox.union(geo.boundingBox.clone().applyMatrix4(mtx.compose(tp, tq, ts)));
+    movers.push(mesh);
+    scene.add(mesh);
+  }
+  for (const [m, b] of buckets) {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(b.n, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(b.u, 2));
+    const mesh = new THREE.Mesh(geo, m);
+    mesh.castShadow = !m.transparent;
+    mesh.receiveShadow = true;
+    scene.add(mesh);
+  }
+  for (const m of movers) if (m.material.some?.((x) => x.transparent)) m.castShadow = false;
+
+  // The sun's shadow box covers what is built (the moving parts), else the whole scene.
+  const focus = moverBox.isEmpty() ? box : moverBox, centre = focus.getCenter(new THREE.Vector3());
+  const reach = Math.min(120, Math.max(8, focus.getSize(new THREE.Vector3()).length() * 0.6));
+  const sunLight = real.sun(reach, 4096);
+  scene.add(sunLight, sunLight.target);
+  sunLight.target.position.copy(centre);
+  const fills = suns.slice(1).map(() => { const l = new THREE.DirectionalLight(); scene.add(l, l.target); l.target.position.copy(centre); return l; });
+  const lamps = head.lights.map((d) => {
+    const l = d.type === 'POINT' ? new THREE.PointLight() : new THREE.SpotLight();
+    l.color.setRGB(...d.color);
+    l.decay = 2;
+    if (l.isSpotLight) {
+      l.angle = d.type === 'AREA' ? 1.4 : Math.min(1.5, d.angle / 2);
+      l.penumbra = d.type === 'AREA' ? 1 : Math.min(1, d.blend);
+      scene.add(l.target);
+    }
+    l.userData = { d, track: view(d.track, Float32Array) };
+    scene.add(l);
+    return l;
+  });
+
+  const camTrack = view(head.camera, Float32Array);
+  const camera = new THREE.PerspectiveCamera(40, W / H, head.clip[0], head.clip[1]);
+  const before = camera.clone();
+  const setCamera = (cam, t) => {
+    const [i, u] = at(t);
+    poseAt(camTrack, 11, F.length, i, u, cam.position, cam.quaternion);
+    cam.fov = camTrack[i * 11 + 10] + (camTrack[Math.min(F.length - 1, i + 1) * 11 + 10] - camTrack[i * 11 + 10]) * u;
+    cam.updateProjectionMatrix();
+  };
+
+  const sunDir = new THREE.Vector3(), moonDir = new THREE.Vector3(0, -1, 0), dir = new THREE.Vector3(), fwd = new THREE.Vector3();
+  const exposureIn = document.getElementById('exp'), fxIn = document.getElementById('fx');
+  const draw = (t) => {
+    const [i, u] = at(t), j = Math.min(F.length - 1, i + 1), near = u < 0.5 ? i : j;
+    for (const m of movers) {
+      const { o, track, rows } = m.userData;
+      m.visible = !o.vis || o.vis.some(([a, b]) => near >= a && near < b);
+      if (!m.visible) continue;
+      poseAt(track, 10, rows, i - (o.from || 0), u, tp, tq, ts);
+      m.matrix.compose(tp, tq, ts);
+      m.matrixWorldNeedsUpdate = true;
+    }
+    // The strongest sun lights the scene and the sky; the others fill without shadows.
+    const order = suns.map((s, k) => [s[i * 7 + 3], k]).sort((a, b) => b[0] - a[0]);
+    const lerp7 = (s, c) => s[i * 7 + c] + (s[j * 7 + c] - s[i * 7 + c]) * u;
+    if (order.length) {
+      const s = suns[order[0][1]];
+      sunDir.set(lerp7(s, 0), lerp7(s, 1), lerp7(s, 2)).normalize();
+    } else sunDir.set(0.3, 0.8, 0.5).normalize();
+    const air = real.atmosphere(scene, sunDir, moonDir, { haze: 13e-6, cloud: 0.35, time: t, moon: 0, moonBright: 0,
+      stars: Math.max(0, Math.min(1, -sunDir.y * 8)) });
+    if (order.length) {  // Blender's sun colour and strength, reddened by the kit's air as the sun goes down
+      const s = suns[order[0][1]], c = air.sunColor, top = Math.max(c.r, c.g, c.b, 1e-6);
+      sunLight.color.setRGB(lerp7(s, 4) * c.r / top, lerp7(s, 5) * c.g / top, lerp7(s, 6) * c.b / top).multiplyScalar(lerp7(s, 3) * K);
+    } else sunLight.color.copy(air.sunColor).multiplyScalar(22 * Math.max(0, sunDir.y));
+    sunLight.position.copy(centre).addScaledVector(sunDir, reach * 3);
+    order.slice(1).forEach(([, k], n) => {
+      const s = suns[k], l = fills[n];
+      dir.set(lerp7(s, 0), lerp7(s, 1), lerp7(s, 2)).normalize();
+      l.position.copy(centre).addScaledVector(dir, reach * 3);
+      l.color.setRGB(lerp7(s, 4), lerp7(s, 5), lerp7(s, 6)).multiplyScalar(lerp7(s, 3) * K);
+    });
+    for (const l of lamps) {
+      const { d, track } = l.userData;
+      poseAt(track, 11, F.length, i, u, l.position, tq);
+      const power = track[i * 11 + 10] + (track[j * 11 + 10] - track[i * 11 + 10]) * u;
+      l.intensity = power * K / (d.type === 'AREA' ? Math.PI : 4 * Math.PI);
+      if (l.isSpotLight) l.target.position.copy(l.position).add(fwd.set(0, 0, -1).applyQuaternion(tq));
+    }
+    setCamera(camera, t);
+    setCamera(before, t - 1 / fps);
+    const stops = head.exposure[i] + (head.exposure[j] - head.exposure[i]) * u + +exposureIn.value;
+    const fx = fxIn.checked;
+    real.render(scene, camera, { exposure: 2 ** stops / K, ao: fx ? 0.8 : 0, aoRadius: 0.6, shutter: fx ? 0.5 : 0,
+      prevCamera: before, bloom: 0.3, knee: 1.5, shaft: sunDir.y > 0 ? 0.15 : 0, sunDir, grain: fx ? 0.012 : 0,
+      frame: Math.floor(t * fps) });
+  };
+
+  // Controls.
+  const timeIn = document.getElementById('time'), read = document.getElementById('read'), playBtn = document.getElementById('play');
+  timeIn.max = duration.toFixed(3);
+  let t = Math.max(0, Math.min(duration, +q.get('t') || 0)), playing = false, last = 0, dirty = true;
+  // The film's sound, when given: while it plays, its clock drives the picture.
+  const audio = head.audio ? new Audio(URL.createObjectURL(new Blob([new Uint8Array(buf, base + head.audio.data[0], head.audio.data[1])],
+    { type: head.audio.mime }))) : null;
+  const show = () => { timeIn.value = t; read.textContent = `${t.toFixed(2)} s · ${Math.round(F[0] + t * fps)}f`; dirty = true; };
+  const seek = (x) => { t = Math.max(0, Math.min(duration, x)); show(); };
+  const setPlay = (p) => {
+    if (audio) { if (p) { audio.currentTime = t + head.audio.offset; audio.play().catch(() => {}); } else audio.pause(); }
+    playing = p; playBtn.textContent = p ? '멈춤' : '재생'; playBtn.setAttribute('aria-label', playBtn.textContent); last = performance.now(); };
+  playBtn.onclick = () => { if (!playing && t >= duration) seek(0); setPlay(!playing); };
+  timeIn.oninput = () => { setPlay(false); seek(+timeIn.value); };
+  exposureIn.oninput = fxIn.onchange = () => { dirty = true; };
+  addEventListener('keydown', (e) => {
+    if (e.target.tagName === 'INPUT' && e.target.type === 'range' && e.key.startsWith('Arrow')) e.preventDefault();
+    const step = e.shiftKey ? 1 : 1 / fps;
+    if (e.key === ' ') { e.preventDefault(); playBtn.click(); }
+    else if (e.key === 'ArrowRight') { setPlay(false); seek(t + step); }
+    else if (e.key === 'ArrowLeft') { setPlay(false); seek(t - step); }
+    else if (e.key === 'Home') { setPlay(false); seek(0); }
+    else if (e.key === 'End') { setPlay(false); seek(duration); }
+  });
+  const ticks = document.getElementById('ticks'), chips = document.getElementById('chips');
+  for (const m of head.markers) {
+    if (m.t < 0 || m.t > duration) continue;
+    const tick = document.createElement('i');
+    tick.style.left = `${(m.t / duration) * 100}%`;
+    tick.title = `${m.label} ${m.t.toFixed(2)} s`;
+    ticks.append(tick);
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = `${m.label} ${m.t.toFixed(1)}`;
+    b.onclick = () => { setPlay(false); seek(m.t); };
+    chips.append(b);
+  }
+  const loop = (now) => {
+    if (playing) {
+      seek(audio && !audio.paused ? audio.currentTime - head.audio.offset : t + Math.min(0.1, (now - last) / 1000));
+      last = now;
+      if (t >= duration) setPlay(false);
+    }
+    if (dirty) { dirty = false; draw(t); }
+    requestAnimationFrame(loop);
+  };
+  show();
+  draw(t);
+  document.getElementById('load').remove();
+  requestAnimationFrame(loop);
+  // For a batch check: bp.seek(t) draws that moment now, bp.shot(t) returns it as a JPEG data URL.
+  window.bp = { duration, markers: head.markers, seek: (x) => { seek(x); dirty = false; draw(t); },
+    shot: (x) => { seek(x); dirty = false; draw(t); return canvas.toDataURL('image/jpeg', 0.9); } };
+})().catch((e) => { document.getElementById('load').textContent = `열지 못했습니다: ${e.message}`; console.error(e); });
+</script>
+</body>
+</html>

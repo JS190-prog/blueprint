@@ -67,6 +67,9 @@ chapter navigation, keyboard controls, reduced motion and any replay or seasonal
   (`blender_search_assets`, `blender_get_asset`, `blender_acquire_asset`); without them the furniture is modelled.
 - **Optional, for a voice-over:** a local Qwen3-TTS voice clone, set up in `~/.blueprint/tts.json` (`python`, `runner`,
   `ref_wav`, `ref_text`, `takes`) or the `QWEN_TTS_*` variables; see `tools/voice.py`. No TTS service is called.
+- **Optional, for the browser preview of a film (step 9):** three.js r158's classic `three.min.js` and the photoreal
+  kit `photoreal.js` (MCPWorld `scripts/theme_video_photoreal.js`) in `~/.blueprint/web/`, or their paths in
+  `~/.blueprint/webpreview.json` (`{"three": ..., "kit": ...}`).
 - **Optional, on a laptop:** `~/.blueprint/render.json` `{"before": [...], "after": [...]}`, two commands (argument
   lists) that switch the maker's cooling profile to performance and back; see "Fit the card".
 
@@ -312,9 +315,10 @@ Things learnt building the transit kit (bus, EMU, street; 2026-12-06):
    spoken Hangul before synthesis (`12개` → 열두 개, `Have a daily AI` → 해브 어 데일리 에이아이); preview with
    `python -I <that skill>/scripts/pron.py check narration.json` and respell any word it marks as a guess.
 9. **Check frames, not code.** Contact sheets every second of the film at low resolution before the long render.
-   **A narrated film is approved three times, cheapest first: a plan film before anything is built, one 270p preview
-   of the built scenes, then 1080p.** The plan film (`tools/animatic.py`) is the script spoken by the film's own voice
-   over one generated still per shot (a `shot` field on the line that starts it, the lines after it keep it) with the
+   **A narrated film is approved three times, cheapest first: a plan film before anything is built, a browser preview
+   of the built scenes, then 1080p** (between the last two, Cycles stills for the look and a 270p preview only of the
+   shots the browser cannot show; a film without narration starts at the browser preview). The plan film
+   (`tools/animatic.py`) is the script spoken by the film's own voice over one generated still per shot (a `shot` field on the line that starts it, the lines after it keep it) with the
    film's captions, and a numbered sheet of the shots. Generate the stills with the machine's image model (Codex:
    `animatic.py images plan/shots.json --imagegen <codex_imagegen.py> --homes main,alt`, one job per account at a time;
    check the accounts' credit first); the plan is shown only when every shot has its image, a grey card with words is not a plan (the person, 2026-12-04). The
@@ -324,6 +328,27 @@ Things learnt building the transit kit (bus, EMU, street; 2026-12-06):
    it were of this kind, and each round of them cost a rebuild and an hour of 270p render; the plan film takes the
    voice time plus a few minutes. The stills are a brief, not the look: they are never cut into the film, and their
    text is drawn by the tool, never by the image model.
+   **The built scene is approved in the browser before any Cycles film (the person, 2026-12-15).** `tools/webpreview.py`
+   writes the film script's own scene, camera, moving parts, suns and lamps into one HTML file that plays in three.js
+   through the photoreal kit (physical sky and sky light, sun shadows, ambient occlusion, motion blur, AgX), at the
+   scene's own exposure. The person drags the time bar, plays it with the narration (`--audio`), steps frames and jumps
+   to the film's moments (`--markers timeline.json`), with nothing to install and no GPU render:
+
+       blender -b --factory-startup --python-exit-code 1 -P tools/webpreview.py -- --out blueprint-out/courtyard/preview.html \
+           --markers houses/courtyard/timeline.json [--audio voice.wav] [--step 3] houses/courtyard/film.py --no-render
+
+   On it they approve the path, the timing, the framing, the layout and the build order, and where the sun stands;
+   a fix found there is exported again (minutes), never rendered. It is not where a look is approved, so say so when
+   showing it: each material is its Principled colour, roughness and normal image (box mapping kept), node effects
+   show as the finished material throughout (the courtyard's clay-to-real wave and flashes do not play), the sky is
+   the kit's for the scene's sun, lamps light without bounce, glass is a tinted mirror. Those are approved on Cycles
+   stills of the moments concerned (step 4). Only object motion is exported: a mesh that deforms (a rig, cloth, shape
+   keys) keeps its first pose, so shots with people keep the number checks below and get a 270p Cycles preview of
+   those shots alone. Scanned plants are thinned to `--mesh-tris` (cards kept at random and grown, bark clustered);
+   a single flat sheet (the input sketch or plan) keeps its picture at 2,048 px. Measured on the courtyard
+   (2026-12-15): 2,750 objects, 32 M polygons of trees thinned to 513 k triangles, 720 frames sampled on the CPU in
+   8 minutes (`--step 3`: 4.5), a 25 MB file, about 20 ms a frame on the RTX 5050. It opens by double-click; the
+   person's browser needs WebGL 2.
    After the 270p preview, a fix is checked the cheapest way that shows it, never with a whole new preview:
    a sentence, a reading or a comma: speak the line again, `clock.py frames`, and cut the approved 270p frames of the
    scenes whose length changed to the new length (trim the end, or drop frames evenly) under the new voice, minutes;
@@ -331,11 +356,12 @@ Things learnt building the transit kit (bus, EMU, street; 2026-12-06):
    render only that scene at 270p, every other clip reused. The 1080p render then makes everything at its true length.
    The resumable job builds only the stages it still has to render for its preflight (`tools/longrender.py`); a
    pipeline that preflights every stage, reused or not, spent 38 of its 60 minutes of a one-line fix doing so.
-   **Check first, then make the final: the first whole film the person sees is a 270p preview of every third frame,
-   then 1080p. Nothing in between.** Render every clip at 480x270 (upright 270x480) with 6 samples and `--step 3`, cut
-   it with the narration at a third of the frame rate and show that: the apartment's 24.6 s film takes about 8 minutes
-   this way, against about 43 for every frame at 854x480. It settles what a preview is for, the path, the timing and
-   the framing. What it cannot show is settled on stills, before it: materials, small fittings and the view outside on
+   **Check first, then make the final: the first whole film the person sees is the browser preview; after it, a 270p
+   preview only of the shots it cannot show (people and other deforming meshes, a material change the film is about,
+   lights coming on in a dark room), then 1080p. Nothing in between.** Render those clips at 480x270 (upright
+   270x480) with 6 samples and `--step 3`, cut it with the narration at a third of the frame rate and show that: the apartment's 24.6 s film takes about 8 minutes
+   this way, against about 43 for every frame at 854x480. In those shots it settles what the browser could not: the
+   motion of what deforms and the timing of what changes look. What it cannot show is settled on stills, before it: materials, small fittings and the view outside on
    960x540 or 1080p stills (step 4), a caption's size on one 1080p frame. Compared side by side on the apartment
    (2026-12-03), 270p, 360p and 480p read the same for path and framing; 270p loses thin lines (chair spindles, a
    picture frame's edge) and its 6 samples leave blotches that may shimmer in motion, which is noise, not a fault of
