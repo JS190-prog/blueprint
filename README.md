@@ -61,6 +61,14 @@ blender -b --factory-startup -P houses/courtyard/film.py -- --res 1920x1080 --sa
 Stills and frames land in `blueprint-out/`. See [SKILL.md](SKILL.md) for the film's sound, the counter overlay and
 the method for a new house.
 
+A landscape film needs no Blender at all: one GLSL shader (terrain, trees, water, clouds, fog) rendered with ModernGL
+from a shot list, five aerial shots from a snowy forest to a river at sunset in the example
+([references/glsl-landscape.md](references/glsl-landscape.md)):
+
+```
+uv run tools/glfilm/render.py tools/glfilm/landscapes.json --preview --out blueprint-out/landscape/preview.mp4
+```
+
 ## Credits
 
 Materials, plants and rocks: [Poly Haven](https://polyhaven.com), CC0. The sound kit renders everything in code; its

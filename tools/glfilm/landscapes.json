@@ -1,0 +1,508 @@
+{
+ "fps": 30,
+ "res": [
+  1920,
+  1080
+ ],
+ "aa": 2,
+ "xfade": 1.2,
+ "defaults": {},
+ "shots": [
+  {
+   "name": "snow_forest",
+   "duration": 8,
+   "fov": 50,
+   "scene": {
+    "seed": 3.0,
+    "terrainScale": 1400,
+    "terrainHeight": 50,
+    "terrainOffset": 10,
+    "river": [
+     40,
+     400,
+     14,
+     2.0
+    ],
+    "riverX": 0,
+    "waterLevel": 0,
+    "snow": 1.0,
+    "snowLine": -1000,
+    "treeDensity": 0.7,
+    "treeSize": 9,
+    "treeHeight": 14,
+    "treeType": 0,
+    "treeClump": 0.85,
+    "treeColor": [
+     0.03,
+     0.07,
+     0.05
+    ],
+    "treeColor2": [
+     0.05,
+     0.1,
+     0.06
+    ],
+    "waterShallow": [
+     0.22,
+     0.38,
+     0.4
+    ],
+    "waterDeep": [
+     0.01,
+     0.03,
+     0.04
+    ],
+    "waterClarity": 1.2,
+    "ice": 0.1,
+    "waterRough": 0.05,
+    "sandWidth": 1.0,
+    "sunDir": [
+     0.7,
+     0.38,
+     0.3
+    ],
+    "sunColor": [
+     1.5,
+     1.45,
+     1.4
+    ],
+    "cloudCover": 0.0,
+    "fogDensity": 5e-05,
+    "exposure": 0.7,
+    "skyZenith": [
+     0.36,
+     0.5,
+     0.72
+    ]
+   },
+   "camera": [
+    {
+     "t": 0,
+     "pos": [
+      -15,
+      170,
+      -150
+     ],
+     "look": [
+      0,
+      0,
+      -110
+     ]
+    },
+    {
+     "t": 8,
+     "pos": [
+      15,
+      165,
+      -20
+     ],
+     "look": [
+      10,
+      0,
+      25
+     ]
+    }
+   ]
+  },
+  {
+   "name": "alpine_peak",
+   "duration": 9,
+   "fov": 50,
+   "scene": {
+    "seed": 11.0,
+    "terrainScale": 2600,
+    "terrainHeight": 650,
+    "terrainOffset": 200,
+    "peak": [
+     0,
+     0,
+     1900,
+     1100
+    ],
+    "snowLine": 1350,
+    "snow": 0.0,
+    "treeDensity": 0.8,
+    "treeSize": 8,
+    "treeHeight": 16,
+    "treeType": 0,
+    "treeLine": 1150,
+    "treeClump": 0.5,
+    "treeColor": [
+     0.03,
+     0.09,
+     0.04
+    ],
+    "treeColor2": [
+     0.06,
+     0.14,
+     0.05
+    ],
+    "grass": [
+     0.16,
+     0.3,
+     0.05
+    ],
+    "grass2": [
+     0.2,
+     0.28,
+     0.06
+    ],
+    "rock": [
+     0.33,
+     0.31,
+     0.29
+    ],
+    "sunDir": [
+     -0.55,
+     0.5,
+     0.45
+    ],
+    "cloudCover": 0.45,
+    "cloudHeight": 1500,
+    "cloudScale": 1800,
+    "fogDensity": 4e-05,
+    "fogFalloff": 0.0005
+   },
+   "camera": [
+    {
+     "t": 0,
+     "pos": [
+      2600,
+      1900,
+      2600
+     ],
+     "look": [
+      0,
+      1500,
+      0
+     ]
+    },
+    {
+     "t": 9,
+     "pos": [
+      3400,
+      2200,
+      1200
+     ],
+     "look": [
+      0,
+      1400,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "name": "alpine_lake",
+   "duration": 8,
+   "fov": 55,
+   "scene": {
+    "seed": 11.0,
+    "terrainScale": 2600,
+    "terrainHeight": 650,
+    "terrainOffset": 200,
+    "peak": [
+     -1800,
+     -2600,
+     1900,
+     1100
+    ],
+    "basin": [
+     0,
+     0,
+     260,
+     520
+    ],
+    "waterLevel": 0,
+    "snowLine": 1500,
+    "treeDensity": 0.85,
+    "treeSize": 8,
+    "treeHeight": 16,
+    "treeType": 0,
+    "treeLine": 1150,
+    "treeClump": 0.35,
+    "treeColor": [
+     0.03,
+     0.09,
+     0.04
+    ],
+    "treeColor2": [
+     0.06,
+     0.14,
+     0.05
+    ],
+    "waterShallow": [
+     0.55,
+     0.92,
+     0.85
+    ],
+    "waterDeep": [
+     0.01,
+     0.1,
+     0.12
+    ],
+    "waterClarity": 5,
+    "waterRough": 0.12,
+    "sunDir": [
+     -0.4,
+     0.6,
+     0.5
+    ],
+    "cloudCover": 0.4,
+    "cloudHeight": 2800,
+    "fogDensity": 4e-05,
+    "sandWidth": 0.4
+   },
+   "camera": [
+    {
+     "t": 0,
+     "pos": [
+      700,
+      650,
+      700
+     ],
+     "look": [
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "t": 8,
+     "pos": [
+      200,
+      500,
+      800
+     ],
+     "look": [
+      -200,
+      0,
+      -100
+     ]
+    }
+   ]
+  },
+  {
+   "name": "tropical_beach",
+   "duration": 9,
+   "fov": 55,
+   "scene": {
+    "seed": 23.0,
+    "terrainScale": 900,
+    "terrainHeight": 60,
+    "terrainOffset": 8,
+    "tilt": [
+     0.0,
+     0.06
+    ],
+    "waterLevel": 0,
+    "sandWidth": 5,
+    "treeDensity": 0.6,
+    "treeSize": 9,
+    "treeHeight": 12,
+    "treeType": 2,
+    "treeClump": 0.3,
+    "treeColor": [
+     0.07,
+     0.2,
+     0.05
+    ],
+    "treeColor2": [
+     0.15,
+     0.3,
+     0.06
+    ],
+    "grass": [
+     0.08,
+     0.18,
+     0.04
+    ],
+    "grass2": [
+     0.13,
+     0.24,
+     0.05
+    ],
+    "rock": [
+     0.22,
+     0.2,
+     0.18
+    ],
+    "sand": [
+     0.62,
+     0.5,
+     0.34
+    ],
+    "waterShallow": [
+     0.3,
+     0.8,
+     0.7
+    ],
+    "waterDeep": [
+     0.0,
+     0.18,
+     0.22
+    ],
+    "waterClarity": 9,
+    "waterRough": 0.3,
+    "surf": 1.0,
+    "sunDir": [
+     0.3,
+     0.75,
+     0.4
+    ],
+    "sunColor": [
+     1.7,
+     1.6,
+     1.45
+    ],
+    "cloudCover": 0.25,
+    "exposure": 0.65
+   },
+   "camera": [
+    {
+     "t": 0,
+     "pos": [
+      -160,
+      110,
+      -420
+     ],
+     "look": [
+      -60,
+      0,
+      -230
+     ]
+    },
+    {
+     "t": 9,
+     "pos": [
+      60,
+      100,
+      -430
+     ],
+     "look": [
+      140,
+      0,
+      -230
+     ]
+    }
+   ]
+  },
+  {
+   "name": "sunset_river",
+   "duration": 9,
+   "fov": 55,
+   "scene": {
+    "seed": 41.0,
+    "terrainScale": 1600,
+    "terrainHeight": 380,
+    "terrainOffset": 260,
+    "river": [
+     140,
+     700,
+     55,
+     6
+    ],
+    "riverX": 0,
+    "waterLevel": 0,
+    "sandWidth": 0.5,
+    "treeDensity": 0.85,
+    "treeSize": 8,
+    "treeHeight": 12,
+    "treeType": 1,
+    "treeLine": 700,
+    "treeClump": 0.25,
+    "treeColor": [
+     0.1,
+     0.2,
+     0.03
+    ],
+    "treeColor2": [
+     0.22,
+     0.32,
+     0.05
+    ],
+    "grass": [
+     0.15,
+     0.25,
+     0.04
+    ],
+    "rock": [
+     0.26,
+     0.24,
+     0.22
+    ],
+    "waterShallow": [
+     0.2,
+     0.3,
+     0.35
+    ],
+    "waterDeep": [
+     0.02,
+     0.05,
+     0.08
+    ],
+    "waterRough": 0.08,
+    "sunDir": [
+     0.0,
+     0.12,
+     1.0
+    ],
+    "sunColor": [
+     2.4,
+     1.35,
+     0.65
+    ],
+    "skyZenith": [
+     0.18,
+     0.22,
+     0.45
+    ],
+    "skyHorizon": [
+     1.0,
+     0.55,
+     0.35
+    ],
+    "fogColor": [
+     0.75,
+     0.55,
+     0.48
+    ],
+    "fogDensity": 5e-05,
+    "cloudCover": 0.5,
+    "cloudHeight": 1800,
+    "cloudScale": 1600,
+    "exposure": 0.8,
+    "saturation": 1.25,
+    "waterClarity": 2.0
+   },
+   "camera": [
+    {
+     "t": 0,
+     "pos": [
+      -60,
+      260,
+      -900
+     ],
+     "look": [
+      0,
+      60,
+      200
+     ]
+    },
+    {
+     "t": 9,
+     "pos": [
+      40,
+      300,
+      -350
+     ],
+     "look": [
+      60,
+      40,
+      800
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -1,6 +1,6 @@
 ---
 name: blueprint
-description: Turn a floor plan (an image or a DWG/DXF drawing), a pen sketch or a few reference images into a photoreal 3D house in Blender, then a film of it building itself. Every footing, post, board, tatami mat, shoji strip and roof panel is its own object, stills are matched against references, and the film opens on the input itself, assembles the house part by part on top of it, brings it to life and walks inside. Use when someone wants a plan, a sketch, a brochure page or a description of a house, an apartment, a villa or a room turned into 3D, renders, a walk-through, a "build" video or an architecture visualisation. 한국어 요청도 이 스킬이다 — "스케치로 3D 집 만들어줘", "분양 평면도(이미지)로 3D 아파트", "참고 사진처럼 집 지어줘", "집이 조립되는 영상", "도면 위에 집이 지어지는 영상", "건축 조립 애니메이션", "평면도로 집 안 걸어 들어가는 영상", "3D 집 렌더와 내레이션 영상", "DWG·DXF 도면으로 조립 영상", "CAD 평면도로 집이 지어지는 영상", "조경 도면으로 정원·공원 3D 영상", "분양·청약 단지 3D 영상(공사 과정부터 집 안까지)". DWG/DXF 도면으로 실내 렌더 한 장만 만드는 일은 cad-interior-render가 맡는다.
+description: Turn a floor plan (an image or a DWG/DXF drawing), a pen sketch or a few reference images into a photoreal 3D house in Blender, then a film of it building itself. Every footing, post, board, tatami mat, shoji strip and roof panel is its own object, stills are matched against references, and the film opens on the input itself, assembles the house part by part on top of it, brings it to life and walks inside. Use when someone wants a plan, a sketch, a brochure page or a description of a house, an apartment, a villa or a room turned into 3D, renders, a walk-through, a "build" video or an architecture visualisation. 한국어 요청도 이 스킬이다 — "스케치로 3D 집 만들어줘", "분양 평면도(이미지)로 3D 아파트", "참고 사진처럼 집 지어줘", "집이 조립되는 영상", "도면 위에 집이 지어지는 영상", "건축 조립 애니메이션", "평면도로 집 안 걸어 들어가는 영상", "3D 집 렌더와 내레이션 영상", "DWG·DXF 도면으로 조립 영상", "CAD 평면도로 집이 지어지는 영상", "조경 도면으로 정원·공원 3D 영상", "분양·청약 단지 3D 영상(공사 과정부터 집 안까지)", "셰이더·코드로만 만든 풍경 항공 영상(GLSL·ModernGL, Blender 없이)". DWG/DXF 도면으로 실내 렌더 한 장만 만드는 일은 cad-interior-render가 맡는다.
 ---
 
 # Blueprint
@@ -394,6 +394,26 @@ Things learnt building the transit kit (bus, EMU, street; 2026-12-06):
    `frameqc.py --flicker` (boil median 0.5-0.6 levels), and the white dashes it counted as fireflies by the balcony
    plant were sun glints on its leaves smeared by the camera's turn: they sit in the same place in neighbouring
    frames and `--clamp 4` did not change them. Noise moves between frames; a glint stays.
+
+## A landscape film from code alone
+
+An aerial film of terrain, forest, water and sky with no Blender scene and no asset: one GLSL fragment shader
+(raymarched terrain, distance-function trees, water, a cloud layer, height fog) rendered by ModernGL and piped to
+ffmpeg, from a shot list of camera keys. Use it for a flight over a site's country before the house appears, a mood
+film, or a request like "셰이더로 풍경 영상". Read [references/glsl-landscape.md](references/glsl-landscape.md)
+before the first shot; the tool is `tools/glfilm/render.py` with the five-shot example `tools/glfilm/landscapes.json`.
+
+```
+uv run tools/glfilm/render.py --selftest
+uv run tools/glfilm/render.py <job>/shots.json --dry
+uv run tools/glfilm/render.py <job>/shots.json --stills <abs out>/stills
+uv run tools/glfilm/render.py <job>/shots.json --preview --out <abs out>/preview.mp4
+uv run tools/glfilm/render.py <job>/shots.json --out <abs out>/film.mp4
+```
+
+It renders on the NVIDIA card (it sets Windows' high-performance preference for the interpreter it runs in) and
+keeps the one-render-at-a-time rule: it refuses to start while `nvidia-smi` shows the card busy. The first whole film
+shown is `--preview` (480x270, every third frame); the final follows its approval.
 
 ## A park from landscape drawings
 
