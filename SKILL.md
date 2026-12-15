@@ -85,7 +85,9 @@ python "$SKILL_DIR/houses/courtyard/fetch_assets.py"
 The apartment's script also fetches four scanned trees and Kenney's Car Kit (CC0) for the town outside its windows.
 Assets a person supplied for an earlier film are kept beside them and are looked for first: a retouched car pack at
 `~/.blueprint/cars/cars.blend` (`BLUEPRINT_CARS`; made by `tools/carkit.py`, with its licence file next to it), sewn
-furniture in `~/.blueprint/soft`, park trees in `~/.blueprint/park-library`. **Before modelling or downloading a
+furniture in `~/.blueprint/soft`, park trees in `~/.blueprint/park-library`. A plant, rock or hedge that is in none
+of them is made with `tools/plantgen.py` (find the species, add it to the library) before anything is downloaded or
+coded. **Before modelling or downloading a
 thing, look there and in `references/` for one already made**: the town's cars were coded twice and then fetched as a
 toy-like kit while a licensed pack retouched for an earlier film sat on disk, and the person had to point it out.
 Free licence-checked models downloaded for the community films sit in `~/.blueprint/blendkit`, `fab`, `sketchfab`,
@@ -424,8 +426,15 @@ read together into one scene, not one stage per sheet.
    12 species), so it is done once: `build.py` reads `--assets <manifest.json>`, else
    `~/.blueprint/park-library/manifest.json` when that exists, and every park reuses it. Keep the library out of
    temp folders, which get cleaned; a manifest that is named but missing stops the build. The build prints
-   `N trees (M from models)`: when M is short, add only the missing species to the library (`make/` beside the
-   manifest holds the scripts and notes of how its models were made). `--no-assets` gives stand-in trees for a first
+   `N trees (M from models)`: when M is short, add only the missing species to the library. First
+   `python tools/plantgen.py find <botanical or English name>` (1,362 generated plant presets; the Korean
+   landscape species are there under their English names: 소나무 Japanese Red Pine, 느티나무 Japanese Zelkova, 잣나무
+   Korean Pine, 메타세쿼이아 Dawn Redwood, 은행나무 Ginkgo, 왕벚나무 Japanese Cherry, 영산홍 Satsuki Azalea, 회양목
+   Common Box), then `plantgen.py add <the table's species name> --preset "<name>"` with the season's leaf colour,
+   which writes the model and the manifest entry in a few seconds. When the species is not in the catalog, take the
+   preset closest in habit and say in the report which species stands in for which. A scan is still the choice for
+   a plant the camera stops beside (`make/` beside the manifest holds the scripts and notes of how the scanned
+   models were made). `--no-assets` gives stand-in trees for a first
    layout check. Facilities come from `facilities.py` and `facility_types.json`: one type per block,
    built to the block's own outline (rounded outlines round play equipment are safety zones, not pads).
    **Stakes.** Every tree the standards say to stake gets one, at the model's trunk foot, chosen by the quantity
@@ -500,6 +509,11 @@ asset, the Blender ones run with `blender -b --factory-startup --python-exit-cod
 - `lookkit.py`: `clamp`, `focus`, `autofocus` and `haze` for a scene script (`--clamp`, `--fstop`, `--haze <visibility m>`):
   the haze is one camera-only slab of air that fades things to the horizon colour, so lighting and render noise stay as
   they were. `wear(material, ...)` takes the showroom finish off a Principled material.
+- `plantgen.py`: a plant, rock or scenery piece the library lacks, from ProcThreeTree's presets (MIT): `find` searches
+  the catalog by name, botanical name, kind or region, `add` writes the `.blend` and the park library's manifest entry
+  (`--profile game` for planting by the hundred, `closeup` beside the camera, `--leaf`/`--habit` for the season);
+  `setup` fetches the generator once into `~/.blueprint/treegen`. Its limits (drawn-looking bark up close, flat-card
+  presets, the browser preview) are in the docstring.
 - `finish.py`: temporal stabilise, optional vignette and frame-seeded grain into a new folder, resumable. Add it to a
   long render job as a `finish` step ahead of the assembly.
 - `thumbnail.py <spec.json>`: the upload thumbnail from two frames (the pulled-out home in a red ring, the room it leads
