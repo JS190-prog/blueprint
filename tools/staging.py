@@ -1734,7 +1734,7 @@ class Stage:
         tall = [rect_of(f) for f in self.plan["furniture"] if f["type"] in ("wardrobe", "kids_shelf")] + [rect_of(b) for b in self.plan.get("boxes", []) if b.get("z1", 9) > 1.2]
         low += [(r["lamp"][0] - 0.2, r["lamp"][0] + 0.2, r["lamp"][1] - 0.2, r["lamp"][1] + 0.2) for r in self.L.rooms if r.get("lamp")]
         for cold in (self.cold, None):
-            best = None
+            seen = []
             for x in np.arange(x0 - 4.0, x1 + 4.0, 0.15):
                 for y in np.arange(y1 + 1.2, y1 + 5.6, 0.15):
                     if self.L.at(x, y) != lab or any(over(q, (x, x, y, y), 0.2) for q in low + tall) or not all(self.L.at(x + a, y + b) == lab for a, b in ((0.25, 0), (-0.25, 0), (0, 0.25), (0, -0.25))):
@@ -1754,11 +1754,39 @@ class Stage:
                     a0 = math.atan2(v[1], v[0])
                     shut = np.mean([self.blocked((x, y), (x + 1.6 * math.cos(a0 + e), y + 1.6 * math.sin(a0 + e)), tall) for e in np.radians(np.linspace(-40, 40, 13))])
                     s = -4.0 * shut + 0.5 * min(n[0][0], 4.2) + sum(min(f, 0.8) for f in front) - 2.0 * max(0.0, 0.8 - near)
-                    if best is None or s > best[0]:
-                        best = (s, (float(x), float(y)), (float(x + v[0] * n[0][0]), float(y + v[1] * n[0][0])))
-            if best:
-                return best[1], best[2], 20, 1.35, 1.15, None, 0.2
-        return None
+                    seen.append((s, (float(x), float(y)), (float(x + v[0] * n[0][0]), float(y + v[1] * n[0][0]))))
+            if seen:
+                break
+        if not seen:
+            return None
+        # what the rule's best few would show: on 59D (2026-12-17) a wall took a third of the frame, on 114A2 the dining chairs its foot
+        seen.sort(reverse=True)
+        f0, f1 = (K["fridge"][0], K["fridge"][1]) if K.get("fridge") else (x0, x1)
+        cs = [rect_of(c) for c in K.get("counters", [])]
+        zone = (min([x0, f0] + [c[0] for c in cs]), max([x1, f1] + [c[1] for c in cs]), y0, max([y1 + 1.3] + [c[3] + 0.4 for c in cs]))
+        kr = Room(kind="kitchen", name="kitchen", label=lab, rect=zone, items=[], windows=[], enough=0.75, whole_w=3.0,
+                  whole=[(2.0, (x0, x1, y0, y1, 0.0, min(K.get("uppers_z", 1.5) + 0.7, self.H - 0.05)))] + ([(1.0, (f0, f1, y0, y1, 0.0, 1.85))] if K.get("fridge") else []))
+
+        def turn(c, deg):
+            p, q = c[1], c[2]
+            v, r_ = (q[0] - p[0], q[1] - p[1]), math.radians(deg)
+            return (p[0] + v[0] * math.cos(r_) - v[1] * math.sin(r_), p[1] + v[0] * math.sin(r_) + v[1] * math.cos(r_))
+        rule = ((seen[0][1], seen[0][2], 20, 1.35, 1.15, None, 0.2), {})
+        m = self.framing(kr, *rule)
+        if m["whole"] >= 0.9 and m["near"] <= 0.05 and m["hog"] <= 0.12 and m["room"] >= 0.7 and m["lamp"] <= 0.015:
+            self.framed["kitchen"] = m
+            return rule[0]
+        # every place the rule allows, on a coarse grid of rays (the rule likes standing far back: on 59D that put the kitchen at the end
+        # of a corridor of wall), then the best sixteen turned a little and with wider lenses
+        bias = lambda c: 0.03 * (c[0] - seen[0][0])
+        rough = sorted(seen, key=lambda c: -(self.framing(kr, (c[1], c[2], 20, 1.35, 1.15, None, 0.2), {}, nx=10, ny=6)["score"] + bias(c)))[:16]
+        more = [(c, deg, lens) for c in rough for deg in (0, -8, 8) for lens in (20, 18, 16)]
+        shots = [((c[1], turn(c, deg), lens, 1.35, 1.15, None, 0.2), {}) for c, deg, lens in more]
+        k = self.pick(kr, shots, [bias(c) - 0.005 * abs(deg) for c, deg, lens in more], keep=8)
+        if self.framed["kitchen"]["score"] < m["score"] + 0.1:  # only what is clearly better
+            self.framed["kitchen"] = m
+            return rule[0]
+        return shots[k][0]
 
     def meter(self, name, aim=0.28):
         """What an exposure meter would change for this shot: a small render, read in scene light, the window left out."""
@@ -1934,7 +1962,7 @@ class Stage:
                 m = fine.get(j) or self.framing(r, *shots[j])
                 a = shots[j][0]
                 print(f"  {r.name} {'*' if j == k else ' '}{j:3d} {m['score'] + bias[j]:+.2f} bias {bias[j]:+.2f} from {a[0][0]:.2f},{a[0][1]:.2f} to {a[1][0]:.2f},{a[1][1]:.2f} lens {a[2]} clip {shots[j][1].get('clip') or 0:.2f} "
-                      + " ".join(f"{q} {m[q]:.2f}" for q in ("room", "thing", "whole", "bare", "cut", "close", "near", "hog", "cover")) + f" {m['cutby'] or ''}")
+                      + " ".join(f"{q} {m[q]:.2f}" for q in ("room", "thing", "whole", "bare", "cut", "close", "near", "hog", "cover", "lamp")) + f" {m['cutby'] or ''}")
         return k
 
     def framing(self, r, a, kw, nx=32, ny=18):
@@ -1944,7 +1972,7 @@ class Stage:
         the most that one thing within 1.8 m covers. A score from them."""
         p0, p1, lens, eye, tz = a[:5]
         if self.G.get("FILM"):  # a film walks its own path and never takes these stills: the rule's cameras, nothing measured
-            return dict(room=1.0, thing=0.0, whole=1.0, bare=0.0, cut=0.0, close=0.0, near=0.0, hog=0.0, cover=0.0, cutby={}, score=0.0)
+            return dict(room=1.0, thing=0.0, whole=1.0, bare=0.0, cut=0.0, close=0.0, near=0.0, hog=0.0, cover=0.0, lamp=0.0, cutby={}, score=0.0)
         clip, doors = kw.get("clip"), kw.get("doors")
         sc, dg, shell = self.G["scene"], self.dg, self.shell
         A, B = self.P(*p0), self.P(*p1)
@@ -2020,8 +2048,19 @@ class Stage:
                         inn += zc > (clip or 0.05) and abs(v.dot(right) / zc * lens) <= sx / 2 + 1e-6 and abs(v.dot(up) / zc * lens - shift) <= sy / 2 + 1e-6
             whole, total = whole + w * inn / 8, total + w
         m["whole"] = whole / total if total else 1.0
-        m["score"] = (m["room"] + 0.7 * m["thing"] + 1.5 * m["whole"] - 1.5 * m["bare"] - 3.0 * m["cut"] - 1.5 * m["close"] - 3.0 * max(0.0, m["hog"] - 0.1) - 3.0 * max(0.0, m["cover"] - 0.15) - 3.0 * max(0.0, m["near"] - 0.05)
-                      + 0.004 * min(lens, 20))
+        lamp = 0.0  # a hanging shade near the lens: on 84E's kitchen (2026-12-17) the globe over the table took the top of the frame
+        for q in self.plan["furniture"]:
+            if q["type"] == "pendant" and "at" in q:
+                c = self.P(*q["at"])
+                v = Vector((c.x, c.y, q.get("z", 1.5) + q.get("r", 0.2))) - o
+                zc = v.dot(f)
+                if zc > (clip or 0.05) and abs(v.dot(right) / zc * lens) <= sx / 2 and abs(v.dot(up) / zc * lens - shift) <= sy / 2:
+                    lamp = max(lamp, math.pi * (q.get("r", 0.2) * lens / zc) ** 2 / (sx * sy))
+        m["lamp"] = lamp
+        # a room may say when it fills enough of the frame and how much its whole pieces weigh: a kitchen seen from close fills it
+        # with cupboard doors and loses the space (59D, 2026-12-17)
+        m["score"] = (min(m["room"], r.get("enough", 1.0)) + 0.7 * m["thing"] + r.get("whole_w", 1.5) * m["whole"] - 1.5 * m["bare"] - 3.0 * m["cut"] - 1.5 * m["close"] - 3.0 * max(0.0, m["hog"] - 0.1) - 3.0 * max(0.0, m["cover"] - 0.15) - 3.0 * max(0.0, m["near"] - 0.05)
+                      - 30.0 * max(0.0, m["lamp"] - 0.015) + 0.004 * min(lens, 20))
         return m
 
     # -------------------------------------------------------- all of it
@@ -2179,6 +2218,9 @@ def main(argv):
             m = S.framed.get(r.name, {})
             print(f"ROOM {r.name:12s} {r.rect[1] - r.rect[0]:.2f} x {r.rect[3] - r.rect[2]:.2f} m at {r.rect[0]:.2f}, {r.rect[2]:.2f}; windows {len(r.windows)}; {', '.join(f['type'] for f in r['items'])}"
                   + (f"; frame: room {m['room']:.0%}, things {m['thing']:.0%}, main pieces whole {m['whole']:.0%}, bare wall near {m['bare']:.0%}, cut {m['cut']:.0%}, largest near thing {m['hog']:.0%}, largest other piece {m['cover']:.0%}" if m else ""))
+        m = S.framed.get("kitchen")
+        if m:
+            print(f"KITCHEN frame: kitchen {m['room']:.0%}, things {m['thing']:.0%}, run and refrigerator whole {m['whole']:.0%}, bare wall near {m['bare']:.0%}, other things near {m['near']:.0%}, largest near thing {m['hog']:.0%}, hanging shade {m['lamp']:.1%}")
         S.report(out)
         print("CHECK staging:", S.check())
         shots = shots or ([] if own.get("list") else list(S.shots))

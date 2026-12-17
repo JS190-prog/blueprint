@@ -326,6 +326,9 @@ What the room cameras do, and what `--list` reports with each room (`frame: ...`
 - In 16:9 a niche (the apartment's 0.90 × 0.62 m laundry) still shows the wall round it: no way in did better, so the frame
   through its door stays.
 - `STAGING_DEBUG=1` prints every candidate's numbers when a room's camera is chosen again.
+- **The kitchen's camera is measured the same way** (`KITCHEN frame`): the run, its uppers and the refrigerator whole to their
+  tops, the kitchen's share counted up to 75% (closer only shows cupboard doors), things near the lens, and a hanging shade's
+  size in the frame. Sixteen places, each turned 8° either way and at 20, 18 and 16 mm, are tried.
 - **The kitchen:** the wall behind the worktop is tiled (`kitchen_tile`), and `CHECK staging` fails while a counter or an
   island stands across the aisle from the sink. The rule and the 114A2 case are in
   [references/apartment-complex.md](references/apartment-complex.md) section 1.

@@ -39,6 +39,9 @@ What to read in `--list`:
 - **`frame: ...` on each room line.** The camera was replaced when its cut was above 8%, its main pieces were less
   than 50% whole, or one other piece covered more than 20% of the frame. A room that still reports such numbers after
   the search had no better way in. Look at its still first.
+- **`KITCHEN frame: ...`**: the kitchen's share of the frame, its units and refrigerator whole, other things near the lens,
+  and the hanging shade. The rule's camera was replaced when the units were less than 90% whole, the kitchen had less
+  than 70% of the frame, other things near were over 5%, or a shade was over 1.5%.
 - **`CHECK staging: []`.** A kitchen entry means a counter or an island stands across the aisle from the sink. Take it
   out of `plan.json` only with the person's word. Keep a copy of the old plan and record the change in the unit's
   `NOTES.md`, as 114A2 did. If the sale's own pictures show the piece, give the reason in `"staging": {"peninsula": ...}`
@@ -56,12 +59,14 @@ Put every room on one sheet and look at each still for the faults found before:
 
 | What it looks like | Seen in | Cause and fix |
 |---|---|---|
-| A wall fills a third of one side | 59D kitchen | The kitchen camera is not framed by the ray check yet. Set it by hand in `plan.json`: `"staging": {"shots": {"room_kitchen": {"from": [x, y], "to": [x, y], "lens": 18}}}` |
+| A wall fills a third of one side of the kitchen | 59D kitchen | Measured now: `KITCHEN frame` gave the kitchen 9% of the frame. If a kitchen still looks wrong, set its camera by hand: `"staging": {"shots": {"room_kitchen": {"from": [x, y], "to": [x, y], "lens": 18}}}` |
 | A thin dark line up a wall | 84E bedroom | A trace step of 1.7 cm, levelled now. Cast a ray before blaming the material |
 | Black or hollow inside a thing at the frame's edge | apartment bath | The near clip cuts a piece (the washer's back). Read the room's `cut` |
 | The end of a wardrobe fills the foreground | 84E bedroom 3 | Read the room's `largest other piece`. The search now turns the camera to avoid it |
 | Something stands across the aisle from the sink, or the wall behind the worktop is bare | 114A2 kitchen | `CHECK staging` and `kitchen_tile` |
-| Chairs fill the front of the kitchen | 114A2 kitchen | Kitchen camera, as for the first row |
+| Chairs fill the front of the kitchen | 114A2 kitchen | Measured now (`other things near`) |
+| Close enough to fill the frame, but the tops of the uppers or the refrigerator cut off | 59D kitchen, first fix | The kitchen's share stops counting at 75%, the units and refrigerator must be whole to their tops, and a 16 mm lens is tried |
+| A pendant globe takes the top of the frame | 84E kitchen, first fix | `hanging shade`: a shade's projected share over 1.5% costs the frame |
 | The utility room is as dark as night | 114A2 utility | A ceiling panel is added when the room has no window and no light |
 | The washer is seen from its side | 59D utility | The camera prefers the ways that face the room's main pieces |
 | A sofa or bed looks like a box | 59D, 114A2 | Not sewn: step 1 |
@@ -87,6 +92,8 @@ Run `--selftest`, then `--list` on the apartment and on the Gwangju 84E, 59D and
 numbers in step 2:
 - the levelled counts: 28, 8, 6, and nothing for the apartment;
 - `CHECK staging`: empty for the apartment and 114A2. 84E and 59D report their islands until the person decides on them.
+- `KITCHEN frame` (2026-12-17): 59D kitchen 84%, whole 100%; 114A2 97%, 100%; 84E 33%, 100%, shade 1.6%; the apartment 70%,
+  100%.
 
 Then render only the rooms whose `frame:` line changed. Put each before and after still side by side on one sheet.
 
@@ -94,7 +101,6 @@ Then render only the rooms whose `frame:` line changed. Put each before and afte
 
 - The 1080p walk film with this staging. The walk was seen only at 270p and as a 1-second 1080p sample, both before
   these changes.
-- The kitchen camera has no ray check (step 3, first row).
 - The sink-facing islands of Gwangju 84E and 59D and Wangsuk 59A are waiting for the person's decision.
 
 Delete each line here when it is done.
