@@ -15,8 +15,9 @@ by eye on a finished still in December 2026, after the number checks had passed.
   Gwangju 84E's sewn pieces were first written to a session scratchpad that a three-day cleanup empties. Once that
   folder is gone, the builder's own boxy sofa and bed come back, with only a `not sewn` line in the log. `staging.py`
   now refuses a `--soft` folder inside the temp folder. In `--list`, a `staging: ... is not sewn in ...` line means a
-  piece is missing from the folder. Units that were never sewn (Gwangju 59D and 114A2, 2026-12-17) show the builder's
-  pieces: sew them with `softkit.py` before their stills.
+  piece is missing from the folder. A unit that was never sewn shows the builder's boxy pieces: sew it with
+  `softkit.py` before its stills. Gwangju 59D and 114A2 were sewn on 2026-12-17 in about 3 minutes each, on the CPU.
+  114A2's living-room sofa is the theme's `curved_sofa` and is not sewn.
 
 ## 2. Number checks, no GPU (minutes)
 
