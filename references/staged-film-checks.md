@@ -11,9 +11,11 @@ by eye on a finished still in December 2026, after the number checks had passed.
 
 - **The GPU is free.** Run `nvidia-smi --query-gpu=utilization.gpu,memory.used --format=csv`. Render only when nothing
   else holds the GPU: two jobs at once crashed this laptop.
-- **The sewn furniture is kept.** `softkit.py --out` writes the sewn sofas, beds and cushions. Its folder must not be
-  one that a retention job empties: Gwangju 84E's soft folder sat in a three-day temp folder. Without it the builder's
-  own boxy sofa and bed come back. Units that were never sewn (Gwangju 59D and 114A2, 2026-12-17) show the builder's
+- **The sewn furniture is kept in the unit's own folder.** Give `<unit>/soft` to `softkit.py --out` and to `--soft`.
+  Gwangju 84E's sewn pieces were first written to a session scratchpad that a three-day cleanup empties. Once that
+  folder is gone, the builder's own boxy sofa and bed come back, with only a `not sewn` line in the log. `staging.py`
+  now refuses a `--soft` folder inside the temp folder. In `--list`, a `staging: ... is not sewn in ...` line means a
+  piece is missing from the folder. Units that were never sewn (Gwangju 59D and 114A2, 2026-12-17) show the builder's
   pieces: sew them with `softkit.py` before their stills.
 
 ## 2. Number checks, no GPU (minutes)

@@ -13,7 +13,7 @@ are only read:
   no shot names: every room_* shot. --list: the rooms and shots, nothing rendered. Other options go on to the builder.
   --spec official            only furniture and loose things; everything fixed to the building stays as the plan has it
   --spec cove=off,art=off    single items (the names are in ITEMS); the same in plan.json: "spec": {"cove": false} or "spec": "official"
-  --soft <dir>               sewn sofas and beds (tools/softkit.py) to use instead of the builder's own; default ~/.blueprint/soft
+  --soft <dir>               sewn sofas and beds (tools/softkit.py) to use instead of the builder's own; default ~/.blueprint/soft; one in the temp folder is refused
 
 What was added that the plan does not have is printed and written to <out>/staging.json, fixed things apart from loose ones: a
 presale film has to say which is which.
@@ -22,6 +22,7 @@ import json
 import math
 import os
 import sys
+import tempfile
 from collections import deque
 
 import bmesh
@@ -484,6 +485,16 @@ def base_rgb(m, else_=(0.6, 0.55, 0.48)):
     return tuple(s.default_value[:3]) if s and not s.is_linked else else_
 
 
+def soft_dir(soft=None):
+    """The folder of sewn sofas and beds. One in the temp folder is refused: Gwangju 84E's sat in a session scratchpad that a
+    three-day cleanup empties (2026-12-17), and without it the builder's boxy pieces come back without a word."""
+    d = os.path.abspath(soft or os.path.join(os.path.expanduser("~"), ".blueprint", "soft"))
+    t = os.path.abspath(tempfile.gettempdir())
+    if os.path.normcase(d) == os.path.normcase(t) or os.path.normcase(d).startswith(os.path.normcase(t) + os.sep):
+        raise SystemExit(f"staging: --soft {d} is in the temp folder {t}, which is cleaned; sew into the unit's own folder (<unit>/soft) or ~/.blueprint/soft")
+    return d
+
+
 # ---------------------------------------------------------------- staging
 class Stage:
     def __init__(self, G, spec, soft=None):
@@ -491,7 +502,7 @@ class Stage:
         if missing:  # a builder of another kind: say what it lacks rather than fail somewhere inside
             raise SystemExit(f"staging: the builder has no {', '.join(missing)}; a flat's builder copied from houses/apartment/build.py has them all")
         G.setdefault("lookkit", lookkit)
-        self.G, self.k, self.on, self.soft = G, Kit(G), spec, soft or os.path.join(os.path.expanduser("~"), ".blueprint", "soft")
+        self.G, self.k, self.on, self.soft = G, Kit(G), spec, soft_dir(soft)
         self.M, self.box, self.P, self.H = G["M"], G["box"], G["P"], G["H"]
         self.plan, self.themed = G["PLAN"], bool(G["PLAN"].get("theme"))
         self.hint = self.plan.get("staging", {})
@@ -2122,6 +2133,13 @@ def selftest():
     k59 = dict(kitchen=dict(run=[6.644, 8.998, 0.39, 1.06], sink=7.76), boxes=[dict(name=f"peninsula_{p}", x0=7.65, x1=8.998, y0=2.35, y1=3.25) for p in ("plinth", "base", "top")]
                + [dict(name="east_top", x0=8.33, x1=8.998, y0=1.03, y1=2.35)])
     assert [b.split(" stands")[0] for b in kitchen_faults(k59)] == ["kitchen: peninsula"], kitchen_faults(k59)
+    for bad in (tempfile.gettempdir(), os.path.join(tempfile.gettempdir(), "claude", "scratchpad", "soft")):
+        try:
+            soft_dir(bad)
+            raise AssertionError(f"a soft folder in the temp folder passed: {bad}")
+        except SystemExit:
+            pass
+    assert soft_dir(None).endswith(os.path.join(".blueprint", "soft")) and soft_dir(os.path.join(tempfile.gettempdir() + "x", "soft"))
     print("staging selftest ok")
 
 
