@@ -50,7 +50,8 @@ What to read in `--list`:
   than 70% of the frame, other things near were over 5%, or a shade was over 1.5%. With a kept island the line ends
   in `aisle floor seen`: the share of the floor 0.4 m in front of the run, along the island, that the camera sees with
   nothing in front. Under 25% the island reads as one block with the units; the search then looks for a camera that sees
-  that floor and the island whole, and never lets the kitchen fall under 50% of the frame.
+  that floor and the island whole, and costs every point of the frame the kitchen fills under 70%. The sixteen places
+  measured closely stand at least 0.45 m apart, so the search is not spent on one corner.
 - **`CHECK staging: []`.** A kitchen entry means a counter or an island stands across the aisle from the sink. Take it
   out of `plan.json` only with the person's word. Keep a copy of the old plan and record the change in the unit's
   `NOTES.md`, as 114A2 did. If the sale's own documents show the piece, give the reason in `"staging": {"peninsula": ...}`
@@ -72,7 +73,7 @@ Put every room on one sheet and look at each still for the faults found before:
 
 | What it looks like | Seen in | Cause and fix |
 |---|---|---|
-| A wall fills a third of one side of the kitchen | 59D kitchen | Measured now: `KITCHEN frame` gave the kitchen 9% of the frame. If a kitchen still looks wrong, set its camera by hand: `"staging": {"shots": {"room_kitchen": {"from": [x, y], "to": [x, y], "lens": 18}}}` |
+| A wall fills a third of one side of the kitchen | 59D kitchen; Wangsuk 59A kitchen (2026-12-18, the wall at the end of the tall units) | Measured now: `KITCHEN frame` gave the kitchen 9% of the frame. 59A's had 55%: a kept island's search allowed down to 50%, and its sixteen best places were all at the end of one corridor. The floor is now 70% and the places are spread out, and it shows 87%. If a kitchen still looks wrong, set its camera by hand: `"staging": {"shots": {"room_kitchen": {"from": [x, y], "to": [x, y], "lens": 18}}}` |
 | A thin dark line up a wall | 84E bedroom | A trace step of 1.7 cm, levelled now. Cast a ray before blaming the material |
 | Black or hollow inside a thing at the frame's edge | apartment bath | The near clip cuts a piece (the washer's back). Read the room's `cut` |
 | The end of a wardrobe fills the foreground | 84E bedroom 3 | Read the room's `largest other piece`. The search now turns the camera to avoid it |
@@ -118,7 +119,7 @@ numbers in step 2:
 - the levelled counts: 28, 8, 6, and nothing for the apartment;
 - `CHECK staging`: empty for all four (84E and 59D keep their islands with a reason).
 - `KITCHEN frame` (2026-12-17): 59D kitchen 91%, whole 75%, aisle floor seen 50%; 84E 97%, 83%, aisle 25%; 114A2 97%,
-  100%; the apartment 70%, 100%, shade 1.4%. Wangsuk 59A, if it is run: 55%, 100%, aisle 31%.
+  100%; the apartment 70%, 100%, shade 1.4%. Wangsuk 59A, if it is run: 87%, 92%, aisle 25% (55%, 100%, 31% before 2026-12-18).
 - the rooms with a camera set by hand (2026-12-18), `cut at the edge`: 59D living room 2%, 84E bedroom 3 1%, 114A2
   bedroom 3 0%, Wangsuk 59A bedroom 2 0%.
 

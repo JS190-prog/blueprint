@@ -1816,7 +1816,7 @@ class Stage:
         f0, f1 = (K["fridge"][0], K["fridge"][1]) if K.get("fridge") else (x0, x1)
         cs = [rect_of(c) for c in K.get("counters", [])] + [q for *_, q in kept]
         zone = (min([x0, f0] + [c[0] for c in cs]), max([x1, f1] + [c[1] for c in cs]), y0, max([y1 + 1.3] + [c[3] + 0.4 for c in cs]))
-        kr = Room(kind="kitchen", name="kitchen", label=lab, rect=zone, items=[], windows=[], enough=0.75, least=0.5, whole_w=3.0,
+        kr = Room(kind="kitchen", name="kitchen", label=lab, rect=zone, items=[], windows=[], enough=0.75, least=0.7, whole_w=3.0,
                   whole=[(2.0, (x0, x1, y0, y1, 0.0, min(K.get("uppers_z", 1.5) + 0.7, self.H - 0.05)))] + ([(1.0, (f0, f1, y0, y1, 0.0, 1.85))] if K.get("fridge") else [])
                   + [(1.5, (*q[:4], 0.0, 0.9)) for *_, q in kept],  # a kept island whole, not a corner of worktop at the frame's edge (59A)
                   aisle=aisle)  # a kept island: the floor between it and the sink must show
@@ -1834,7 +1834,14 @@ class Stage:
         # every place the rule allows, on a coarse grid of rays (the rule likes standing far back: on 59D that put the kitchen at the end
         # of a corridor of wall), then the best sixteen turned a little and with wider lenses
         bias = lambda c: 0.03 * (c[0] - seen[0][0])
-        rough = sorted(pool, key=lambda c: -(self.framing(kr, (c[1], c[2], 20, 1.35, 1.15, None, 0.2), {}, nx=10, ny=6)["score"] + bias(c)))[:16]
+        # sixteen places at least 0.45 m apart: the best sixteen of Wangsuk 59A (2026-12-18) all stood at the end of one corridor
+        # behind the tall units, and the open floor 1 m nearer, where the whole kitchen shows, never reached the rays
+        rough = []
+        for c in sorted(pool, key=lambda c: -(self.framing(kr, (c[1], c[2], 20, 1.35, 1.15, None, 0.2), {}, nx=10, ny=6)["score"] + bias(c))):
+            if all(math.hypot(c[1][0] - q[1][0], c[1][1] - q[1][1]) >= 0.45 for q in rough):
+                rough.append(c)
+            if len(rough) == 16:
+                break
         more = [(c, deg, lens) for c in rough for deg in (0, -8, 8) for lens in (20, 18, 16) + ((14,) if aisle else ())]
         shots = [((c[1], turn(c, deg), lens, 1.35, 1.15, None, 0.2), {}) for c, deg, lens in more]
         k = self.pick(kr, shots, [bias(c) - 0.005 * abs(deg) for c, deg, lens in more], keep=8)
@@ -2158,7 +2165,8 @@ class Stage:
         m["aisle"] = seen / total if total else 1.0
         # a room may say when it fills enough of the frame and how much its whole pieces weigh: a kitchen seen from close fills it
         # with cupboard doors and loses the space (59D, 2026-12-17); and the least it may fill: backed off to keep a kept island
-        # whole, 59D's kitchen took 18% of the frame behind a wall
+        # whole, 59D's kitchen took 18% of the frame behind a wall; at 0.5 Wangsuk 59A's took 55% with a third of the frame the
+        # wall at the end of the tall units (2026-12-18), so it is the 70% the rule's camera is held to
         m["score"] = (min(m["room"], r.get("enough", 1.0)) - 3.0 * max(0.0, r.get("least", 0.0) - m["room"]) + 0.7 * m["thing"] + r.get("whole_w", 1.5) * m["whole"] - 1.5 * m["bare"] - 3.0 * m["cut"] - 1.5 * m["close"] - 3.0 * max(0.0, m["hog"] - 0.1) - 3.0 * max(0.0, m["cover"] - 0.15) - 3.0 * max(0.0, m["near"] - 0.05)
                       - 30.0 * max(0.0, m["lamp"] - 0.015) - 8.0 * max(0.0, AISLE - m["aisle"]) + 0.004 * min(lens, 20))
         return m
