@@ -39,7 +39,9 @@ What to read in `--list`:
   rough: look at its walls in a still.
 - **`frame: ...` on each room line.** The camera was replaced when its cut was above 8%, its main pieces were less
   than 50% whole, or one other piece covered more than 20% of the frame. A room that still reports such numbers after
-  the search had no better way in. Look at its still first.
+  the search had no better way in. Look at its still first. `cut at the edge` is reported only: the largest sliver of
+  furniture (under half of it in the frame) within 2.5 m that the frame's sides or bottom cut. Over 3% in a living room or
+  a bedroom, look for a chair in the foreground. The line measures the stager's own camera, not one set by hand.
 - **`KITCHEN frame: ...`**: the kitchen's share of the frame, its units and refrigerator whole, other things near the lens,
   and the hanging shade. The rule's camera was replaced when the units were less than 90% whole, the kitchen had less
   than 70% of the frame, other things near were over 5%, or a shade was over 1.5%. With a kept island the line ends
@@ -72,6 +74,7 @@ Put every room on one sheet and look at each still for the faults found before:
 | Chairs fill the front of the kitchen | 114A2 kitchen | Measured now (`other things near`) |
 | A kept island reads as one block with the units, or shows as a corner of worktop at the frame's edge | 84E, 59D, Wangsuk 59A kitchens | `aisle floor seen` was 0%: the island hid the floor in front of the run. The camera now needs 25% of that floor and the island whole, and goes to the island's open end (a 14 mm lens is tried) |
 | Close enough to fill the frame, but the tops of the uppers or the refrigerator cut off | 59D kitchen, first fix | The kitchen's share stops counting at 75%, the units and refrigerator must be whole to their tops, and a 16 mm lens is tried |
+| A chair cut by the frame's edge in the foreground | 59D living room (a dining chair's back), 114A2 bedrooms 2 and 3 (office chairs), 84E bedrooms 2 and 3 | `cut at the edge` over 3%. Do what a photographer does: push an office chair in to its desk (its `at` 0.2 m from the desk, no `turn`), or set the room's camera by hand with a `_why`. A search weighing it moved 59D's camera to a worse corner |
 | A pendant globe takes the top of the frame | 84E kitchen, first fix | `hanging shade`: a shade's projected share over 1.5% costs the frame |
 | The utility room is as dark as night | 114A2 utility | A ceiling panel is added when the room has no window and no light |
 | The washer is seen from its side | 59D utility | The camera prefers the ways that face the room's main pieces |

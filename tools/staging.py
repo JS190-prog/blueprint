@@ -1984,7 +1984,7 @@ class Stage:
                 m = fine.get(j) or self.framing(r, *shots[j])
                 a = shots[j][0]
                 print(f"  {r.name} {'*' if j == k else ' '}{j:3d} {m['score'] + bias[j]:+.2f} bias {bias[j]:+.2f} from {a[0][0]:.2f},{a[0][1]:.2f} to {a[1][0]:.2f},{a[1][1]:.2f} lens {a[2]} clip {shots[j][1].get('clip') or 0:.2f} "
-                      + " ".join(f"{q} {m[q]:.2f}" for q in ("room", "thing", "whole", "bare", "cut", "close", "near", "hog", "cover", "lamp", "aisle")) + f" {m['cutby'] or ''}")
+                      + " ".join(f"{q} {m[q]:.2f}" for q in ("room", "thing", "whole", "bare", "cut", "close", "near", "hog", "cover", "lamp", "aisle", "edge")) + f" {m['cutby'] or ''}")
         return k
 
     def framing(self, r, a, kw, nx=32, ny=18):
@@ -1994,7 +1994,7 @@ class Stage:
         the most that one thing within 1.8 m covers. A score from them."""
         p0, p1, lens, eye, tz = a[:5]
         if self.G.get("FILM"):  # a film walks its own path and never takes these stills: the rule's cameras, nothing measured
-            return dict(room=1.0, thing=0.0, whole=1.0, bare=0.0, cut=0.0, close=0.0, near=0.0, hog=0.0, cover=0.0, lamp=0.0, aisle=1.0, cutby={}, score=0.0)
+            return dict(room=1.0, thing=0.0, whole=1.0, bare=0.0, cut=0.0, close=0.0, near=0.0, hog=0.0, cover=0.0, lamp=0.0, aisle=1.0, edge=0.0, cutby={}, score=0.0)
         clip, doors = kw.get("clip"), kw.get("doors")
         sc, dg, shell = self.G["scene"], self.dg, self.shell
         A, B = self.P(*p0), self.P(*p1)
@@ -2009,6 +2009,7 @@ class Stage:
         x0, x1, y0, y1 = r.rect
         n = dict(room=0, thing=0, bare=0, cut=0, close=0, near=0)
         hog, cover, cuts, cutby = {}, {}, {}, {}
+        rim, rimmed = {}, set()  # pieces near the lens, and which of them the frame's sides or bottom cut
 
         def straddle(ob):  # is the object cut by the near clip (its box on both sides of it)? Faces turned the wrong way are not a cut
             if ob.name not in cuts:
@@ -2044,6 +2045,10 @@ class Stage:
                 other = not wall and (key is None or self.pieces[key][4] not in MAIN.get(r.kind, ()))
                 if other and key is not None:
                     cover[key] = cover.get(key, 0) + 1
+                if not wall and key is not None and self.pieces[key][4] != "box" and (loc - o).dot(f) < 2.5:
+                    rim[key] = rim.get(key, 0) + 1
+                    if i in (0, nx - 1) or j == 0:
+                        rimmed.add(key)
                 if other and nm != "floor" and (loc - o).dot(f) - (clip or 0.0) < 1.2:
                     n["near"] += 1
                 if not wall and (loc - o).dot(f) - (clip or 0.0) < 0.5:  # at the lens, or just behind the cut, which is the same
@@ -2057,6 +2062,22 @@ class Stage:
         m = {k: v / (nx * ny) for k, v in n.items()}
         m["hog"] = max(hog.values(), default=0) / (nx * ny)
         m["cover"] = max(cover.values(), default=0) / (nx * ny)
+        # a piece in the foreground that the frame cuts: 59D's dining chair back across the living room's corner, the office
+        # chairs in 114A2's bedrooms (2026-12-17), each 5-7% of the frame, below every other limit, and still clutter. Only
+        # a sliver counts: under half of the piece's box in the frame (a bed seen from its foot is cut too, and fine). Reported,
+        # not searched on: a search that weighed it moved 59D's living room to a corner with the sofa cut instead; the fix that
+        # worked was the photographer's, a chair pushed in to its desk or a camera set by hand
+        def share_in(q, z1=0.8):
+            inn = 0
+            for x in q[:2]:
+                for y in q[2:4]:
+                    for z in (0.0, z1):
+                        c = self.P(x, y)
+                        v = Vector((c.x, c.y, z)) - o
+                        zc = v.dot(f)
+                        inn += zc > (clip or 0.05) and abs(v.dot(right) / zc * lens) <= sx / 2 and abs(v.dot(up) / zc * lens - shift) <= sy / 2
+            return inn / 8
+        m["edge"] = max((rim[k] for k in rimmed if share_in(self.pieces[k]) < 0.5), default=0) / (nx * ny)
         m["cutby"] = cutby
         whole, total = 0.0, 0.0
         for w, b in r.get("whole", ()):  # how much of each main piece is in the frame: its box's corners, projected
@@ -2265,7 +2286,7 @@ def main(argv):
         for r in S.L.rooms:
             m = S.framed.get(r.name, {})
             print(f"ROOM {r.name:12s} {r.rect[1] - r.rect[0]:.2f} x {r.rect[3] - r.rect[2]:.2f} m at {r.rect[0]:.2f}, {r.rect[2]:.2f}; windows {len(r.windows)}; {', '.join(f['type'] for f in r['items'])}"
-                  + (f"; frame: room {m['room']:.0%}, things {m['thing']:.0%}, main pieces whole {m['whole']:.0%}, bare wall near {m['bare']:.0%}, cut {m['cut']:.0%}, largest near thing {m['hog']:.0%}, largest other piece {m['cover']:.0%}" if m else ""))
+                  + (f"; frame: room {m['room']:.0%}, things {m['thing']:.0%}, main pieces whole {m['whole']:.0%}, bare wall near {m['bare']:.0%}, cut {m['cut']:.0%}, largest near thing {m['hog']:.0%}, largest other piece {m['cover']:.0%}, cut at the edge {m['edge']:.0%}" if m else ""))
         m = S.framed.get("kitchen")
         if m:
             print(f"KITCHEN frame: kitchen {m['room']:.0%}, things {m['thing']:.0%}, run and refrigerator whole {m['whole']:.0%}, bare wall near {m['bare']:.0%}, other things near {m['near']:.0%}, largest near thing {m['hog']:.0%}, hanging shade {m['lamp']:.1%}" + (f", aisle floor seen {m['aisle']:.0%}" if across_sink(S.plan) else ""))
