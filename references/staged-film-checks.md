@@ -42,7 +42,9 @@ What to read in `--list`:
   than 50% whole, or one other piece covered more than 20% of the frame. A room that still reports such numbers after
   the search had no better way in. Look at its still first. `cut at the edge` is reported only: the largest sliver of
   furniture (under half of it in the frame) within 2.5 m that the frame's sides or bottom cut. Over 3% in a living room or
-  a bedroom, look for a chair in the foreground. The line measures the stager's own camera, not one set by hand.
+  a bedroom, look for a chair in the foreground. A camera set by hand in `plan.json` (`"staging": {"shots": ...}`) is
+  measured the same way and its line reads `frame (set by hand)`. Until 2026-12-18 the line measured the stager's own
+  camera there, and Wangsuk 59A bedroom 2 printed a 14% cut that its still did not show.
 - **`KITCHEN frame: ...`**: the kitchen's share of the frame, its units and refrigerator whole, other things near the lens,
   and the hanging shade. The rule's camera was replaced when the units were less than 90% whole, the kitchen had less
   than 70% of the frame, other things near were over 5%, or a shade was over 1.5%. With a kept island the line ends
@@ -117,5 +119,7 @@ numbers in step 2:
 - `CHECK staging`: empty for all four (84E and 59D keep their islands with a reason).
 - `KITCHEN frame` (2026-12-17): 59D kitchen 91%, whole 75%, aisle floor seen 50%; 84E 97%, 83%, aisle 25%; 114A2 97%,
   100%; the apartment 70%, 100%, shade 1.4%. Wangsuk 59A, if it is run: 55%, 100%, aisle 31%.
+- the rooms with a camera set by hand (2026-12-18), `cut at the edge`: 59D living room 2%, 84E bedroom 3 1%, 114A2
+  bedroom 3 0%, Wangsuk 59A bedroom 2 0%.
 
 Then render only the rooms whose `frame:` line changed. Put each before and after still side by side on one sheet.

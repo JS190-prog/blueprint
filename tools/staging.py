@@ -545,7 +545,7 @@ class Stage:
         self.hint = self.plan.get("staging", {})
         self.level_walls()
         self.L = Layout(G["PLAN"], G["WALLS"], G["snap"], G["H"])
-        self.done, self.shots, self.hidden, self.framed = [], {}, [], {}
+        self.done, self.shots, self.hidden, self.framed, self.kitchen_room = [], {}, [], {}, None
         self.low, self.high = self.H, self.H  # underside of the ceiling round a raised middle, and of the middle
         self.rises, self.cold = {}, None
 
@@ -1680,8 +1680,16 @@ class Stage:
         p = self.kitchen_view()
         if p:
             self.shots["room_kitchen"] = self.shot(*p)
+        # a camera set by hand in plan.json is measured too: the room's line then reads what the still shows (Wangsuk 59A bedroom 2
+        # printed the stager's cabinet cut 14% while its hand-set camera showed none, 2026-12-18)
+        rooms = {"room_" + r.name: r for r in self.L.rooms}
+        if self.kitchen_room:
+            rooms["room_kitchen"] = self.kitchen_room
         for name, s in self.hint.get("shots", {}).items():
-            self.shots[name] = self.shot(s["from"], s["to"], s["lens"], s.get("eye", 1.3), s.get("look", 1.15), s.get("fstop"), s.get("ev", 0.0), s.get("clip"))
+            a = (s["from"], s["to"], s["lens"], s.get("eye", 1.3), s.get("look", 1.15), s.get("fstop"), s.get("ev", 0.0), s.get("clip"))
+            self.shots[name] = self.shot(*a)
+            if name in rooms:
+                self.framed[rooms[name].name] = dict(self.framing(rooms[name], a, dict(clip=s.get("clip"))), hand=True)
 
     def blocked(self, p, q, rects):
         for t in np.linspace(0.06, 0.97, 40):
@@ -1812,6 +1820,7 @@ class Stage:
                   whole=[(2.0, (x0, x1, y0, y1, 0.0, min(K.get("uppers_z", 1.5) + 0.7, self.H - 0.05)))] + ([(1.0, (f0, f1, y0, y1, 0.0, 1.85))] if K.get("fridge") else [])
                   + [(1.5, (*q[:4], 0.0, 0.9)) for *_, q in kept],  # a kept island whole, not a corner of worktop at the frame's edge (59A)
                   aisle=aisle)  # a kept island: the floor between it and the sink must show
+        self.kitchen_room = kr  # a kitchen camera set by hand is measured against the same
 
         def turn(c, deg):
             p, q = c[1], c[2]
@@ -2315,10 +2324,10 @@ def main(argv):
         for r in S.L.rooms:
             m = S.framed.get(r.name, {})
             print(f"ROOM {r.name:12s} {r.rect[1] - r.rect[0]:.2f} x {r.rect[3] - r.rect[2]:.2f} m at {r.rect[0]:.2f}, {r.rect[2]:.2f}; windows {len(r.windows)}; {', '.join(f['type'] for f in r['items'])}"
-                  + (f"; frame: room {m['room']:.0%}, things {m['thing']:.0%}, main pieces whole {m['whole']:.0%}, bare wall near {m['bare']:.0%}, cut {m['cut']:.0%}, largest near thing {m['hog']:.0%}, largest other piece {m['cover']:.0%}, cut at the edge {m['edge']:.0%}" if m else ""))
+                  + (f"; frame{' (set by hand)' if m.get('hand') else ''}: room {m['room']:.0%}, things {m['thing']:.0%}, main pieces whole {m['whole']:.0%}, bare wall near {m['bare']:.0%}, cut {m['cut']:.0%}, largest near thing {m['hog']:.0%}, largest other piece {m['cover']:.0%}, cut at the edge {m['edge']:.0%}" if m else ""))
         m = S.framed.get("kitchen")
         if m:
-            print(f"KITCHEN frame: kitchen {m['room']:.0%}, things {m['thing']:.0%}, run and refrigerator whole {m['whole']:.0%}, bare wall near {m['bare']:.0%}, other things near {m['near']:.0%}, largest near thing {m['hog']:.0%}, hanging shade {m['lamp']:.1%}" + (f", aisle floor seen {m['aisle']:.0%}" if across_sink(S.plan) else ""))
+            print(f"KITCHEN frame{' (set by hand)' if m.get('hand') else ''}: kitchen {m['room']:.0%}, things {m['thing']:.0%}, run and refrigerator whole {m['whole']:.0%}, bare wall near {m['bare']:.0%}, other things near {m['near']:.0%}, largest near thing {m['hog']:.0%}, hanging shade {m['lamp']:.1%}" + (f", aisle floor seen {m['aisle']:.0%}" if across_sink(S.plan) else ""))
         S.report(out)
         print("CHECK staging:", S.check())
         shots = shots or ([] if own.get("list") else list(S.shots))
