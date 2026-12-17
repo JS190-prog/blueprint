@@ -83,13 +83,21 @@ Show the sheet to the person before the film.
 ## 4. The film
 
 The order is the one in SKILL.md step 9.
-1. Approve the path, timing and framing in the browser preview (`tools/webpreview.py`).
+1. Approve the path, timing and framing in the browser preview (`tools/webpreview.py`). A staged flat needs
+   `--mesh-tris 15000 --step 2`. With the default 40,000 the apartment passed the 1.5 million triangle budget at frame
+   421 of 738, 13 minutes in, because of the scanned plants and the sewn sofa and beds. With these options it took
+   6.5 minutes and wrote 1.24 million triangles in a 35.7 MB file. A file over 25 MB does not show inline in a chat; open
+   it in a browser.
 2. Approve materials, glass and lamps on Cycles stills of three or four moments.
 3. Render a 270p preview only of the shots the browser cannot show.
 4. Preflight the 1080p job, then render it.
 5. Run `frameqc.py` and then `finish.py`.
 
 On the RTX 5050 a 1080p film frame at 64 samples took 22 s, and the apartment's 8.6 s walk about 1.6 hours.
+With this staging (2026-12-17) the walk, frames 451-709 at 64 samples, took 24.8 s a frame and 1 h 47 min in all, with
+no SLOW line. `frameqc.py --flicker` gave fireflies median 0 (max 10), flicker median 0.605 (p90 0.725), no pops, and
+one warning: frame 658 is 1.1% clipped white, the underside of the pendant shade blurred by the turn. `finish.py` took
+85 s.
 
 ## 5. After a change to the stager
 
@@ -101,10 +109,3 @@ numbers in step 2:
   100%; the apartment 70%, 100%, shade 1.4%. Wangsuk 59A, if it is run: 55%, 100%, aisle 31%.
 
 Then render only the rooms whose `frame:` line changed. Put each before and after still side by side on one sheet.
-
-## Not verified yet (2026-12-17)
-
-- The 1080p walk film with this staging. The walk was seen only at 270p and as a 1-second 1080p sample, both before
-  these changes.
-
-Delete each line here when it is done.

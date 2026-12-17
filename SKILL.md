@@ -337,7 +337,8 @@ What the room cameras do, and what `--list` reports with each room (`frame: ...`
 
 **Before a new film of a staged flat**, and after any change to `staging.py`, go through
 [references/staged-film-checks.md](references/staged-film-checks.md). It lists the number checks and what passes, the
-faults seen in finished stills and their causes, the regression run on four units, and what is not verified yet.
+faults seen in finished stills and their causes, the film's measured times and frame checks, and the regression run on
+four units.
 
 **A presale film has to say what the buyer gets.** Every run prints `STAGED` and writes `staging.json`: what was added that is
 fixed to the building (raised ceiling, stone wall, tiles, sanitary ware, closets...) apart from what is loose, with the note
