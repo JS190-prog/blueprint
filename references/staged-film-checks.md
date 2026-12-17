@@ -16,7 +16,8 @@ by eye on a finished still in December 2026, after the number checks had passed.
   folder is gone, the builder's own boxy sofa and bed come back, with only a `not sewn` line in the log. `staging.py`
   now refuses a `--soft` folder inside the temp folder. In `--list`, a `staging: ... is not sewn in ...` line means a
   piece is missing from the folder. A unit that was never sewn shows the builder's boxy pieces: sew it with
-  `softkit.py` before its stills. Gwangju 59D and 114A2 were sewn on 2026-12-17 in about 3 minutes each, on the CPU.
+  `softkit.py` before its stills. Gwangju 59D and 114A2 and Wangsuk 59A were sewn on 2026-12-17 in about 3-4 minutes
+  each, on the CPU.
   114A2's living-room sofa is the theme's `curved_sofa` and is not sewn.
 
 ## 2. Number checks, no GPU (minutes)
@@ -75,6 +76,7 @@ Put every room on one sheet and look at each still for the faults found before:
 | A kept island reads as one block with the units, or shows as a corner of worktop at the frame's edge | 84E, 59D, Wangsuk 59A kitchens | `aisle floor seen` was 0%: the island hid the floor in front of the run. The camera now needs 25% of that floor and the island whole, and goes to the island's open end (a 14 mm lens is tried) |
 | Close enough to fill the frame, but the tops of the uppers or the refrigerator cut off | 59D kitchen, first fix | The kitchen's share stops counting at 75%, the units and refrigerator must be whole to their tops, and a 16 mm lens is tried |
 | A chair cut by the frame's edge in the foreground | 59D living room (a dining chair's back), 114A2 bedrooms 2 and 3 (office chairs), 84E bedrooms 2 and 3 | `cut at the edge` over 3%. Do what a photographer does: push an office chair in to its desk (its `at` 0.2 m from the desk, no `turn`), or set the room's camera by hand with a `_why`. A search weighing it moved 59D's camera to a worse corner |
+| A white sheet edge stands up beside the pillow of a bed against a wall | Wangsuk 59A and 59D bedroom 2 (`"wall"` beds) | The turned-down band's wall edge is pinned where it starts. From 0.70 m it stood 10 cm over the duvet. `softkit.py` now starts it at 0.63 m, like the throw. Sew a wall bed again if its `.blend` is older than 2026-12-17 |
 | A pendant globe takes the top of the frame | 84E kitchen, first fix | `hanging shade`: a shade's projected share over 1.5% costs the frame |
 | The utility room is as dark as night | 114A2 utility | A ceiling panel is added when the room has no window and no light |
 | The washer is seen from its side | 59D utility | The camera prefers the ways that face the room's main pieces |

@@ -398,7 +398,9 @@ def bed(tag, W, L, wall=0):
     solid(duvet, friction=25, thick=0.006)
     # its head end turned down, so the lining shows: a band that lies on it with a soft fold towards the pillows
     fx0, fx1 = x1 - 0.36, x1 + 0.015
-    turn = keep["turn/sheet"] = sheet("turn", fx0, fx1, y0 + 0.004, y1 - 0.004, 0.70, 0.018, 8)
+    # beside a wall its pinned edge stays where it starts: from 0.70 m it stood 10 cm over the duvet as a flap in the air
+    # (Wangsuk 59A, 2026-12-17), so it starts where the throw does
+    turn = keep["turn/sheet"] = sheet("turn", fx0, fx1, y0 + 0.004, y1 - 0.004, 0.63 if wall else 0.70, 0.018, 8)
     settle([turn], 70, weight=None, stiff=12, bend=0.2, grow=0.03, gap=0.006, quality=8, pin=tucked if wall else None)
     quilt(turn, round((fx1 - fx0) / 0.018), round((y1 - y0 - 0.008) / 0.018), 0.022, 8, open_edge=True)
     tx, yc, half = ft + 0.42, (y0 + y1) / 2, (y1 - y0) / 2 + (0.03 if not wall else 0.0)
