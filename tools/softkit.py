@@ -17,8 +17,10 @@ are ignored, so a plan's whole furniture list can be given as it is:
 or a plan's own rectangle, in metres:
     {"type": "bed", "x0": 7.75, "x1": 8.77, "y0": 6.25, "y1": 8.2, "head": "+y", "wall": -1}   head: "+x" "-x" "+y" "-y"
     {"type": "sofa", "x0": .., "x1": .., "y0": .., "y1": .., "face": "+x"}
+    {"type": "curved_sofa", "x0": .., "x1": .., "y0": .., "y1": .., "face": "+x", "sag": 0.13, "depth": 0.82}
+                                                                    an armless crescent: its ends come sag forward of the back
 The name of an item is its size in centimetres: bed_102x195 (width x length), sofa_90x215 (depth x length), armchair_78x80
-(depth x width). Two items of one size are one file.
+(depth x width), curved_sofa_96x215 (depth x length of its footprint). Two items of one size are one file.
 
 Pillows and cushions are closed covers blown up by pressure, then set down where they touch; the duvet is draped over
 the mattress and gets the thickness of its filling afterwards; the throw is draped over the duvet. Seat cushions are foam
@@ -469,6 +471,92 @@ def sofa(tag, D, Lg):
     return keep
 
 
+def curved(tag, D, Lg, sag, depth):
+    """An armless sofa bent round the sitters (a crescent), x forward: its footprint D deep and Lg long, the two ends sag forward
+    of the middle of the back, the seat depth deep. The same shape the presale builders draw as hard boards (Gwangju 114A2's
+    curved_sofa): here the body is an upholstered shell, the two seats foam in sewn covers bent along the arc, and the back
+    and scatter cushions filled covers, each leaning on the back where it stands."""
+    bt, base = 0.2, 0.30
+    chord = Lg - 0.06
+    Ro = (chord ** 2 / 4 + sag ** 2) / (2 * sag)
+    Ri, half = Ro - depth, math.asin(chord / 2 / Ro)
+    assert sag + depth <= D + 0.02, (tag, "the sofa is deeper than its place", sag + depth, D)
+    cx = -(D / 2 - 0.01) + Ro  # the arc's centre: the middle of the back stands 1 cm inside the footprint
+
+    def at(phi, r):
+        return cx - r * math.cos(phi), r * math.sin(phi)
+
+    def sweep(name, prof, phi0, phi1, n=48):
+        bm = bmesh.new()
+        rings = [[bm.verts.new((*at(phi0 + (phi1 - phi0) * k / n, r), z)) for r, z in prof] for k in range(n + 1)]
+        for k in range(n):
+            for q in range(len(prof)):
+                bm.faces.new((rings[k][q], rings[k][(q + 1) % len(prof)], rings[k + 1][(q + 1) % len(prof)], rings[k + 1][q]))
+        bm.faces.new(rings[0])
+        bm.faces.new(rings[-1][::-1])
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+        bmesh.ops.bevel(bm, geom=[e for e in bm.edges if e.is_manifold and e.calc_face_angle(0) > 0.8], offset=0.04, segments=5,
+                        affect="EDGES", profile=0.5, clamp_overlap=True)
+        return new_obj(name, bm)
+
+    def bend(o, phi_c, Rm):  # a straight piece made with y along the arc and x towards the centre, laid on the arc
+        for v in o.data.vertices:
+            x, y = at(phi_c + v.co.y / Rm, Rm - v.co.x)
+            v.co.x, v.co.y = x, y
+
+    def around(phi):  # turns the sofa so the place at phi has its back towards -x, where rest() pushes
+        return Matrix.Translation((cx, 0, 0)) @ Matrix.Rotation(phi, 4, "Z") @ Matrix.Translation((-cx, 0, 0))
+
+    def lean(o, phi, M, behind, seats):
+        T, both = around(phi), list({id(q): q for q in behind + seats}.values())
+        for q in both:
+            q.data.transform(T)
+        rest(o, M, behind, None, seats)
+        for q in both + [o]:
+            q.data.transform(T.inverted())
+
+    keep = {}
+    k = 0
+    for phi in (-0.85 * half, 0.0, 0.85 * half):
+        for r in (Ri + 0.07, Ro - 0.06):
+            bm = bmesh.new()
+            bmesh.ops.create_cone(bm, cap_ends=True, segments=16, radius1=0.011, radius2=0.017, depth=0.12,
+                                  matrix=Matrix.Translation((*at(phi, r), 0.06)))
+            keep[f"foot{k}/oak"] = new_obj("foot", bm)
+            k += 1
+    body = keep["body/sofa"] = sweep("body", [(Ri, 0.12), (Ro, 0.12), (Ro, 0.78), (Ro - bt, 0.78), (Ro - bt, base), (Ri, base)], -half, half)
+    Rm, sd = (Ri + Ro - bt) / 2, Ro - bt - Ri  # the seats' middle radius and depth
+    g = 0.005 / Rm
+    seats = []
+    for k, (a0, a1) in enumerate(((-half + 0.012, -g), (g, half - 0.012))):
+        o, rims = block(f"seat{k}", sd - 0.01, (a1 - a0) * Rm, 0.145, 0.022, Matrix.Translation((0.0, 0.0, base + 0.085)), 0.012)
+        foam(o, k)
+        bend(o, (a0 + a1) / 2, Rm)
+        seats.append(o)
+        keep[f"seat{k}/sofa"] = o
+        for q, r in enumerate(rims):
+            keep[f"seatcord{k}{q}/sofa"] = piping("cord", [o.data.vertices[i].co.copy() for i in r])
+    backs, n = [], 3
+    for k in range(n):
+        phi = -half + 2 * half * (k + 0.5) / n
+        w = 2 * half / n * (Ro - bt) + 0.03
+        o = puff(f"backc{k}", 0.48, w, 0.84, 20 + k, 0.05)
+        lean(o, phi, tilt(cx - (Ro - bt) + 0.45, 0.0, 1.0, -1.36 + 0.02 * k, 0.0, 0.01 * (-1) ** k), [body], seats)
+        backs.append(o)
+        keep[f"backc{k}/sofa"] = o
+        keep[f"backcord{k}/sofa"] = welt("cord", o, 0.48, w)
+    for k, (f, mat, yaw) in enumerate(((-0.7, "accent2", 0.22), (-0.15, "accent", -0.1), (0.62, "accent2", -0.24))):  # the builder's three
+        o = puff(f"scatter{k}", 0.44, 0.44, 0.84, 30 + k, 0.04)
+        lean(o, f * half, tilt(cx - (Ro - bt) + 0.55, 0.0, 1.0, -1.18, yaw, 0.06 * (-1) ** k), backs, seats)
+        keep[f"scatter{k}/{mat}"] = o
+        keep[f"scattercord{k}/{mat}"] = welt("cord", o, 0.44, 0.44)
+    for k, o in keep.items():
+        o.modifiers.clear()
+        if k.startswith(("seat", "backc", "scatter")) and "cord" not in k:
+            smooth(o, 1)
+    return keep
+
+
 def rectangle(f):
     """(a, b): the sides of a plan rectangle along x and along y."""
     return f["x1"] - f["x0"], f["y1"] - f["y0"]
@@ -494,6 +582,10 @@ def items(entries):
             out[f"sofa_{round(D * 100)}x{round(Lg * 100)}"] = lambda t, D=D, Lg=Lg: sofa(t, D, Lg)
         elif f.get("type") == "armchair":
             out[f"armchair_{round(f['depth'] * 100)}x{round(f['width'] * 100)}"] = lambda t, f=f: sofa(t, f["depth"], f["width"])
+        elif f.get("type") == "curved_sofa":
+            a, b = rectangle(f)
+            D, Lg = (a, b) if f["face"][1] == "x" else (b, a)
+            out[f"curved_sofa_{round(D * 100)}x{round(Lg * 100)}"] = lambda t, D=D, Lg=Lg, f=f: curved(t, D, Lg, f.get("sag", 0.16), f.get("depth", 0.84))
     return out
 
 
@@ -570,9 +662,10 @@ def selftest():
     entries = [{"type": "bed", "width": 0.9, "length": 1.9, "wall": 1},
                {"type": "sofa", "x0": 0, "x1": 0.9, "y0": 0, "y1": 2.0, "face": "+x"},
                {"type": "armchair", "depth": 0.78, "width": 0.8},
+               {"type": "curved_sofa", "x0": 0, "x1": 0.96, "y0": 0, "y1": 2.15, "face": "+x", "sag": 0.13, "depth": 0.82},  # 114A2's
                {"type": "table", "width": 1}]  # not one of ours: ignored
     todo = items(entries)
-    assert sorted(todo) == ["armchair_78x80", "bed_90x190", "sofa_90x200"], sorted(todo)
+    assert sorted(todo) == ["armchair_78x80", "bed_90x190", "curved_sofa_96x215", "sofa_90x200"], sorted(todo)
     assert sorted(items([{"type": "bed", "x0": 7.75, "x1": 8.77, "y0": 6.25, "y1": 8.2, "head": "+y", "wall": -1},
                          {"type": "bed", "x0": 0, "x1": 2.1, "y0": 0, "y1": 1.6, "head": "-x"}])) == ["bed_102x195", "bed_160x210"]
     got = {}
@@ -620,6 +713,16 @@ def selftest():
     assert b_hi[2] > 0.5 and b_lo[0] < 0.0, (b_lo, b_hi)  # the back cushion leans on the back, above the seat
     # the armchair is the single-seat sofa
     assert len({part.split("/")[0] for part, _ in got["armchair_78x80"] if part.startswith("seat") and "cord" not in part}) == 1
+    # the curved sofa: inside its 0.96 x 2.15 footprint, its ends 0.13 m forward of the middle of its back, cushions where a straight one has them
+    lo, hi = box("curved_sofa_96x215", "")
+    assert lo[2] > -0.01 and hi[2] < 1.0 and lo[0] > -0.49 and hi[0] < 0.5 and abs(lo[1]) < 1.08 and hi[1] < 1.08, (lo, hi)
+    body = next(co for part, co in got["curved_sofa_96x215"] if part.startswith("body/"))
+    mid, end = body[np.abs(body[:, 1]) < 0.05, 0].min(), body[np.abs(body[:, 1]) > 1.0, 0].min()
+    assert 0.08 < end - mid < 0.18, (mid, end)
+    s_lo, s_hi = box("curved_sofa_96x215", "seat0")
+    assert 0.30 < s_hi[2] < 0.55 and s_lo[2] > 0.25, (s_lo, s_hi)
+    b_lo, b_hi = box("curved_sofa_96x215", "backc1")
+    assert b_hi[2] > 0.6 and b_lo[0] < 0.0 and abs(b_lo[1] + b_hi[1]) < 0.1, (b_lo, b_hi)  # the middle back cushion leans on the middle of the back
     import shutil
 
     shutil.rmtree(tmp, ignore_errors=True)

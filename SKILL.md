@@ -677,7 +677,7 @@ asset, the Blender ones run with `blender -b --factory-startup --python-exit-cod
   and the scene builder alike).
 - `staging.py`, `stagekit.py` (Blender): a flat's rooms read from its plan and staged for a photograph, with the list of what
   was added (see "A room, photographed").
-- `softkit.py` (Blender): beds, sofa and armchair as cloth simulations, one `.blend` of named parts per item, from an items
+- `softkit.py` (Blender): beds, sofa, armchair and the armless curved sofa (`curved_sofa`) as cloth simulations, one `.blend` of named parts per item, from an items
   JSON (a plan's own furniture rectangles work as they are).
 - `carkit.py` (Blender): a licensed car pack retouched into `cars.blend` (body colour from the object's colour, blank plates,
   a lit car); it refuses to run without the pack's licence file and writes the changes the description's credit must name.

@@ -861,16 +861,18 @@ class Stage:
         if not self.on["bedding"] or "SOFT_MAT" in self.G or not os.path.isdir(self.soft):
             return
         for f in self.plan["furniture"]:
-            if f["type"] not in ("sofa", "bed"):
+            if f["type"] not in ("sofa", "bed", "curved_sofa"):
                 continue
             c, d, D, Lg = self.G["rect_frame"](dict(f, face=f.get("face") or f["head"]))
-            tag = f"sofa_{round(D * 100)}x{round(Lg * 100)}" if f["type"] == "sofa" else f"bed_{round(Lg * 100)}x{round(D * 100)}"
+            tag = f"{f['type']}_{round(D * 100)}x{round(Lg * 100)}" if "sofa" in f["type"] else f"bed_{round(Lg * 100)}x{round(D * 100)}"
             path = os.path.join(self.soft, tag + ".blend")
             if not os.path.exists(path):
                 print(f"staging: {tag} is not sewn in {self.soft}; the plan's own stays")
                 continue
             r = rect_of(f)
-            gone = [o for o in bpy.context.scene.objects if "part" in o and over((*[self.where(o)[0]] * 2, *[self.where(o)[1]] * 2), r, 0.001)]
+            # the builder's own pieces: sewn ones carry "part"; a sofa it draws itself (114A2's curved_sofa: sofa_body, sofa_cushion,
+            # sofa_throw ...) does not, and its cushions and throw stayed on the sewn one (2026-12-18)
+            gone = [o for o in bpy.context.scene.objects if ("part" in o or o.name.startswith("sofa_")) and over((*[self.where(o)[0]] * 2, *[self.where(o)[1]] * 2), r, 0.001)]
             self.G["PARTS"][:] = [p for p in self.G["PARTS"] if p[0] not in gone]
             for o in gone:
                 bpy.data.objects.remove(o, do_unlink=True)

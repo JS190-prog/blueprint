@@ -18,7 +18,8 @@ by eye on a finished still in December 2026, after the number checks had passed.
   piece is missing from the folder. A unit that was never sewn shows the builder's boxy pieces: sew it with
   `softkit.py` before its stills. Gwangju 59D and 114A2 and Wangsuk 59A were sewn on 2026-12-17 in about 3-4 minutes
   each, on the CPU.
-  114A2's living-room sofa is the theme's `curved_sofa` and is not sewn.
+  114A2's living-room sofa, the theme's `curved_sofa`, was sewn on 2026-12-18 (`curved_sofa_96x215`, 64 s); give its plan
+  entry `"mats"` for the builder's own materials (114A2: `{"sofa": "sofa_body", "oak": "case_base"}`).
 
 ## 2. Number checks, no GPU (minutes)
 
@@ -88,6 +89,7 @@ Put every room on one sheet and look at each still for the faults found before:
 | The utility room is as dark as night | 114A2 utility | A ceiling panel is added when the room has no window and no light |
 | The washer is seen from its side | 59D utility | The camera prefers the ways that face the room's main pieces |
 | A sofa or bed looks like a box | 59D, 114A2 | Not sewn: step 1 |
+| Big flat cushions and a throw sit on a sewn sofa | 114A2 living room, first sewn curved sofa | The builder drew that sofa itself, and its pieces carry no `part`, so the stager left its cushions and throw. It now also takes out the builder's `sofa_` pieces inside the sofa's rectangle |
 | The edge of a pocket ceiling is black | 114A2, `--cpu` only | Render the still again on the GPU before fixing anything |
 | A niche shows the wall round it | apartment utility (0.90 x 0.62 m) | A known limit: no way in did better |
 
