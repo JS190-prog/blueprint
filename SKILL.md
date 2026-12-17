@@ -1,6 +1,6 @@
 ---
 name: blueprint
-description: Turn a floor plan (an image or a DWG/DXF drawing), a pen sketch or a few reference images into a photoreal 3D house in Blender, then a film of it building itself. Every footing, post, board, tatami mat, shoji strip and roof panel is its own object, stills are matched against references, and the film opens on the input itself, assembles the house part by part on top of it, brings it to life and walks inside. Use when someone wants a plan, a sketch, a brochure page or a description of a house, an apartment, a villa or a room turned into 3D, renders, a walk-through, a "build" video or an architecture visualisation. 한국어 요청도 이 스킬이다 — "스케치로 3D 집 만들어줘", "분양 평면도(이미지)로 3D 아파트", "참고 사진처럼 집 지어줘", "집이 조립되는 영상", "도면 위에 집이 지어지는 영상", "건축 조립 애니메이션", "평면도로 집 안 걸어 들어가는 영상", "3D 집 렌더와 내레이션 영상", "DWG·DXF 도면으로 조립 영상", "CAD 평면도로 집이 지어지는 영상", "조경 도면으로 정원·공원 3D 영상", "분양·청약 단지 3D 영상(공사 과정부터 집 안까지)", "셰이더·코드로만 만든 풍경 항공 영상(GLSL·ModernGL, Blender 없이)". DWG/DXF 도면으로 실내 렌더 한 장만 만드는 일은 cad-interior-render가 맡는다.
+description: Turn a floor plan (an image or a DWG/DXF drawing), a pen sketch or a few reference images into a photoreal 3D house in Blender, then a film of it building itself. Every footing, post, board, tatami mat, shoji strip and roof panel is its own object, stills are matched against references, and the film opens on the input itself, assembles the house part by part on top of it, brings it to life and walks inside. Use when someone wants a plan, a sketch, a brochure page or a description of a house, an apartment, a villa or a room turned into 3D, renders, a walk-through, a "build" video or an architecture visualisation. 한국어 요청도 이 스킬이다 — "스케치로 3D 집 만들어줘", "분양 평면도(이미지)로 3D 아파트", "참고 사진처럼 집 지어줘", "집이 조립되는 영상", "도면 위에 집이 지어지는 영상", "건축 조립 애니메이션", "평면도로 집 안 걸어 들어가는 영상", "3D 집 렌더와 내레이션 영상", "DWG·DXF 도면으로 조립 영상", "CAD 평면도로 집이 지어지는 영상", "조경 도면으로 정원·공원 3D 영상", "분양·청약 단지 3D 영상(공사 과정부터 집 안까지)", "참고 영상처럼 실사급 3D 영상", "셰이더·코드로만 만든 풍경 항공 영상(GLSL·ModernGL, Blender 없이)". DWG/DXF 도면으로 실내 렌더 한 장만 만드는 일은 cad-interior-render가 맡는다.
 ---
 
 # Blueprint
@@ -33,6 +33,9 @@ catalog, or read it from `~/.agents/skills/<name>/SKILL.md`. If a companion is u
   inspection controls and camera ownership.
 - `scroll-3d-scene-tour`: For a browser walkthrough authored in a fixed chapter order, load this guide for scroll-linked
   camera stops and lighting transitions. Combine it with room navigation only when the deliverable calls for both.
+- `video-to-blender`: When the person brings a video as the reference ("a camera move like this clip", "make it look like
+  this film"), use it to recover the clip's lens, camera path and space and to say whether it is a 3D render, live action
+  or AI. Then follow "Photoreal, like a reference film" and, for its camera, "A camera move from a clip" below.
 - `3d-construction-sequence`: For replayable assembly on the web, keep part IDs and the wire and solid geometry aligned
   through the timeline. Use Blueprint's staged parts as the input.
 
@@ -108,7 +111,10 @@ against real photos and the legal dimensions listed in `kit/check/refs*.md`.
 Each house has `build.py` (the scene, stills), `film.py` (the film), `score.py` (the action sounds on the film's
 timeline) and `music_plan.json` (an ElevenLabs composition plan). Copy the closest one for a new house.
 
-A fourth template, **`houses/park/`**, builds a neighbourhood park from its landscape sheets (planting, facilities,
+**`houses/alley/`** is the photoreal exterior: an old Korean alley after rain with a lit corner shop, 1,900 parts, CC0 scans,
+puddles and rain, filmed by its own `move.json`; see "Photoreal, like a reference film".
+
+Another template, **`houses/park/`**, builds a neighbourhood park from its landscape sheets (planting, facilities,
 paving), see "A park from landscape drawings" below.
 
 ```
@@ -143,7 +149,7 @@ compositor before the view transform.
 
 What makes an interior read as a render is seldom the sampling. Check these on the first still (the apartment does
 all four): a room lit evenly is a showroom, so expose for the sunlit patches and let the rest fall off (the apartment's
-`--exposure 0.6 --sun 12 --sky 0.6`, its defaults); a sky HDRI with no ground leaves a high window looking down into
+`--exposure 0.6 --sun 12 --sky 0.6`, its defaults with `--plain`); a sky HDRI with no ground leaves a high window looking down into
 blue, so give the world land below the horizon; walls meet floors at a skirting board and cabinet runs are split into
 doors; and no surface is one flat value: `lookkit.wear(material, smudge=, wave=, mottle=)` adds wandering roughness,
 a slow rise and fall, and patchy colour in world space. Wear is the smallest of the four: at 960 px it is barely seen.
@@ -232,12 +238,173 @@ Things learnt building the transit kit (bus, EMU, street; 2026-12-06):
   them): a first pass that paved 20.2 m² looked wrong to the person and was cut to 9.0 m², and the yellow is a
   muted safety yellow, not saturated and not brownish. An escalator appended into a scene of another fps needs `retime(root, scene_fps)`.
 
+## Photoreal, like a reference film
+
+"Make it look like this video" means the finished picture: surfaces, light, weather and things, then the camera. The worked
+example is **`houses/alley/`**, an old Korean alley after rain built to stand next to such a clip:
+
+```
+python houses/alley/fetch_assets.py
+blender -b --factory-startup -P houses/alley/build.py -- start mid end --samples 192 --res 1920x1080
+blender -b --factory-startup --python-exit-code 1 -P tools/refcam.py -- --solve houses/alley/move.json --clear 0.3 \
+    --step 3 --out blueprint-out/alley/preview houses/alley/build.py start --seconds 15 --samples 16 --res 480x270
+```
+
+Copy its materials and helpers for a street, a courtyard or any outdoor scene seen from eye height; take the reference's
+quality, never its shop names, signs, logos or exact layout.
+
+1. **Read the clip for look, not for things.** Three full-size frames (first, middle, last), and for each: where the light
+   is cold and where warm, what is wet, where dirt sits, what stands at the edges. Look at faults you would call "CG".
+2. **Surfaces are scans that have been outdoors.** `K.textured(...)` then `lookkit.weather(m, ao, streak, damp, soak, moss)`:
+   dirt in corners, rain runs under eaves, damp rising from the ground, all in world space. A floor gets `lookkit.wet(m,
+   water, size, ripple, seconds, pools)`: damp ground, a soaked rim and puddles from one mask. Put `pools` where the picture
+   needs a mirror, in front of something bright. `lookkit.rain` falls through the shot.
+   - Measure a scan's mean colour before using it as paint: `green_metal_rust` has a mean of 0.07, so a tint over it came
+     out eight times too dark until it was scaled by 13.
+   - A plank scan already has its seams: on single boards it reads as tiles. Use a plain grain (`rough_wood`) there.
+   - Give parts cut from one wall a `rest` property equal to their location, or the bricks jump at every joint.
+3. **Two lights that disagree.** An overcast sky (cool, `--sky`) and small warm lamps you can see (bulbs in shades, the shop's
+   tubes, a lit window). View transform AgX with the High Contrast look for a dark, wet scene: with plain AgX and more
+   haze its blacks sat at 0.13 where the reference had 0.02 (haze now 1,400 m of visibility). Check that every lamp reaches
+   its room: the masses behind the side walls had swallowed the lamps of the side windows.
+4. **Things at the edges.** Pots, jars, crates, a meter with its cable, pipes with brackets, wires, weeds in the joint, a few
+   leaves. Scans at their own size (`scale`, not a guessed `height`: guessed tins came out as washbasins); code for what
+   has no scan, with its small parts (the bicycle's spokes, the gate's rivets).
+5. **Match the tones before judging materials:** `python tools/tonecmp.py reference.png render.png` says blacks, middle,
+   highlights, warmth. Then put the pairs on one sheet, write one list of differences, fix, render again (960x540 at 48
+   samples is 6 s a view on the RTX 5050). The alley took five rounds.
+6. **Film it.** The rain, rings and reflections do not exist in the browser preview, so this kind of scene shows its first
+   whole film as a 270p Cycles preview (`--step 3`, 16 samples: about two minutes for 15 s). 1080p at 96 samples took
+   26 s a frame: 3.3 hours for the 451 frames, a resumable job after approval. `frameqc.py` counts 300-400 "fireflies" a
+   frame here: they are glints on spokes, water and shelves, and nine in ten sit in the same place a frame later.
+
+Close up, what still tells: rice sacks and other soft things made in code, foreign labels on the scanned tins, and the same
+packet repeated along a shelf. Keep those more than 4 m from the lens, or sew and draw them for the shot.
+
+### A room, photographed
+
+**`tools/staging.py`** stages every room of a furnished flat for a photograph; **`tools/stagekit.py`** makes its pieces. It knows
+no particular flat: it reads `walls.json` and `plan.json`, closes the doors and tells the rooms apart (living, bedroom, bath,
+powder, dressing, laundry, entrance, kitchen), and places ceiling, curtains, stone wall, lamps, tiles, fittings, clothes, towels
+and one camera per room (`room_living1`, `room_bath2`, ...) from each room's own size. Two ways in:
+
+- **The apartment has it on by default**, in `build.py`'s stills and in `film.py` alike. `houses/apartment/photo.py` is the
+  worked example of a builder calling it: `staging.add(G)`, then its own hand-framed shots `photo_ldk`, `photo_living`, `photo_tv`,
+  `photo_dining`, `photo_detail`, `photo_bed`, `photo_bed3`, `photo_master`. `--plain` leaves the staging out. The daylight is
+  `build.py`'s `INSIDE` (`--exposure --sun --sky --sun_az --sun_el` override it). The `outside_*` shots draw the curtains back.
+- **Any other unit** whose builder was copied from the apartment's is staged from outside; its files are only read:
+
+```
+blender -b --factory-startup --python-exit-code 1 -P tools/softkit.py -- --items <unit>/plan.json --key furniture --out <abs>/soft
+blender -b --factory-startup --python-exit-code 1 -P tools/staging.py -- <unit>/build.py --list
+blender -b --factory-startup --python-exit-code 1 -P tools/staging.py -- <unit>/build.py --soft <abs>/soft --out <abs>/rooms \
+    --res 1920x1080 --samples 128
+```
+
+`--list` first: it prints each room with its size and furniture, and `CHECK staging`. A wrong room there (two joined, one
+missing) is a wall or an opening missing in the plan, not something to place by hand. Room names after the command render only those.
+These stills are metered; a film sets its own exposure. `"staging"` in `plan.json` can give the ceiling `rise`, the
+wall for the `stone` and cameras (`shots`) where the rule's choice is not wanted. `--selftest` checks the reading of a plan without GPU or assets.
+
+What the room cameras do, and what `--list` reports with each room (`frame: ...`):
+- **Each frame is measured before anything is rendered:** rays on a coarse grid of the frame show the share inside the room,
+  bare wall within 0.8 m, the inside of something the near clip cut, a thing at the lens or just behind the cut, the largest
+  piece the room is not for (a wardrobe's end in a bedroom), and how much of each main piece's body is in. The rule's camera
+  stays unless one of those is wrong. Then every other way in is tried: cut away from each wall, through each door (standing in
+  it or back from it, to either side), and for a living room or a bedroom every other place, turned up to 12° either way. A
+  new one is taken only when it is clearly better.
+- **A builder that does not clean its trace** (no `clean_walls`, as the units copied from Yongin's) leaves face steps of a
+  centimetre or two. They showed as a dark line up a wall behind a bed. Staging levels steps up to 3 cm and builds the walls and
+  the skirting again. Steps over 3 cm are the building's own (a column, a duct) and stay. The run prints how many it levelled.
+- **What a builder must define** is `NEEDS` in `staging.py`; a missing name stops the run with the list. Every unit builder copied
+  from the apartment's, or from a copy of it, has them all (2026-12-17: the apartment, Gwangju 84E, 59D, 114A2). Pieces hung on a
+  wall (`"wall": [axis, face, way], "at": along it`) and any `*sofa*` kind (`curved_sofa`) are read. A bathroom or a utility
+  room open to another space (114A2's to the outdoor unit's) is the rectangle round its own fittings, not the widest one. A
+  utility room with neither a window nor a light of its own gets a ceiling panel; without it the photograph was night.
+- A `--cpu` check still can show a pocket ceiling's edge black (114A2, 2026-12-17). The same shot on the GPU is right: judge the
+  cove on a GPU still.
+- In 16:9 a niche (the apartment's 0.90 × 0.62 m laundry) still shows the wall round it: no way in did better, so the frame
+  through its door stays.
+- `STAGING_DEBUG=1` prints every candidate's numbers when a room's camera is chosen again.
+- **The kitchen:** the wall behind the worktop is tiled (`kitchen_tile`), and `CHECK staging` fails while a counter or an
+  island stands across the aisle from the sink. The rule and the 114A2 case are in
+  [references/apartment-complex.md](references/apartment-complex.md) section 1.
+
+**A presale film has to say what the buyer gets.** Every run prints `STAGED` and writes `staging.json`: what was added that is
+fixed to the building (raised ceiling, stone wall, tiles, sanitary ware, closets...) apart from what is loose, with the note
+for the screen. Check the fixed list against the complex's official documents and switch off what is not in them:
+`--spec official` (nothing fixed is added, only furniture and loose things), `--spec cove=off,stone_wall=off`, or the same in
+`plan.json` (`"spec": {"cove": false}`). An unknown name stops the run. The names are in `ITEMS`.
+
+```
+blender -b --factory-startup -P houses/apartment/build.py -- photo_ldk photo_bed --samples 128 --res 1920x1080
+blender -b --factory-startup --python-exit-code 1 -P tools/refcam.py -- --solve houses/apartment/photo_move.json \
+    --step 3 --out blueprint-out/apartment/walk houses/apartment/build.py photo_ldk --samples 16 --res 480x270
+```
+
+In the order they mattered:
+1. **Daylight through full-width sheers.** Bare glass showed the coded town and a hard sun; voile (`sheer`: part passes
+   straight, the rest glows) turns the window into the big soft light and hides the town. Heavy drapes at the ends, clear
+   of the wall: a fold that dips into it shows as white stripes.
+2. **Lamps that are on, weaker than the window:** a lowered ceiling with light hidden in its edge, a floor lamp, bedside
+   lamps. White balance between the two (`--kelvin 5700`), or the whole flat goes yellow. Walls at 0.75, not darker.
+3. **Cloth, wood and floor are scans at their true size** (cloth 0.27 m, boards 1.7 m), recoloured by dividing by the
+   scan's own brightness (`cloth`, `scan_level`). A rug is hair curves, not a bumped plane.
+4. **Few things, each whole:** plates, books, a cup, candles, a vase. Poly Haven's `dry_branches` are tree limbs and filled
+   the room; twigs are drawn as curves.
+5. **The camera is level and the lens shifts** (`shift_y`), so verticals stay upright. Look at the frame's edges for a chair
+   cut in half.
+6. **An appliance is built to its data sheet.** The refrigerator read as a white box until its sizes came from the maker (a
+   kitchen-fit body of 912 or 595 x 1853 mm, the doors proud of a 610 mm body), with gaskets, gaps, recessed grips, feet and a
+   cabinet round it. The split height of the doors had no source and is a guess.
+7. **A small room is shot square on from behind its own wall**, which the near clip cuts away; door leaves are hidden for that
+   shot only. A room under 1.1 m deep is seen through its door. Nothing with a shade stands within 1.9 m of the lens.
+Measured on the RTX 5050 (2026-12-17): a 1080p still at 128 samples about 45 s, a film frame at 64 samples 22 s, the 8.6 s walk
+about 1.6 hours; flicker median 0.67. `frameqc.py` counts some 100 "fireflies" a frame: gaps between the plant's leaves
+against the window, which stay put from frame to frame.
+A line across the floor was a real 11 mm gap between two traced floor strips, not a texture: cast a ray before repainting
+(`close_strips` now shuts such gaps in floor and walls, except where that would move a window or door).
+
+## A camera move from a clip
+
+A clip's **camera move** is measured, not imitated by eye:
+
+1. **Solve the shot** with the `video-to-blender` skill (one continuous shot, about 4 minutes on the CPU). Open its
+   `solve_points.jpg`, and stop on `NO SOLVE` or `WARNING PARTIAL SOLVE`: a locked-off camera, a cut or a zoom has no
+   path to take. Give it a real height to scale by (`--scale`/`--at`, a thing standing on the floor), else its metres and
+   speeds are assumed and the report says so.
+2. **Put the move into the house** with `tools/refcam.py`. It starts (`--anchor end`: ends) at the camera of one of the
+   house's shots, under that shot's light, and turns and scales as one piece:
+
+   ```
+   blender -b --factory-startup --python-exit-code 1 -P tools/refcam.py -- --solve <abs>/camera_solve.json \
+       --out blueprint-out/apartment/refmove --scale 0.4 --stills 0,7,14 --cpu \
+       houses/apartment/build.py living --samples 32 --res 960x540
+   ```
+
+   `MATCH` is the transfer checked against the clip's own tracked pixels (3 px or less); it says nothing of how the house
+   looks. `CLEARANCE` names each thing the path goes through or passes nearer than 0.45 m to, and nothing is rendered
+   until it is clear: a smaller `--scale`, another `--at`, or move the thing. Read `REFCAM`'s peak speed after scaling
+   (a walk is about 1.4 m/s) and set `--seconds` by it. `compare.jpg` puts the clip beside the house at the same moments.
+3. **Approve it in the browser** (step 9): `tools/webpreview.py -- --out <abs>/preview.html tools/refcam.py ...
+   --no-render <build.py> <shot>`. Then the same command without `--stills` renders the frames and resumes.
+   A `film.py` that mixes the move with its own camera calls `refcam.Move(...).at(t)` from its `cam_at`.
+
+When the clip shows a **building or a room to rebuild**, the solve is also a survey: its points are in metres, in
+`starter.blend` as `REF_points` with the clip behind the camera. Read widths, heights and openings off them into
+`plan.json` (step 1 below), each marked as measured from the clip, and check two known sizes first; what the clip never
+shows is asked or chosen with a reason, as with a drawing. Build in that scene's axes and its camera is the reference
+framing for step 4.
+
+In the report keep what was measured from the clip (lens, path, angles) apart from what was chosen (light, roughness,
+shutter). The move is the reference here; its people, signs, logos and footage do not go into the film.
+
 ## Building a new house
 
 1. **Read the input into numbers, never into a mood.** A sketch: trust its dimension labels over its pixels (an image
    model draws a 14 m square 745 px wide and 670 px tall). A plan: find the scale bar, trace the wall fill, and read
    doors and windows by hand on a metre grid (`grid_view.py`); automatic opening detection puts doors across rooms.
-   Write the rooms, walls, openings and furniture down as numbers before any geometry.
+   Write the rooms, walls, openings and furniture down as numbers before any geometry. A video: "Photoreal, like a reference film".
    A **DWG/DXF drawing** is read, not traced, with `tools/dxf_read.py` (metres, the drawing's own axes and origin):
    `layers` names the wall, door, window, furniture, planting and paving layers; `walls --walls <layers> --seal
    <window and door layers>` writes the walls as non-overlapping rectangles and the enclosed floor in the shape of
@@ -494,6 +661,8 @@ asset, the Blender ones run with `blender -b --factory-startup --python-exit-cod
 
 - `traffic.py`: site trucks along rounded paths, booked so no two bodies touch (pure Python, imported by the route planner
   and the scene builder alike).
+- `staging.py`, `stagekit.py` (Blender): a flat's rooms read from its plan and staged for a photograph, with the list of what
+  was added (see "A room, photographed").
 - `softkit.py` (Blender): beds, sofa and armchair as cloth simulations, one `.blend` of named parts per item, from an items
   JSON (a plan's own furniture rectangles work as they are).
 - `carkit.py` (Blender): a licensed car pack retouched into `cars.blend` (body colour from the object's colour, blank plates,
@@ -528,7 +697,10 @@ asset, the Blender ones run with `blender -b --factory-startup --python-exit-cod
   clipped white, flashes and jumps; `--flicker` measures boil).
 - `lookkit.py`: `clamp`, `focus`, `autofocus` and `haze` for a scene script (`--clamp`, `--fstop`, `--haze <visibility m>`):
   the haze is one camera-only slab of air that fades things to the horizon colour, so lighting and render noise stay as
-  they were. `wear(material, ...)` takes the showroom finish off a Principled material.
+  they were. `wear(material, ...)` takes the showroom finish off a Principled material; `weather`, `wet` and `rain` put it
+  outdoors (see "Photoreal, like a reference film").
+- `tonecmp.py`: a render's brightness, warmth and saturation against its reference frame, with what to change in words.
+- `refcam.py` (Blender): a camera move from `camera_solve.json` (or a hand-written one) in a house, with clearance checks.
 - `plantgen.py`: a plant, rock or scenery piece the library lacks, from ProcThreeTree's presets (MIT): `find` searches
   the catalog by name, botanical name, kind or region, `add` writes the `.blend` and the park library's manifest entry
   (`--profile game` for planting by the hundred, `closeup` beside the camera, `--leaf`/`--habit` for the season);
@@ -610,7 +782,8 @@ python tools/paintover.py persist blueprint-out/courtyard/move_test/render_0?.pn
 - **Specular keeps far ground grey.** A dark ground still reads grey at a grazing angle because it reflects the sky.
   Fade the specular out with the colour.
 
-- **Tone mapping:** Khronos PBR Neutral. AgX turns a sunset orange into beige.
+- **Tone mapping:** Khronos PBR Neutral. AgX turns a sunset orange into beige. A dark, wet or lamp-lit scene is the
+  exception: AgX with the High Contrast look (`houses/alley`).
 - **Glass:** thin, Transparent mixed with Glossy by Fresnel, no refraction. Smooth shading on an unbevelled box
   turns glazing into lenses; smooth only with a bevel and harden normals.
 - **Poly Haven "set" files** (a row of shrubs, a heap of rocks) are split into single plants (`model_variants`).

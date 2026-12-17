@@ -15,11 +15,14 @@ UA = {"User-Agent": "plan3d-asset-fetch"}
 MODELS = ["modern_arm_chair_01", "mid_century_lounge_chair", "modern_wooden_cabinet", "coffee_table_round_01",
           "modern_ceiling_lamp_01", "potted_plant_01", "potted_plant_02", "potted_plant_04", "ceramic_vase_01",
           "decorative_book_set_01", "exterior_aircon_unit", "outdoor_table_chair_set_01", "hanging_picture_frame_02",
-          "wooden_cutting_board", "lemon", "food_apple_01", "wooden_bowl_01", "wicker_basket_01"]
+          "wooden_cutting_board", "lemon", "food_apple_01", "wooden_bowl_01", "wicker_basket_01",
+          "pachira_aquatica_01", "ceramic_vase_02", "ceramic_vase_04"]  # photo.py
 # scanned trees for the town outside the windows, at 1k: they are seen from 60 m and more
 TREES = ["jacaranda_tree", "island_tree_02", "fir_sapling", "pine_sapling_small"]
 TEXTURES = ["herringbone_parquet", "marble_01", "wood_floor_deck", "oak_veneer_01", "wool_boucle", "rough_linen",
-            "curly_teddy_natural", "long_white_tiles"]
+            "curly_teddy_natural", "long_white_tiles",
+            "laminate_floor_02", "jogging_melange", "poly_wool_herringbone", "cotton_jersey", "hessian_380",
+            "waffle_pique_cotton", "walnut_veneer"]  # photo.py
 HDRI = ["kloofendal_48d_partly_cloudy_puresky"]
 # what is on the television: a 16:9 view cut out of a CC0 panorama (id, the crop in its 8192x4096 tonemapped JPG)
 KENNEY_CARS = "https://kenney.nl/download-link/6173736574732f6361722d6b6974"  # hex of "assets/car-kit"

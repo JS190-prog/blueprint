@@ -192,6 +192,25 @@ def clean_walls(source, openings=()):
 
 RAW_WALLS = WALLS["walls"]
 WALLS["walls"], WALL_NOISE_BEFORE, WALL_NOISE_AFTER = clean_walls(RAW_WALLS, PLAN["openings"])
+
+
+def close_strips(rects, most, keep=None):
+    """The trace is strips; where two of them miss each other by a pixel or three, a dark line crossed the floor or ran up a wall.
+    `keep` measures what must not move (the openings are fitted to the wall ends): a gap that would move it stays."""
+    rects = [dict(r) for r in rects]
+    was = keep(rects) if keep else None
+    for lo, hi, a, b in (("y0", "y1", "x0", "x1"), ("x0", "x1", "y0", "y1")):
+        for r in rects:
+            gaps = [q[lo] - r[hi] for q in rects if 1e-6 < q[lo] - r[hi] <= most and min(q[b], r[b]) - max(q[a], r[a]) > 0.05]
+            if gaps:
+                old, r[hi] = r[hi], r[hi] + min(gaps)
+                if keep and keep(rects) != was:
+                    r[hi] = old
+    return rects
+
+
+WALLS["floor"] = close_strips(WALLS["floor"], 0.03)
+WALLS["walls"] = close_strips(WALLS["walls"], 0.04, lambda walls: [snap(o, walls) for o in PLAN["openings"]])  # a door is never under 0.6 m
 ASSETS = json.load(open(os.path.join(os.environ.get("BLUEPRINT_ASSETS", os.path.join(os.path.expanduser("~"), ".blueprint", "polyhaven")), "assets.json")))
 OUT = os.path.abspath(os.path.join(os.environ.get("BLUEPRINT_OUT", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "blueprint-out")), "apartment"))
 os.makedirs(OUT, exist_ok=True)
@@ -213,6 +232,7 @@ while i < len(argv):
 SHOTS = SHOTS or ["dollhouse", "living"]
 SAMPLES = int(OPTS.get("samples", 256))
 RES = tuple(map(int, str(OPTS.get("res", "1920x1080")).split("x")))
+PLAIN = bool(OPTS.get("plain"))  # leaves out photo.py: the flat without its staging, as it was before it
 FILM = bool(OPTS.get("film"))  # film.py: walls in blocks, floor in tiles, the plan sheet as ground, no stills
 if OPTS.get("check"):
     print(f"CHECK walls: steps/gaps/strips {WALL_NOISE_BEFORE} -> {WALL_NOISE_AFTER}")
@@ -773,6 +793,8 @@ for o in map(snap, PLAN["openings"]):
     kind = o["kind"]
     head = DOOR if kind in ("door", "entrance") else WIN
     box("lintel", x0, x1, y0, y1, head, H, M["wall"], bevel=0.002, cap=M["cap"])
+    e, t = ((0.035, 0), (0, 0.004)) if ax == "x" else ((0, 0.035), (0.004, 0))  # the traced wall ends a centimetre or two off: no light through that slit
+    box("lintel_core", x0 - e[0] + t[0], x1 + e[0] - t[0], y0 - e[1] + t[1], y1 + e[1] - t[1], head + 0.004, H - 0.004, M["wall"], bevel=0.0)
     if kind == "entrance":
         cyc = (y0 + y1) / 2
         box("entrance_door", x0 - 0.04, x1 + 0.04, cyc - 0.03, cyc + 0.03, 0.0, head + 0.005, M["entrance"], bevel=0.004)  # shut tight: a gap here lets the sky in where a corridor is
@@ -1590,6 +1612,14 @@ def dollhouse():
     return camera("cam_dollhouse", loc, tgt, 46)
 
 
+INSIDE = dict(exposure=0.6, sun=12.0, sky=0.6, az=238.0, el=19.0)  # the light of every inside shot and of the film's walk; photo.py sets its own
+INSIDE_OPTS = dict(exposure="exposure", sun="sun", sky="sky", az="sun_az", el="sun_el")
+
+
+def inside(key):
+    return float(OPTS.get(INSIDE_OPTS[key], INSIDE[key]))
+
+
 def interior(p0, p1, lens, shift_y=0.0, eye=1.32):
     a, b = P(*p0), P(*p1)
     INTERIOR.hide_render = False
@@ -1597,10 +1627,10 @@ def interior(p0, p1, lens, shift_y=0.0, eye=1.32):
     backdrop(False)
     scene.render.film_transparent = False
     ground.hide_render = True
-    scene.view_settings.exposure = float(OPTS.get("exposure", 0.6))
-    sun.energy = float(OPTS.get("sun", 12.0))
-    aim_sun(238, 19)
-    bg.inputs["Strength"].default_value = float(OPTS.get("sky", 0.6))
+    scene.view_settings.exposure = inside("exposure")
+    sun.energy = inside("sun")
+    aim_sun(inside("az"), inside("el"))
+    bg.inputs["Strength"].default_value = inside("sky")
     cam = camera("cam_interior", (a.x, a.y, eye), (b.x, b.y, eye), lens, shift_y=shift_y)
     cam.data.clip_end = 1600  # the town outside the windows runs out to 1.5 km
     return cam
@@ -1628,11 +1658,21 @@ for mod in (outside, fixtures, hardware):
     mod.add(globals())
     if OPTS.get("check"):
         print(f"CHECK {mod.__name__}: {mod.check(globals())}")
+if not PLAIN:  # the flat staged and lit for a photograph
+    import photo  # noqa: E402
+
+    photo.add(globals())
+    SHOT.update(photo.shots(globals()))
+    if OPTS.get("check"):
+        print(f"CHECK photo: {photo.check(globals())}")
 if OPTS.get("blend"):
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "apartment.blend"))
 for s in ([] if FILM else SHOTS):
     cam = SHOT[s]()
     scene.camera = cam
+    for o in scene.objects:  # outside_* look out through the window: the curtains are drawn back for them
+        if o.name.startswith(("stage_voile", "stage_drape")):
+            o.hide_render = s.startswith("outside_")
     scene.render.filepath = os.path.join(OUT, f"render_{s}.png")
     t1 = time.time()
     bpy.ops.render.render(write_still=True)

@@ -43,6 +43,9 @@ import bpy
 import numpy as np
 from mathutils import Matrix, Vector
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import lookkit  # noqa: E402
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 ap = argparse.ArgumentParser(prog="webpreview.py", description=__doc__.split("\n\n")[0])
@@ -112,20 +115,9 @@ if a.selftest:
 elif a.blend:
     bpy.ops.wm.open_mainfile(filepath=os.path.abspath(a.blend))
 elif a.script:
-    real_ops = bpy.ops.render
-
-    class _NoRender:  # bpy.ops hands out a new submodule on each access: replace the attribute on bpy.ops itself
-        def __getattr__(self, name):
-            return getattr(real_ops, name)
-
-        def render(self, *args, **kw):
-            print("webpreview: skipped a render the script started", flush=True)
-            return {"FINISHED"}
-
-    bpy.ops.render = _NoRender()
     sys.argv = [sys.argv[0], "--", *a.args]
-    runpy.run_path(os.path.abspath(a.script), run_name="__main__")
-    bpy.ops.render = real_ops
+    with lookkit.no_render(say=True):
+        runpy.run_path(os.path.abspath(a.script), run_name="__main__")
 else:
     raise SystemExit("give a film script or --blend")
 
@@ -316,6 +308,8 @@ def material(m):
             d["color"] = list(df.inputs["Color"].default_value[:3])
     if "ShaderNodeBsdfGlass" in kinds or ("ShaderNodeFresnel" in kinds and "ShaderNodeBsdfTransparent" in kinds) or "glass" in m.name.lower():
         d["glass"] = True
+    elif "ShaderNodeBsdfTranslucent" in kinds and "ShaderNodeBsdfTransparent" in kinds:  # voile: daylight and the view come through
+        d["opacity"] = 0.6
     return d, mp
 
 

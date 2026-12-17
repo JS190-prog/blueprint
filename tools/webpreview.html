@@ -92,6 +92,7 @@
     if (d.normalMap != null && textures[d.normalMap]) { m.normalMap = tex(d.normalMap); m.normalScale.setScalar(d.normalScale ?? 1); }
     if (d.emissive) m.emissive.setRGB(...d.emissive.map((v) => v * K));
     if (d.sheet) Object.assign(m, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 });
+    if (d.opacity) { m.transparent = true; m.opacity = d.opacity; m.depthWrite = false; m.side = THREE.DoubleSide; }
     if (d.alphaTest) { m.alphaTest = d.alphaTest; m.side = THREE.DoubleSide; if (d.alphaMap != null && textures[d.alphaMap]) m.alphaMap = tex(d.alphaMap); }
     return real.pbr(m);
   });

@@ -220,15 +220,63 @@ def settle(objs, frames, pressure=0.0, gravity=1.0, weight=0.3, stiff=15.0, bend
     print(f"   settled {[o.name for o in objs]} in {time.time() - t0:.0f} s", flush=True)
 
 
-def puff(name, w, l, flat, seed, round_):
+def puff(name, w, l, flat, seed, round_, cell=0.0125):
     """A filled cover: blown up on its own without gravity, which would carry it off, then flattened to how full it is."""
-    o = cover(name, w, l, 0.05, 0.017, Matrix(), seed=seed, round_=round_)
-    settle([o], 60, pressure=10.0, weight=0.25, stiff=45, gravity=0.0, selfc=False)
+    for again in range(4):  # a cover this light now and then folds up on itself instead of filling: sew it again
+        o = cover(name, w, l, 0.05, cell, Matrix(), seed=seed + 100 * again, round_=round_)
+        settle([o], 70, pressure=5.0, weight=0.25, stiff=45, bend=0.025 if l < 0.6 else 0.04, gravity=0.0, selfc=False)
+        size = [max(v.co[k] for v in o.data.vertices) - min(v.co[k] for v in o.data.vertices) for k in range(3)]
+        if size[0] > 0.72 * w and size[1] > 0.72 * l and size[2] < 0.75 * w:
+            break
+        print(f"   {name}: crumpled to {[round(q, 2) for q in size]}, sewn again", flush=True)
+        bpy.data.objects.remove(o)
+    else:
+        raise AssertionError((name, "does not fill"))
     mid = sum((v.co for v in o.data.vertices), Vector()) / len(o.data.vertices)
     for v in o.data.vertices:
         v.co -= mid
         v.co.z *= flat
     return o
+
+
+def welt(name, o, w, l, cell=0.0125, r=0.0034):
+    """The cord sewn into a cushion's seam: it follows the rim of the cover (the order `cover` made its vertices in)."""
+    nx, ny = max(4, round(w / cell)), max(4, round(l / cell))
+    at = lambda i, j: i * (ny + 1) + j  # the upper sheet comes first, row by row
+    rim = [at(i, 0) for i in range(nx)] + [at(nx, j) for j in range(ny)] + [at(i, ny) for i in range(nx, 0, -1)] + [at(0, j) for j in range(ny, 0, -1)]
+    return piping(name, [o.data.vertices[k].co.copy() for k in rim], r)
+
+
+def quilt(o, nx, ny, full, seed, open_edge=False):
+    """Fill a draped sheet: a duvet is two covers with down between them, thick in the middle, thin at its seams, and never
+    of one thickness. `open_edge`: the last row is a fold, not a seam, and stays thick."""
+    me = o.data
+    me.calc_loop_triangles()
+    co, no = [v.co.copy() for v in me.vertices], [v.normal.copy() for v in me.vertices]
+    flip = -1 if sum(n.z for n in no) < 0 else 1
+    bm = bmesh.new()
+    top, low = {}, {}
+    for i in range(nx + 1):
+        for j in range(ny + 1):
+            p, n = co[i * (ny + 1) + j], no[i * (ny + 1) + j] * flip
+            edge = min(i if i < nx / 2 or not open_edge else nx, nx - i if not open_edge else nx, j, ny - j) / 5
+            k = min(1.0, edge) ** 0.5
+            k *= 1.0 + 0.55 * noise.noise(Vector((p.x * 3.1, p.y * 3.1, seed))) + 0.22 * noise.noise(Vector((p.x * 11, p.y * 7, seed + 5)))
+            crease = 0.16 * (1 - abs(noise.noise(Vector((p.x * 5 + p.y * 2, p.y * 2.2, seed + 9))))) ** 8  # a few sharp folds
+            top[i, j] = bm.verts.new(p + n * max(0.0008, full * (k - crease * min(1.0, edge))))
+            low[i, j] = bm.verts.new(p - n * 0.004 * min(1.0, edge + 0.1))
+    for i in range(nx):
+        for j in range(ny):
+            q = ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1))
+            bm.faces.new([top[c] for c in q])
+            bm.faces.new([low[c] for c in reversed(q)])
+    rim = [(i, 0) for i in range(nx)] + [(nx, j) for j in range(ny)] + [(i, ny) for i in range(nx, 0, -1)] + [(0, j) for j in range(ny, 0, -1)]
+    for a, b in zip(rim, rim[1:] + rim[:1]):
+        bm.faces.new((top[a], low[a], low[b], top[b]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    bm.to_mesh(me)
+    bm.free()
+    me.update()
 
 
 def tree_of(objs):
@@ -323,15 +371,16 @@ def bed(tag, W, L, wall=0):
     # two sleeping pillows lean on the headboard (one on a narrow bed), accent cushions lean on them
     pil, front = [], []
     for k, y in enumerate((-W / 4.1, W / 4.1) if W > 1.3 else (0.0,)):
-        o = puff(f"pillow{k}", 0.46, 0.68, 0.68, k, 0.10)
+        o = puff(f"pillow{k}", 0.46, 0.68, 0.72, k, 0.05)
         rest(o, tilt(hd - 0.5, y, 1.0, -0.92 - 0.05 * k, 0.04 * (-1) ** k), [keep["headback/upholstery"]] + [v for q, v in keep.items() if q.startswith("head")], 0.57)
         pil.append(o)
         keep[f"pillow{k}/sheet"] = o
     for k, y in enumerate((-W / 4.6, W / 4.6) if W > 1.3 else (0.05,)):
-        o = puff(f"cushion{k}", 0.43, 0.43, 0.80, 10 + k, 0.12)
+        o = puff(f"cushion{k}", 0.43, 0.43, 0.84, 10 + k, 0.04)
         rest(o, tilt(hd - 0.8, y, 1.0, -1.02 + 0.06 * k, 0.10 * (-1) ** k, 0.05 * (-1) ** k), pil, 0.57)
         front.append(o)
         keep[f"cushion{k}/{'accent' if k == 0 else 'accent2'}"] = o
+        keep[f"cord{k}/{'accent' if k == 0 else 'accent2'}"] = welt("cord", o, 0.43, 0.43)
     # the duvet: longer and wider than the mattress, so it hangs over the foot and the sides
     drop = 0.30
     x0, x1 = ft - drop + 0.05, hd - 0.66
@@ -342,10 +391,16 @@ def bed(tag, W, L, wall=0):
     def tucked(v):  # beside a wall nothing hangs down to hold the cloth, so it would slide off the other side
         return bool(wall) and v.y * wall > hw - 0.045 and v.x > ft + 0.1
 
-    duvet = keep["duvet/linen"] = sheet("duvet", x0, x1, y0, y1, 0.60, 0.022, 3)
-    settle([duvet], 90, weight=None, stiff=12, bend=0.5, grow=0.04, gap=0.012, quality=6,
+    duvet = keep["duvet/linen"] = sheet("duvet", x0, x1, y0, y1, 0.60, 0.018, 3)
+    settle([duvet], 90, weight=None, stiff=12, bend=0.18, grow=0.065, gap=0.012, quality=6,
            pin=lambda v: v.x > x1 - 0.03 and abs(v.y) < hw - 0.2 or tucked(v))
-    solid(duvet, friction=25, thick=0.020)
+    quilt(duvet, round((x1 - x0) / 0.018), round((y1 - y0) / 0.018), 0.034, 3)
+    solid(duvet, friction=25, thick=0.006)
+    # its head end turned down, so the lining shows: a band that lies on it with a soft fold towards the pillows
+    fx0, fx1 = x1 - 0.36, x1 + 0.015
+    turn = keep["turn/sheet"] = sheet("turn", fx0, fx1, y0 + 0.004, y1 - 0.004, 0.70, 0.018, 8)
+    settle([turn], 70, weight=None, stiff=12, bend=0.2, grow=0.03, gap=0.006, quality=8, pin=tucked if wall else None)
+    quilt(turn, round((fx1 - fx0) / 0.018), round((y1 - y0 - 0.008) / 0.018), 0.022, 8, open_edge=True)
     tx, yc, half = ft + 0.42, (y0 + y1) / 2, (y1 - y0) / 2 + (0.03 if not wall else 0.0)
     throw = keep["throw/throw"] = sheet("throw", tx - 0.28, tx + 0.28, yc - half, yc + half, 0.63 if wall else 0.70, 0.015, 5)
     settle([throw], 80, weight=None, stiff=12, bend=0.15, grow=0.03, gap=0.005, quality=8, pin=tucked if wall else None)
@@ -353,8 +408,8 @@ def bed(tag, W, L, wall=0):
         o.modifiers.clear()
         if k.startswith(("pillow", "cushion")):
             smooth(o, 1)
-        elif k.startswith("duvet"):
-            smooth(o, 1, 0.032)
+        elif k.startswith(("duvet", "turn")):
+            smooth(o, 1)
         elif k.startswith("throw"):
             smooth(o, 1, 0.006)
     return keep
@@ -394,15 +449,17 @@ def sofa(tag, D, Lg):
     backs = []
     for k in range(n):
         y = -inner / 2 + inner * (k + 0.5) / n
-        o = puff(f"backc{k}", 0.42 if single else 0.50, inner / n + (0.0 if single else 0.035), 0.80, 20 + k, 0.14 if single else 0.04)
+        o = puff(f"backc{k}", 0.42 if single else 0.50, inner / n + (0.0 if single else 0.035), 0.84, 20 + k, 0.06 if single else 0.05)
         rest(o, tilt(0.2, y, 1.0, -1.36 + 0.02 * k, 0.01 * (-1) ** k), [keep["back/sofa"]], None, seats)
         backs.append(o)
         keep[f"backc{k}/sofa"] = o
+        keep[f"backcord{k}/sofa"] = welt("cord", o, 0.42 if single else 0.50, inner / n + (0.0 if single else 0.035))
     wide = 0.38 if single else 0.45
     for k, (y, yaw, mat) in enumerate(((0.0, 0.1, "accent"),) if single else ((-inner / 2 + 0.26, 0.24, "accent"), (inner / 2 - 0.28, -0.22, "accent2"))):
-        o = puff(f"scatter{k}", wide, wide, 0.80, 30 + k, 0.12)
+        o = puff(f"scatter{k}", wide, wide, 0.84, 30 + k, 0.04)
         rest(o, tilt(0.5, y, 1.0, -1.18, yaw, 0.06 * (-1) ** k), backs, None, seats)
         keep[f"scatter{k}/{mat}"] = o
+        keep[f"scattercord{k}/{mat}"] = welt("cord", o, wide, wide)
     for k, o in keep.items():
         o.modifiers.clear()
         if k.startswith(("seat", "backc", "scatter")) and "cord" not in k:

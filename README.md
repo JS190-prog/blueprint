@@ -61,6 +61,16 @@ blender -b --factory-startup -P houses/courtyard/film.py -- --res 1920x1080 --sa
 Stills and frames land in `blueprint-out/`. See [SKILL.md](SKILL.md) for the film's sound, the counter overlay and
 the method for a new house.
 
+A fourth scene, `houses/alley/`, is an old Korean alley after rain: weathered scans, puddles that mirror a lit corner shop,
+overcast sky against warm lamps (`python houses/alley/fetch_assets.py`, then `houses/alley/build.py -- start mid end`).
+The apartment takes the same care indoors by default (`houses/apartment/build.py -- photo_ldk photo_bed`); `--plain` leaves the staging out.
+`tools/staging.py` does the same for any unit built this way: it tells the rooms apart from the plan, stages and frames each one, and
+lists what it added that is fixed to the building, so a presale film can switch off what the buyer does not get (`--spec`).
+
+A camera move can come from a reference clip: solve the shot with the `video-to-blender` skill (or any solver that writes
+the same JSON, see the docstring), and `tools/refcam.py` puts its path and lens into a house, checks it against the
+clip's tracked pixels and names what the path would run into.
+
 A landscape film needs no Blender at all: one GLSL shader (terrain, trees, water, clouds, fog) rendered with ModernGL
 from a shot list, five aerial shots from a snowy forest to a river at sunset in the example
 ([references/glsl-landscape.md](references/glsl-landscape.md)):

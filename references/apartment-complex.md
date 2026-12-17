@@ -25,6 +25,18 @@ were set aside.
   were found and are the checklist for any hidden window: (a) the cabinet run was cut at the window, (b) the tile panel
   covered the window's lowest 38 cm, (c) a wall made of several strips made `snap()` take a neighbouring thin strip's
   thickness and the window sat 10 cm too deep.
+- **Nothing stands across the aisle from the sink, and the wall behind the worktop is tiled.** On 114A2 (2026-12-17) the
+  plan was read as a U kitchen with a peninsula 1.38 m in front of the sink. In the kitchen still the aisle was hidden, so
+  the peninsula read as a block in front of the tap. The person's words: "you cannot cook with that there". They had it
+  taken out. The same wall was clad in the worktop's marble up to the wall units: "the wall should be tiled". So:
+  - Read only the run and the legs that meet it at a corner (the L, the U's sides) as counters.
+  - A counter or an island parallel to the sink run stays out of `plan.json` unless the person keeps it. Then the reason
+    goes in `"staging": {"peninsula": "..."}`, and the kitchen still must show the floor between the two.
+  - `CHECK staging` fails on one (`kitchen_faults`: `kitchen.counters`, an `*island*` piece, or `boxes` named
+    `peninsula_*`/`island_*`/`bar_*` as 59D draws its own). Staging tiles every `splashback` (600 × 300 glazed, item
+    `kitchen_tile`) whatever the builder clad it in.
+  - When the plan draws one, the report says it was left out, and the unit's `NOTES.md` records it as a difference from
+    the plan.
 - Where a window's height is a guess (the plan shows position and width only), say "estimate" in the plan file and in
   the report.
 - **The sale documents become `facts.json` before a line is written.** A buyer looks for the same things on every

@@ -323,20 +323,20 @@ for f in range(1, NF + 1):
     ceil.keyframe_insert("scale", frame=f)
 
 # ---------------------------------------------------------------- light: from the dollhouse's high sun to the low afternoon sun inside
-ground, aim_sun, sun, bg = G["ground"], G["aim_sun"], G["sun"], G["bg"]
+ground, aim_sun, sun, bg, inside = G["ground"], G["aim_sun"], G["sun"], G["bg"], G["inside"]
 M["shade"].node_tree.nodes["Principled BSDF"].inputs["Emission Strength"].default_value = 3.0
 for f in range(1, NF + 1):
     t = T(f)
     k = smoother((6.0 - cam_z[f - 1]) / 4.2) if t > T_ORBIT else 0.0
-    aim_sun(228 + 10 * k, 47 - 28 * k)
+    aim_sun(228 + (inside("az") - 228) * k, 47 + (inside("el") - 47) * k)
     G["so"].keyframe_insert("rotation_euler", frame=f)
-    sun.energy = 4.6 + 7.4 * k
+    sun.energy = 4.6 + (inside("sun") - 4.6) * k
     sun.keyframe_insert("energy", frame=f)
-    bg.inputs["Strength"].default_value = 0.55 + 0.05 * k
+    bg.inputs["Strength"].default_value = 0.55 + (inside("sky") - 0.55) * k
     bg.inputs["Strength"].keyframe_insert("default_value", frame=f)
     # out on the balcony the eye adjusts back to daylight
     out_ = smoother((-CAM[f - 1][0].y - (20.15 - G["CY"])) / 0.9) if t > T_SETTLE else 0.0
-    scene.view_settings.exposure = 0.6 * k - 1.6 * out_
+    scene.view_settings.exposure = inside("exposure") * k - 1.6 * out_
     scene.view_settings.keyframe_insert("exposure", frame=f)
 ground.hide_render = False
 ground.keyframe_insert("hide_render", frame=1)
@@ -394,7 +394,7 @@ def check_camera():
                 hits[0] += (at - pos).length < 0.8
                 if obj.name.startswith("pendant") or obj in lamp_meshes:
                     k = 1
-                elif obj.name.split(".")[0] == "tv_picture":
+                elif obj.name.split(".")[0] in ("tv_picture", "stage_tv_glass"):
                     k = 2
                     if not hits[k]:
                         centre = matrix @ ((Vector(obj.bound_box[0]) + Vector(obj.bound_box[6])) / 2)
