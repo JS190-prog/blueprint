@@ -330,6 +330,10 @@ What the room cameras do, and what `--list` reports with each room (`frame: ...`
   island stands across the aisle from the sink. The rule and the 114A2 case are in
   [references/apartment-complex.md](references/apartment-complex.md) section 1.
 
+**Before a new film of a staged flat**, and after any change to `staging.py`, go through
+[references/staged-film-checks.md](references/staged-film-checks.md). It lists the number checks and what passes, the
+faults seen in finished stills and their causes, the regression run on four units, and what is not verified yet.
+
 **A presale film has to say what the buyer gets.** Every run prints `STAGED` and writes `staging.json`: what was added that is
 fixed to the building (raised ceiling, stone wall, tiles, sanitary ware, closets...) apart from what is loose, with the note
 for the screen. Check the fixed list against the complex's official documents and switch off what is not in them:

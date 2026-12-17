@@ -1,0 +1,98 @@
+# Checks for a new film of a staged flat
+
+Go through this when a film shows the inside of a flat staged by `tools/staging.py`. That covers a new unit builder, a
+new complex, or any change to `staging.py`, `stagekit.py` or `softkit.py`. Run the checks in this order. Each costs
+less than the one after it, and a check that fails stops the run until it is fixed. Every fault in step 3 was found
+by eye on a finished still in December 2026, after the number checks had passed.
+
+`B` below stands for `blender -b --factory-startup --python-exit-code 1 -P`.
+
+## 1. Before anything
+
+- **The GPU is free.** Run `nvidia-smi --query-gpu=utilization.gpu,memory.used --format=csv`. Render only when nothing
+  else holds the GPU: two jobs at once crashed this laptop.
+- **The sewn furniture is kept.** `softkit.py --out` writes the sewn sofas, beds and cushions. Its folder must not be
+  one that a retention job empties: Gwangju 84E's soft folder sat in a three-day temp folder. Without it the builder's
+  own boxy sofa and bed come back. Units that were never sewn (Gwangju 59D and 114A2, 2026-12-17) show the builder's
+  pieces: sew them with `softkit.py` before their stills.
+
+## 2. Number checks, no GPU (minutes)
+
+| Command | Pass |
+|---|---|
+| `B tools/staging.py -- --selftest` | `staging selftest ok` |
+| `B tools/staging.py -- <unit>/build.py --list` | see below |
+| `B houses/apartment/film.py -- --no-render --check` (or the unit's own film script) | exit 0, `CAMERA CHECK: 0 offences`, `CHECK photo: []` |
+
+What to read in `--list`:
+- **A run that stops** on `NEEDS`: the builder is missing a name the stager reads. Add it the way the apartment's
+  builder defines it.
+- **One `ROOM` line per room of the plan**, with the right sizes. Two rooms joined into one, or a room missing, means a
+  wall or an opening is missing from `plan.json`. Do not place the room by hand. Check that the furniture listed is
+  that room's own: 114A2's utility room first took in the outdoor unit's space, and its "washer" was the
+  air-conditioner unit.
+- **`staging: N wall faces of the trace levelled`.** On 2026-12-17 the units gave Gwangju 84E 28, 59D 8 and 114A2 6.
+  A builder with `clean_walls` (the apartment) prints nothing. A much larger number on a new unit means its trace is
+  rough: look at its walls in a still.
+- **`frame: ...` on each room line.** The camera was replaced when its cut was above 8%, its main pieces were less
+  than 50% whole, or one other piece covered more than 20% of the frame. A room that still reports such numbers after
+  the search had no better way in. Look at its still first.
+- **`CHECK staging: []`.** A kitchen entry means a counter or an island stands across the aisle from the sink. Take it
+  out of `plan.json` only with the person's word. Keep a copy of the old plan and record the change in the unit's
+  `NOTES.md`, as 114A2 did. If the sale's own pictures show the piece, give the reason in `"staging": {"peninsula": ...}`
+  instead. See [apartment-complex.md](apartment-complex.md) section 1.
+- **`STAGED`**, the list of things fixed to the building. Check it against the complex's official documents, and
+  switch off with `--spec` whatever they do not include.
+
+## 3. Room stills (GPU, about 45 s each at 1080p and 128 samples)
+
+```
+B tools/staging.py -- <unit>/build.py --soft <abs>/soft --out <abs>/rooms --res 1920x1080 --samples 128
+```
+
+Put every room on one sheet and look at each still for the faults found before:
+
+| What it looks like | Seen in | Cause and fix |
+|---|---|---|
+| A wall fills a third of one side | 59D kitchen | The kitchen camera is not framed by the ray check yet. Set it by hand in `plan.json`: `"staging": {"shots": {"room_kitchen": {"from": [x, y], "to": [x, y], "lens": 18}}}` |
+| A thin dark line up a wall | 84E bedroom | A trace step of 1.7 cm, levelled now. Cast a ray before blaming the material |
+| Black or hollow inside a thing at the frame's edge | apartment bath | The near clip cuts a piece (the washer's back). Read the room's `cut` |
+| The end of a wardrobe fills the foreground | 84E bedroom 3 | Read the room's `largest other piece`. The search now turns the camera to avoid it |
+| Something stands across the aisle from the sink, or the wall behind the worktop is bare | 114A2 kitchen | `CHECK staging` and `kitchen_tile` |
+| Chairs fill the front of the kitchen | 114A2 kitchen | Kitchen camera, as for the first row |
+| The utility room is as dark as night | 114A2 utility | A ceiling panel is added when the room has no window and no light |
+| The washer is seen from its side | 59D utility | The camera prefers the ways that face the room's main pieces |
+| A sofa or bed looks like a box | 59D, 114A2 | Not sewn: step 1 |
+| The edge of a pocket ceiling is black | 114A2, `--cpu` only | Render the still again on the GPU before fixing anything |
+| A niche shows the wall round it | apartment utility (0.90 x 0.62 m) | A known limit: no way in did better |
+
+Show the sheet to the person before the film.
+
+## 4. The film
+
+The order is the one in SKILL.md step 9.
+1. Approve the path, timing and framing in the browser preview (`tools/webpreview.py`).
+2. Approve materials, glass and lamps on Cycles stills of three or four moments.
+3. Render a 270p preview only of the shots the browser cannot show.
+4. Preflight the 1080p job, then render it.
+5. Run `frameqc.py` and then `finish.py`.
+
+On the RTX 5050 a 1080p film frame at 64 samples took 22 s, and the apartment's 8.6 s walk about 1.6 hours.
+
+## 5. After a change to the stager
+
+Run `--selftest`, then `--list` on the apartment and on the Gwangju 84E, 59D and 114A2 units. Compare against the
+numbers in step 2:
+- the levelled counts: 28, 8, 6, and nothing for the apartment;
+- `CHECK staging`: empty for the apartment and 114A2. 84E and 59D report their islands until the person decides on them.
+
+Then render only the rooms whose `frame:` line changed. Put each before and after still side by side on one sheet.
+
+## Not verified yet (2026-12-17)
+
+- The 1080p walk film with this staging. The walk was seen only at 270p and as a 1-second 1080p sample, both before
+  these changes.
+- The kitchen camera has no ray check (step 3, first row).
+- The sink-facing islands of Gwangju 84E and 59D and Wangsuk 59A are waiting for the person's decision.
+
+Delete each line here when it is done.
