@@ -41,11 +41,15 @@ What to read in `--list`:
   the search had no better way in. Look at its still first.
 - **`KITCHEN frame: ...`**: the kitchen's share of the frame, its units and refrigerator whole, other things near the lens,
   and the hanging shade. The rule's camera was replaced when the units were less than 90% whole, the kitchen had less
-  than 70% of the frame, other things near were over 5%, or a shade was over 1.5%.
+  than 70% of the frame, other things near were over 5%, or a shade was over 1.5%. With a kept island the line ends
+  in `aisle floor seen`: the share of the floor 0.4 m in front of the run, along the island, that the camera sees with
+  nothing in front. Under 25% the island reads as one block with the units; the search then looks for a camera that sees
+  that floor and the island whole, and never lets the kitchen fall under 50% of the frame.
 - **`CHECK staging: []`.** A kitchen entry means a counter or an island stands across the aisle from the sink. Take it
   out of `plan.json` only with the person's word. Keep a copy of the old plan and record the change in the unit's
-  `NOTES.md`, as 114A2 did. If the sale's own pictures show the piece, give the reason in `"staging": {"peninsula": ...}`
-  instead. See [apartment-complex.md](apartment-complex.md) section 1.
+  `NOTES.md`, as 114A2 did. If the sale's own documents show the piece, give the reason in `"staging": {"peninsula": ...}`
+  instead, as 84E, 59D and Wangsuk 59A did. Search the notice for 아일랜드 first: Gwangju's furniture clause says island
+  tables are fixed once fitted ("(아일랜드 식탁 포함)"). See [apartment-complex.md](apartment-complex.md) section 1.
 - **`STAGED`**, the list of things fixed to the building. Check it against the complex's official documents, and
   switch off with `--spec` whatever they do not include.
 
@@ -65,6 +69,7 @@ Put every room on one sheet and look at each still for the faults found before:
 | The end of a wardrobe fills the foreground | 84E bedroom 3 | Read the room's `largest other piece`. The search now turns the camera to avoid it |
 | Something stands across the aisle from the sink, or the wall behind the worktop is bare | 114A2 kitchen | `CHECK staging` and `kitchen_tile` |
 | Chairs fill the front of the kitchen | 114A2 kitchen | Measured now (`other things near`) |
+| A kept island reads as one block with the units, or shows as a corner of worktop at the frame's edge | 84E, 59D, Wangsuk 59A kitchens | `aisle floor seen` was 0%: the island hid the floor in front of the run. The camera now needs 25% of that floor and the island whole, and goes to the island's open end (a 14 mm lens is tried) |
 | Close enough to fill the frame, but the tops of the uppers or the refrigerator cut off | 59D kitchen, first fix | The kitchen's share stops counting at 75%, the units and refrigerator must be whole to their tops, and a 16 mm lens is tried |
 | A pendant globe takes the top of the frame | 84E kitchen, first fix | `hanging shade`: a shade's projected share over 1.5% costs the frame |
 | The utility room is as dark as night | 114A2 utility | A ceiling panel is added when the room has no window and no light |
@@ -91,9 +96,9 @@ On the RTX 5050 a 1080p film frame at 64 samples took 22 s, and the apartment's 
 Run `--selftest`, then `--list` on the apartment and on the Gwangju 84E, 59D and 114A2 units. Compare against the
 numbers in step 2:
 - the levelled counts: 28, 8, 6, and nothing for the apartment;
-- `CHECK staging`: empty for the apartment and 114A2. 84E and 59D report their islands until the person decides on them.
-- `KITCHEN frame` (2026-12-17): 59D kitchen 84%, whole 100%; 114A2 97%, 100%; 84E 33%, 100%, shade 1.6%; the apartment 70%,
-  100%.
+- `CHECK staging`: empty for all four (84E and 59D keep their islands with a reason).
+- `KITCHEN frame` (2026-12-17): 59D kitchen 91%, whole 75%, aisle floor seen 50%; 84E 97%, 83%, aisle 25%; 114A2 97%,
+  100%; the apartment 70%, 100%, shade 1.4%. Wangsuk 59A, if it is run: 55%, 100%, aisle 31%.
 
 Then render only the rooms whose `frame:` line changed. Put each before and after still side by side on one sheet.
 
@@ -101,6 +106,5 @@ Then render only the rooms whose `frame:` line changed. Put each before and afte
 
 - The 1080p walk film with this staging. The walk was seen only at 270p and as a 1-second 1080p sample, both before
   these changes.
-- The sink-facing islands of Gwangju 84E and 59D and Wangsuk 59A are waiting for the person's decision.
 
 Delete each line here when it is done.

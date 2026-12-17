@@ -330,8 +330,10 @@ What the room cameras do, and what `--list` reports with each room (`frame: ...`
   tops, the kitchen's share counted up to 75% (closer only shows cupboard doors), things near the lens, and a hanging shade's
   size in the frame. Sixteen places, each turned 8° either way and at 20, 18 and 16 mm, are tried.
 - **The kitchen:** the wall behind the worktop is tiled (`kitchen_tile`), and `CHECK staging` fails while a counter or an
-  island stands across the aisle from the sink. The rule and the 114A2 case are in
-  [references/apartment-complex.md](references/apartment-complex.md) section 1.
+  island stands across the aisle from the sink. An island the sale's documents show stays, with the reason in
+  `"staging": {"peninsula": ...}`. The kitchen's camera must then see the floor where one stands at the sink
+  (`aisle floor seen`, 25% or more) and the island whole. The rule, the 114A2 case (taken out) and the 84E, 59D and
+  Wangsuk 59A cases (kept) are in [references/apartment-complex.md](references/apartment-complex.md) section 1.
 
 **Before a new film of a staged flat**, and after any change to `staging.py`, go through
 [references/staged-film-checks.md](references/staged-film-checks.md). It lists the number checks and what passes, the

@@ -47,6 +47,7 @@ ITEMS = {
 NEEDS = ("scene", "PLAN", "WALLS", "PARTS", "STAGE", "SHOT", "OPTS", "ASSETS", "M", "H", "P", "CX", "CY", "snap", "box", "cyl", "link", "_obj", "inp", "principled",
          "textured", "glass", "place", "model_src", "rect_frame", "interior", "sun", "aim_sun", "bg", "INTERIOR", "ceiling", "extrude_rects")
 DIR = {"+x": (1, 0), "-x": (-1, 0), "+y": (0, 1), "-y": (0, -1)}
+AISLE = 0.25  # the share of a kept island's aisle floor the kitchen's camera must see (sampled points, nothing in front)
 MAIN = {"bedroom": ("bed",), "living": ("sofa", "tv_console", "coffee_table", "side_table", "dining_table", "chair", "armchair")}  # what such a room is shown for
 WHOLE = {"vanity": 2.0, "washer": 2.0, "bed": 1.0, "bathtub": 1.5, "sofa": 1.5, "toilet": 1.2, "wardrobe": 1.0, "shower": 0.8, "dining_table": 0.8, "tv_console": 0.6, "desk": 0.6}
 WET = ("toilet", "bathtub", "shower")
@@ -452,17 +453,17 @@ def level(walls, most=0.03, keep=None):
     return walls, moved
 
 
-def kitchen_faults(plan):
-    """A counter or an island across the aisle from the sink: on 114A2 (2026-12-17) the plan's peninsula, 1.38 m off, read in the
-    photograph as a block in front of the tap ("you cannot cook with that there") and was taken out. Only a reason written in
-    plan.json's "staging": {"peninsula": "..."} keeps one."""
+def across_sink(plan):
+    """The counters and islands across the aisle from the sink, as (name, gap, aisle, its rectangle): the aisle is where one stands at the run,
+    the floor up to 0.4 m from its front, as far along as both go. Seen, it parts the island from the units; hidden behind the
+    island, the two read as one block (84E, 2026-12-17)."""
     K = plan.get("kitchen")
-    if not K or "sink" not in K or plan.get("staging", {}).get("peninsula"):
+    if not K or "sink" not in K:
         return []
     x0, x1, y0, y1 = K["run"]
     i = 0 if x1 - x0 >= y1 - y0 else 1  # the run's long axis; the sink is a place along it
     lo, hi = (y0, y1) if i == 0 else (x0, x1)
-    bad, seen = [], set()
+    out, seen = [], set()
     boxes = [dict(b, type="box") for b in plan.get("boxes", []) if any(w in b["name"] for w in ("peninsula", "island", "bar_"))]  # drawn as plain boxes
     for c in K.get("counters", []) + [f for f in plan.get("furniture", []) if "island" in f["type"]] + boxes:
         name = c["name"].split("_")[0] if c.get("type") == "box" else c.get("name") or c.get("type", "counter")
@@ -470,12 +471,24 @@ def kitchen_faults(plan):
             continue
         q = rect_of(c)
         along, across = (q[0], q[1]) if i == 0 else (q[2], q[3]), (q[2], q[3]) if i == 0 else (q[0], q[1])
-        gap = across[0] - hi if across[0] >= hi else lo - across[1]
+        far = across[0] >= hi
+        gap = across[0] - hi if far else lo - across[1]
         if along[0] < K["sink"] + 0.4 and along[1] > K["sink"] - 0.4 and 0.05 < gap < 2.2:
             seen.add(name)
-            bad.append(f"kitchen: {name} stands across the aisle from the sink ({gap:.2f} m): it reads as a block in front of the"
-                       f" tap. Leave it out of plan.json, or give the reason in \"staging\": {{\"peninsula\": ...}}")
-    return bad
+            a = (max(along[0], (x0, y0)[i]), min(along[1], (x1, y1)[i]))
+            b = (hi, hi + min(0.4, gap)) if far else (lo - min(0.4, gap), lo)
+            out.append((name, gap, (*a, *b) if i == 0 else (*b, *a), q))
+    return out
+
+
+def kitchen_faults(plan):
+    """A counter or an island across the aisle from the sink: on 114A2 (2026-12-17) the plan's peninsula, 1.38 m off, read in the
+    photograph as a block in front of the tap ("you cannot cook with that there") and was taken out. Only a reason written in
+    plan.json's "staging": {"peninsula": "..."} keeps one, and then the kitchen's camera must show the aisle's floor."""
+    if plan.get("staging", {}).get("peninsula"):
+        return []
+    return [f"kitchen: {name} stands across the aisle from the sink ({gap:.2f} m): it reads as a block in front of the"
+            f" tap. Leave it out of plan.json, or give the reason in \"staging\": {{\"peninsula\": ...}}" for name, gap, _, _ in across_sink(plan)]
 
 
 def base_rgb(m, else_=(0.6, 0.55, 0.48)):
@@ -1733,8 +1746,11 @@ class Stage:
         low = [rect_of(f) for f in self.plan["furniture"] if f["type"] not in ("rug", "pendant")] + [tuple(K["run"])] + [rect_of(c) for c in K.get("counters", [])]
         tall = [rect_of(f) for f in self.plan["furniture"] if f["type"] in ("wardrobe", "kids_shelf")] + [rect_of(b) for b in self.plan.get("boxes", []) if b.get("z1", 9) > 1.2]
         low += [(r["lamp"][0] - 0.2, r["lamp"][0] + 0.2, r["lamp"][1] - 0.2, r["lamp"][1] + 0.2) for r in self.L.rooms if r.get("lamp")]
+        kept = across_sink(self.plan)
+        aisle, passes = [a for _, _, a, _ in kept], []
         for cold in (self.cold, None):
             seen = []
+            passes.append(seen)
             for x in np.arange(x0 - 4.0, x1 + 4.0, 0.15):
                 for y in np.arange(y1 + 1.2, y1 + 5.6, 0.15):
                     if self.L.at(x, y) != lab or any(over(q, (x, x, y, y), 0.2) for q in low + tall) or not all(self.L.at(x + a, y + b) == lab for a, b in ((0.25, 0), (-0.25, 0), (0, 0.25), (0, -0.25))):
@@ -1755,17 +1771,23 @@ class Stage:
                     shut = np.mean([self.blocked((x, y), (x + 1.6 * math.cos(a0 + e), y + 1.6 * math.sin(a0 + e)), tall) for e in np.radians(np.linspace(-40, 40, 13))])
                     s = -4.0 * shut + 0.5 * min(n[0][0], 4.2) + sum(min(f, 0.8) for f in front) - 2.0 * max(0.0, 0.8 - near)
                     seen.append((s, (float(x), float(y)), (float(x + v[0] * n[0][0]), float(y + v[1] * n[0][0]))))
-            if seen:
+            if seen and not aisle:
                 break
+        seen = next((s for s in passes if s), None)
         if not seen:
             return None
+        # a kept island's aisle shows only from its open end, where a refrigerator on a side wall is seen side-on (84E,
+        # 2026-12-17): those places go to the rays too, which weigh the refrigerator with the rest
+        pool = seen + [c for s in passes if s is not seen for c in s] if aisle else seen
         # what the rule's best few would show: on 59D (2026-12-17) a wall took a third of the frame, on 114A2 the dining chairs its foot
         seen.sort(reverse=True)
         f0, f1 = (K["fridge"][0], K["fridge"][1]) if K.get("fridge") else (x0, x1)
-        cs = [rect_of(c) for c in K.get("counters", [])]
+        cs = [rect_of(c) for c in K.get("counters", [])] + [q for *_, q in kept]
         zone = (min([x0, f0] + [c[0] for c in cs]), max([x1, f1] + [c[1] for c in cs]), y0, max([y1 + 1.3] + [c[3] + 0.4 for c in cs]))
-        kr = Room(kind="kitchen", name="kitchen", label=lab, rect=zone, items=[], windows=[], enough=0.75, whole_w=3.0,
-                  whole=[(2.0, (x0, x1, y0, y1, 0.0, min(K.get("uppers_z", 1.5) + 0.7, self.H - 0.05)))] + ([(1.0, (f0, f1, y0, y1, 0.0, 1.85))] if K.get("fridge") else []))
+        kr = Room(kind="kitchen", name="kitchen", label=lab, rect=zone, items=[], windows=[], enough=0.75, least=0.5, whole_w=3.0,
+                  whole=[(2.0, (x0, x1, y0, y1, 0.0, min(K.get("uppers_z", 1.5) + 0.7, self.H - 0.05)))] + ([(1.0, (f0, f1, y0, y1, 0.0, 1.85))] if K.get("fridge") else [])
+                  + [(1.5, (*q[:4], 0.0, 0.9)) for *_, q in kept],  # a kept island whole, not a corner of worktop at the frame's edge (59A)
+                  aisle=aisle)  # a kept island: the floor between it and the sink must show
 
         def turn(c, deg):
             p, q = c[1], c[2]
@@ -1773,14 +1795,14 @@ class Stage:
             return (p[0] + v[0] * math.cos(r_) - v[1] * math.sin(r_), p[1] + v[0] * math.sin(r_) + v[1] * math.cos(r_))
         rule = ((seen[0][1], seen[0][2], 20, 1.35, 1.15, None, 0.2), {})
         m = self.framing(kr, *rule)
-        if m["whole"] >= 0.9 and m["near"] <= 0.05 and m["hog"] <= 0.12 and m["room"] >= 0.7 and m["lamp"] <= 0.015:
+        if m["whole"] >= 0.9 and m["near"] <= 0.05 and m["hog"] <= 0.12 and m["room"] >= 0.7 and m["lamp"] <= 0.015 and m["aisle"] >= AISLE:
             self.framed["kitchen"] = m
             return rule[0]
         # every place the rule allows, on a coarse grid of rays (the rule likes standing far back: on 59D that put the kitchen at the end
         # of a corridor of wall), then the best sixteen turned a little and with wider lenses
         bias = lambda c: 0.03 * (c[0] - seen[0][0])
-        rough = sorted(seen, key=lambda c: -(self.framing(kr, (c[1], c[2], 20, 1.35, 1.15, None, 0.2), {}, nx=10, ny=6)["score"] + bias(c)))[:16]
-        more = [(c, deg, lens) for c in rough for deg in (0, -8, 8) for lens in (20, 18, 16)]
+        rough = sorted(pool, key=lambda c: -(self.framing(kr, (c[1], c[2], 20, 1.35, 1.15, None, 0.2), {}, nx=10, ny=6)["score"] + bias(c)))[:16]
+        more = [(c, deg, lens) for c in rough for deg in (0, -8, 8) for lens in (20, 18, 16) + ((14,) if aisle else ())]
         shots = [((c[1], turn(c, deg), lens, 1.35, 1.15, None, 0.2), {}) for c, deg, lens in more]
         k = self.pick(kr, shots, [bias(c) - 0.005 * abs(deg) for c, deg, lens in more], keep=8)
         if self.framed["kitchen"]["score"] < m["score"] + 0.1:  # only what is clearly better
@@ -1962,7 +1984,7 @@ class Stage:
                 m = fine.get(j) or self.framing(r, *shots[j])
                 a = shots[j][0]
                 print(f"  {r.name} {'*' if j == k else ' '}{j:3d} {m['score'] + bias[j]:+.2f} bias {bias[j]:+.2f} from {a[0][0]:.2f},{a[0][1]:.2f} to {a[1][0]:.2f},{a[1][1]:.2f} lens {a[2]} clip {shots[j][1].get('clip') or 0:.2f} "
-                      + " ".join(f"{q} {m[q]:.2f}" for q in ("room", "thing", "whole", "bare", "cut", "close", "near", "hog", "cover", "lamp")) + f" {m['cutby'] or ''}")
+                      + " ".join(f"{q} {m[q]:.2f}" for q in ("room", "thing", "whole", "bare", "cut", "close", "near", "hog", "cover", "lamp", "aisle")) + f" {m['cutby'] or ''}")
         return k
 
     def framing(self, r, a, kw, nx=32, ny=18):
@@ -1972,7 +1994,7 @@ class Stage:
         the most that one thing within 1.8 m covers. A score from them."""
         p0, p1, lens, eye, tz = a[:5]
         if self.G.get("FILM"):  # a film walks its own path and never takes these stills: the rule's cameras, nothing measured
-            return dict(room=1.0, thing=0.0, whole=1.0, bare=0.0, cut=0.0, close=0.0, near=0.0, hog=0.0, cover=0.0, lamp=0.0, cutby={}, score=0.0)
+            return dict(room=1.0, thing=0.0, whole=1.0, bare=0.0, cut=0.0, close=0.0, near=0.0, hog=0.0, cover=0.0, lamp=0.0, aisle=1.0, cutby={}, score=0.0)
         clip, doors = kw.get("clip"), kw.get("doors")
         sc, dg, shell = self.G["scene"], self.dg, self.shell
         A, B = self.P(*p0), self.P(*p1)
@@ -2057,10 +2079,34 @@ class Stage:
                 if zc > (clip or 0.05) and abs(v.dot(right) / zc * lens) <= sx / 2 and abs(v.dot(up) / zc * lens - shift) <= sy / 2:
                     lamp = max(lamp, math.pi * (q.get("r", 0.2) * lens / zc) ** 2 / (sx * sy))
         m["lamp"] = lamp
+        # an aisle's floor seen, nothing in front of it: on 84E (2026-12-17) the island hid the floor and the units' feet, and
+        # the island read as a block in front of the sink however whole the run was in the frame
+        seen = total = 0
+        for ax0, ax1, ay0, ay1 in r.get("aisle", ()):
+            nx_, ny_ = (8, 2) if ax1 - ax0 >= ay1 - ay0 else (2, 8)
+            for x in np.linspace(ax0 + 0.1, ax1 - 0.1, nx_):
+                for y in np.linspace(ay0 + 0.1, ay1 - 0.1, ny_):
+                    total += 1
+                    q = self.P(x, y)
+                    v = Vector((q.x, q.y, 0.03)) - o
+                    zc = v.dot(f)
+                    if not (zc > (clip or 0.05) and abs(v.dot(right) / zc * lens) <= sx / 2 and abs(v.dot(up) / zc * lens - shift) <= sy / 2):
+                        continue
+                    d, far = v.normalized(), v.length
+                    start = o + d * ((clip or 0.05) / d.dot(f))
+                    for _ in range(8):
+                        hit, loc, _n, _i, ob, _m = sc.ray_cast(dg, start, d, distance=far - 0.05 - (start - o).length)
+                        if hit and ob.hide_render:
+                            start = loc + d * 0.003
+                            continue
+                        break
+                    seen += not hit
+        m["aisle"] = seen / total if total else 1.0
         # a room may say when it fills enough of the frame and how much its whole pieces weigh: a kitchen seen from close fills it
-        # with cupboard doors and loses the space (59D, 2026-12-17)
-        m["score"] = (min(m["room"], r.get("enough", 1.0)) + 0.7 * m["thing"] + r.get("whole_w", 1.5) * m["whole"] - 1.5 * m["bare"] - 3.0 * m["cut"] - 1.5 * m["close"] - 3.0 * max(0.0, m["hog"] - 0.1) - 3.0 * max(0.0, m["cover"] - 0.15) - 3.0 * max(0.0, m["near"] - 0.05)
-                      - 30.0 * max(0.0, m["lamp"] - 0.015) + 0.004 * min(lens, 20))
+        # with cupboard doors and loses the space (59D, 2026-12-17); and the least it may fill: backed off to keep a kept island
+        # whole, 59D's kitchen took 18% of the frame behind a wall
+        m["score"] = (min(m["room"], r.get("enough", 1.0)) - 3.0 * max(0.0, r.get("least", 0.0) - m["room"]) + 0.7 * m["thing"] + r.get("whole_w", 1.5) * m["whole"] - 1.5 * m["bare"] - 3.0 * m["cut"] - 1.5 * m["close"] - 3.0 * max(0.0, m["hog"] - 0.1) - 3.0 * max(0.0, m["cover"] - 0.15) - 3.0 * max(0.0, m["near"] - 0.05)
+                      - 30.0 * max(0.0, m["lamp"] - 0.015) - 8.0 * max(0.0, AISLE - m["aisle"]) + 0.004 * min(lens, 20))
         return m
 
     # -------------------------------------------------------- all of it
@@ -2167,11 +2213,13 @@ def selftest():
                                                                                      dict(name="peninsula", x0=9.52, x1=11.2, y0=2.45, y1=3.35)]))
     assert [b.split(" stands")[0] for b in kitchen_faults(k114)] == ["kitchen: peninsula"], kitchen_faults(k114)
     assert not kitchen_faults(dict(k114, staging={"peninsula": "the sale's own VR shows it"}))
+    assert np.allclose(across_sink(dict(k114, staging={"peninsula": "kept"}))[0][2], (9.52, 11.2, 1.07, 1.47)), across_sink(k114)  # still measured
     k114["kitchen"]["counters"].pop()
     assert not kitchen_faults(k114)
     k59 = dict(kitchen=dict(run=[6.644, 8.998, 0.39, 1.06], sink=7.76), boxes=[dict(name=f"peninsula_{p}", x0=7.65, x1=8.998, y0=2.35, y1=3.25) for p in ("plinth", "base", "top")]
                + [dict(name="east_top", x0=8.33, x1=8.998, y0=1.03, y1=2.35)])
     assert [b.split(" stands")[0] for b in kitchen_faults(k59)] == ["kitchen: peninsula"], kitchen_faults(k59)
+    assert np.allclose(across_sink(k59)[0][2], (7.65, 8.998, 1.06, 1.46)), across_sink(k59)
     for bad in (tempfile.gettempdir(), os.path.join(tempfile.gettempdir(), "claude", "scratchpad", "soft")):
         try:
             soft_dir(bad)
@@ -2220,7 +2268,7 @@ def main(argv):
                   + (f"; frame: room {m['room']:.0%}, things {m['thing']:.0%}, main pieces whole {m['whole']:.0%}, bare wall near {m['bare']:.0%}, cut {m['cut']:.0%}, largest near thing {m['hog']:.0%}, largest other piece {m['cover']:.0%}" if m else ""))
         m = S.framed.get("kitchen")
         if m:
-            print(f"KITCHEN frame: kitchen {m['room']:.0%}, things {m['thing']:.0%}, run and refrigerator whole {m['whole']:.0%}, bare wall near {m['bare']:.0%}, other things near {m['near']:.0%}, largest near thing {m['hog']:.0%}, hanging shade {m['lamp']:.1%}")
+            print(f"KITCHEN frame: kitchen {m['room']:.0%}, things {m['thing']:.0%}, run and refrigerator whole {m['whole']:.0%}, bare wall near {m['bare']:.0%}, other things near {m['near']:.0%}, largest near thing {m['hog']:.0%}, hanging shade {m['lamp']:.1%}" + (f", aisle floor seen {m['aisle']:.0%}" if across_sink(S.plan) else ""))
         S.report(out)
         print("CHECK staging:", S.check())
         shots = shots or ([] if own.get("list") else list(S.shots))

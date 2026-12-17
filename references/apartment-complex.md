@@ -37,6 +37,14 @@ were set aside.
     `kitchen_tile`) whatever the builder clad it in.
   - When the plan draws one, the report says it was left out, and the unit's `NOTES.md` records it as a difference from
     the plan.
+  - Search the sale documents before taking one out. On Gwangju 84E and 59D and Wangsuk 59A (2026-12-17) they showed the
+    island. Gwangju's notice says fitted furniture cannot be moved "(아일랜드 식탁 포함)", and a Wangsuk article lists
+    "아일랜드 식탁형 주방" as an option with the balcony extension. The person kept all three. The aisles were 1.15-1.40 m,
+    room to cook. What had gone wrong was the photograph.
+  - A kept island needs a kitchen camera that sees the floor where one stands at the run (`KITCHEN frame`, `aisle floor
+    seen` 25% or more) and the island whole. All three first cameras saw 0% of that floor. On 84E the island hid the
+    units' feet, so the two read as one deep block. The good frames stand at the island's open end, often at 14 mm. Seen
+    from beside the island, the aisle floor is below the frame at any eye height.
 - Where a window's height is a guess (the plan shows position and width only), say "estimate" in the plan file and in
   the report.
 - **The sale documents become `facts.json` before a line is written.** A buyer looks for the same things on every
