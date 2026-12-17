@@ -54,6 +54,9 @@ What to read in `--list`:
   `NOTES.md`, as 114A2 did. If the sale's own documents show the piece, give the reason in `"staging": {"peninsula": ...}`
   instead, as 84E, 59D and Wangsuk 59A did. Search the notice for 아일랜드 first: Gwangju's furniture clause says island
   tables are fixed once fitted ("(아일랜드 식탁 포함)"). See [apartment-complex.md](apartment-complex.md) section 1.
+  A `bed at` entry means a bed's `"wall"` side has no wall within 10 cm. In softkit's frame +y is the head turned a
+  quarter clockwise on the plan, so `"head": "-x"` with `"wall": -1` is the north side, not the south. Give the side that
+  touches a wall, or no `"wall"`, and sew that bed again.
 - **`STAGED`**, the list of things fixed to the building. Check it against the complex's official documents, and
   switch off with `--spec` whatever they do not include.
 
@@ -76,7 +79,8 @@ Put every room on one sheet and look at each still for the faults found before:
 | A kept island reads as one block with the units, or shows as a corner of worktop at the frame's edge | 84E, 59D, Wangsuk 59A kitchens | `aisle floor seen` was 0%: the island hid the floor in front of the run. The camera now needs 25% of that floor and the island whole, and goes to the island's open end (a 14 mm lens is tried) |
 | Close enough to fill the frame, but the tops of the uppers or the refrigerator cut off | 59D kitchen, first fix | The kitchen's share stops counting at 75%, the units and refrigerator must be whole to their tops, and a 16 mm lens is tried |
 | A chair cut by the frame's edge in the foreground | 59D living room (a dining chair's back), 114A2 bedrooms 2 and 3 (office chairs), 84E bedrooms 2 and 3 | `cut at the edge` over 3%. Do what a photographer does: push an office chair in to its desk (its `at` 0.2 m from the desk, no `turn`), or set the room's camera by hand with a `_why`. A search weighing it moved 59D's camera to a worse corner |
-| A white sheet edge stands up beside the pillow of a bed against a wall | Wangsuk 59A and 59D bedroom 2 (`"wall"` beds) | The turned-down band's wall edge is pinned where it starts. From 0.70 m it stood 10 cm over the duvet. `softkit.py` now starts it at 0.63 m, like the throw. Sew a wall bed again if its `.blend` is older than 2026-12-17 |
+| A white sheet edge stands up beside the pillow of a bed against a wall | Wangsuk 59A bedroom 2 (a `"wall"` bed; also 59D bedroom 2 while it wrongly had one) | The turned-down band's wall edge is pinned where it starts. From 0.70 m it stood 10 cm over the duvet. `softkit.py` now starts it at 0.63 m, like the throw. Sew a wall bed again if its `.blend` is older than 2026-12-17 |
+| The throw lies on a single bed as a flat board, and the duvet stops at the mattress on the side facing the camera | 59D bedroom 2 | Its `"wall": -1` pointed into the room, 1.82 m from any wall (the window wall was 0.36 m off the other side). `CHECK staging` now names such a bed. Without `"wall"` the duvet and throw hang down both sides, like the double bed's |
 | A pendant globe takes the top of the frame | 84E kitchen, first fix | `hanging shade`: a shade's projected share over 1.5% costs the frame |
 | The utility room is as dark as night | 114A2 utility | A ceiling panel is added when the room has no window and no light |
 | The washer is seen from its side | 59D utility | The camera prefers the ways that face the room's main pieces |

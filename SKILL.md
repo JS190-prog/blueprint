@@ -329,6 +329,8 @@ What the room cameras do, and what `--list` reports with each room (`frame: ...`
 - **The kitchen's camera is measured the same way** (`KITCHEN frame`): the run, its uppers and the refrigerator whole to their
   tops, the kitchen's share counted up to 75% (closer only shows cupboard doors), things near the lens, and a hanging shade's
   size in the frame. Sixteen places, each turned 8° either way and at 20, 18 and 16 mm, are tried.
+- A bed's `"wall"` (`softkit.py`) cuts its duvet and throw off at the mattress on that side. `CHECK staging` fails when that
+  side has no wall within 10 cm: 59D's pointed into the room, and its throw read as a board (2026-12-18).
 - **The kitchen:** the wall behind the worktop is tiled (`kitchen_tile`), and `CHECK staging` fails while a counter or an
   island stands across the aisle from the sink. An island the sale's documents show stays, with the reason in
   `"staging": {"peninsula": ...}`. The kitchen's camera must then see the floor where one stands at the sink

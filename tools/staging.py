@@ -491,6 +491,30 @@ def kitchen_faults(plan):
             f" tap. Leave it out of plan.json, or give the reason in \"staging\": {{\"peninsula\": ...}}" for name, gap, _, _ in across_sink(plan)]
 
 
+def bed_wall_faults(plan, walls):
+    """A bed sewn with "wall" has its duvet and throw cut off at the mattress on that side. softkit's +y is the head turned a quarter
+    clockwise on the plan: (hy, -hx). Gwangju 59D's single bed had "wall": -1 towards the room, 1.82 m from any wall, and in the
+    photograph its throw lay on the bed as a board ("판처럼 보여서 문제", 2026-12-18); nothing was within reach on either side."""
+    bad = []
+    for f in plan.get("furniture", []):
+        if f["type"] != "bed" or not f.get("wall"):
+            continue
+        hx, hy = DIR[f["head"]]
+        nx, ny = hy * f["wall"], -hx * f["wall"]
+        if nx:
+            edge = f["x1"] if nx > 0 else f["x0"]
+            gaps = [w["x0"] - edge if nx > 0 else edge - w["x1"] for w in walls if w["y0"] < f["y1"] - 0.1 and w["y1"] > f["y0"] + 0.1]
+        else:
+            edge = f["y1"] if ny > 0 else f["y0"]
+            gaps = [w["y0"] - edge if ny > 0 else edge - w["y1"] for w in walls if w["x0"] < f["x1"] - 0.1 and w["x1"] > f["x0"] + 0.1]
+        gap = min((g for g in gaps if g > -0.05), default=None)
+        if gap is None or gap > 0.1:
+            bad.append(f"bed at {f['x0']:.2f}, {f['y0']:.2f}: its \"wall\": {f['wall']} side ({'+' if nx + ny > 0 else '-'}{'x' if nx else 'y'} on the plan) is"
+                       f" {'open' if gap is None else f'{gap:.2f} m from a wall'}, so its duvet and throw stop at the mattress there. Give the side"
+                       f" that touches a wall, or no \"wall\"")
+    return bad
+
+
 def base_rgb(m, else_=(0.6, 0.55, 0.48)):
     """The flat colour a material has, for a cloth that keeps the colour the plan chose."""
     b = next((n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None) if m and m.node_tree else None
@@ -2157,8 +2181,8 @@ class Stage:
 
     def check(self):
         """What is wrong with what was placed: a curtain in a wall, a band under a door head, a room without a camera that sees it,
-        a counter across the aisle from the sink."""
-        bad = kitchen_faults(self.plan)
+        a counter across the aisle from the sink, a bed sewn against a wall that is not there."""
+        bad = kitchen_faults(self.plan) + bed_wall_faults(self.plan, self.L.walls)
         if self.rises and self.low < self.plan["door_head"] + 0.1:
             bad.append(f"ceiling at {self.low:.2f} over doors of {self.plan['door_head']:.2f}")
         for b in self.bounds():
@@ -2247,6 +2271,11 @@ def selftest():
             raise AssertionError(f"a soft folder in the temp folder passed: {bad}")
         except SystemExit:
             pass
+    w59 = [W(0.3, 0.445, 5.7, 9.0), W(0.3, 3.0, 8.97, 9.4), W(0.3, 3.0, 5.64, 5.77)]  # Gwangju 59D bedroom 2: west, window and corridor walls
+    bed = dict(type="bed", x0=0.445, x1=2.395, y0=7.59, y1=8.61, head="-x")
+    assert len(bed_wall_faults(dict(furniture=[dict(bed, wall=-1)]), w59)) == 1 and not bed_wall_faults(dict(furniture=[bed]), w59)
+    assert not bed_wall_faults(dict(furniture=[dict(bed, y1=8.95, wall=1)]), w59)  # the window wall 2 cm off: sewn against it
+    assert not bed_wall_faults(dict(furniture=[dict(type="bed", x0=7.75, x1=8.77, y0=6.25, y1=8.2, head="+y", wall=-1)]), [W(7.6, 7.71, 5.0, 9.0)])  # Wangsuk 59A
     assert soft_dir(None).endswith(os.path.join(".blueprint", "soft")) and soft_dir(os.path.join(tempfile.gettempdir() + "x", "soft"))
     print("staging selftest ok")
 
