@@ -1,0 +1,21 @@
+# Cloud GPU
+
+- **A cloud GPU (Modal) renders the same stages, the laptop assembles.** What it took on the third presale film:
+  Blender of the same version for Linux in the image; the inputs on a volume with every Windows path in a JSON turned
+  into the container's; the project copied into the container (builders resolve their own path and refuse output
+  outside ROOT/out, so a symlink farm fails); OpenImageDenoise on the GPU, because the containers lack OptiX's
+  denoiser weights (`nvoptix.bin`) (as of 2026-12-04) and every render failed at the denoise step; frames downloaded to where the local
+  pipeline looks for them, so it skips Blender and only publishes and assembles. Modal runs GPU functions only with a
+  payment method on file, and raises the usage limit when one is added (as of 2026-12-04): set the usage limit to the free credit and
+  the spend limit to 0 so nothing is charged (as of 2026-12-04). In Git Bash, `modal volume` remote paths need `MSYS_NO_PATHCONV=1` (as of 2026-12-04).
+  The fourth film's Shorts (2026-12-09) found a shorter way, with builders that hold Windows paths: mirror the laptop's
+  paths in the container instead of rewriting them (inputs at `/D:/tmp/...`, HOME at `/C:/Users/<name>`, `C:` and `D:`
+  links in the builder's working folder so its own `"D:/tmp/..."` strings land on the same files, `/c` and `/d` links
+  for the paths Blender turns them into). Take each stage's command, frames, size and samples from the local render
+  script's own functions, so the two paths cannot differ. Add a startup script that prints every image, library, font
+  or sound file the scene points at and the container lacks (Blender only warns), and expect none before `--final`. A
+  builder that picks the OptiX denoiser while it builds fails a dry run in a container without a GPU: dry-run that one
+  on the smallest GPU. A builder whose output path is a literal relative to the current folder fails there: derive it
+  from the file (`HERE.parents[1] / "out/..."`). Measured: 1,340 upright 1080x1920 frames at 2.0-4.7 s a frame on L40S
+  (4 cores, 16 GiB), 21 minutes wall clock, about $4.32 with the dry run and a four-frame measure per stage (as of 2026-12-09), against
+  6.6 hours estimated on the laptop. Offer it for any final render longer than an hour.

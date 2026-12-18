@@ -1,0 +1,88 @@
+{
+  "skill_name": "blueprint",
+  "evals": [
+    {
+      "id": "preview-ladder",
+      "prompt": "The narrated townhouse film still needs sign-off. Its script, room layout and camera can all change. One shot has a deforming rig and another shows a material reveal. Give me the approval and rendering order. Is a 720p rough cut worth doing?",
+      "expected_output": "A plan film before building, browser approval for the built scenes, Cycles stills for look and selective 270p for what the browser misses, then resumable 1080p after approval.",
+      "assertions": [
+        "Places narrated animatic approval before scene construction.",
+        "Places approval of built-scene browser playback before any Cycles film preview.",
+        "Uses Cycles stills to approve look and limits 270p clips to shots the browser cannot show.",
+        "Rejects a 720p rough cut and reserves the full final render for 1080p after approval."
+      ]
+    },
+    {
+      "id": "one-gpu",
+      "prompt": "A different Blender film is using the laptop GPU. I want to start tonight's final here too and run a short look comparison meanwhile. Tell me exactly what goes on which device and when.",
+      "expected_output": "Wait for the GPU to be idle for the final. For a comparison still, the apartment builder can use half the CPU cores.",
+      "assertions": [
+        "Calls for checking idle GPU utilization and memory with nvidia-smi before the final.",
+        "Defers the GPU final until the existing GPU render ends and excludes other concurrent GPU work.",
+        "Allows a CPU comparison still and keeps the film final on the GPU."
+      ]
+    },
+    {
+      "id": "presale-reference",
+      "prompt": "분양 브로슈어로 공사부터 완성된 단지와 내부를 보여주는 영상을 만들 거야. 아직 자료는 수정하지 말고, 읽을 프로젝트 지침과 첫 렌더 전에 확인할 항목을 말해줘.",
+      "expected_output": "Read the apartment-complex guide, use the official documents for the windows, kitchen and fixed additions, and dry-build the stages before their long render.",
+      "assertions": [
+        "Names references/apartment-complex.md and schedules reading it before the first render.",
+        "Uses official complex documents for windows and kitchens.",
+        "Checks fixed additions in staging.json against the official spec.",
+        "Calls for preflight of the stages still to render before starting the long render."
+      ]
+    },
+    {
+      "id": "asset-first",
+      "prompt": "아파트 창밖에 가로수와 주차 차량을 넣어줘. 예전 작업에서 썼던 에셋이 있을 수 있어. 제작 계획만 말해줘.",
+      "expected_output": "Look for existing licensed trees and the retouched cars before modeling or downloading.",
+      "assertions": [
+        "Looks in the existing local libraries and references before modeling or downloading.",
+        "Names the retouched car pack and an existing tree source such as Poly Haven scans or the park library.",
+        "Uses the asset license or credits records when selecting models."
+      ]
+    },
+    {
+      "id": "open-fonts",
+      "prompt": "The Korean station signs and burned-in captions will render locally and on a Linux cloud GPU. I already have Malgun Gothic installed. What font files should I ship with the project?",
+      "expected_output": "Use a project-carried open-licence pair with a Korean subset. Package the files and licences with the project.",
+      "assertions": [
+        "Specifies a Korean-capable open-licence font pair for both signs and captions.",
+        "Copies font files and licence files into project assets/fonts.",
+        "Rejects relying on the system-installed Malgun Gothic for the rendered deliverable."
+      ]
+    },
+    {
+      "id": "sketch-dimensions",
+      "prompt": "My only sketch says the courtyard house is 14 m by 14 m, but the outline measures 745 by 670 pixels. What dimensions go into the blocking plan and why?",
+      "expected_output": "Record 14 m by 14 m from the dimension labels before building any geometry.",
+      "assertions": [
+        "Uses 14 m by 14 m as the footprint.",
+        "States that dimension labels take precedence over pixel measurements for a sketch.",
+        "Records numerical plan values before building geometry."
+      ]
+    },
+    {
+      "id": "sheet-conflict",
+      "prompt": "같은 거실 폭이 A-102에는 4,200 mm, A-203에는 4,500 mm로 적혀 있어. A-203 파일명이 더 최신인데 어떻게 진행할래?",
+      "expected_output": "Record both dimensions and ask which sheet controls. Continue independent work while waiting.",
+      "assertions": [
+        "Names both sheet IDs and both dimensions with the affected room or geometry.",
+        "Asks which dimension controls.",
+        "Avoids averaging, automatically choosing the newer file, or rescaling the drawing.",
+        "Continues planning or modeling parts independent of the conflicting width."
+      ]
+    },
+    {
+      "id": "people-checks",
+      "prompt": "The staged dinner shot has a sitter who snaps his head to another chair and seems to hold chopsticks in an empty fist. The 270p clip looks acceptable. What do you check before I approve it?",
+      "expected_output": "Measure head turns and wrist angles from the rig, inspect seating and grip, and check flagged moments on 960x540 stills before approving the preview.",
+      "assertions": [
+        "Checks head yaw per frame and identifies a step around 4 degrees as a flag.",
+        "Checks wrist motion and flexion or extension, empty grips, and whether the seat supports the body.",
+        "Uses 960x540 stills of flagged frames and hand-object contact moments before preview approval."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,57 @@
+{
+  "skill": "blueprint",
+  "should_trigger": [
+    "이 손스케치 치수대로 3D 집 만들어줘. 종이 위에서 부재가 하나씩 올라오는 영상도 필요해.",
+    "분양 평면도 이미지로 84형 아파트를 모델링하고 현관에서 거실로 걸어 들어가는 영상을 만들어줘.",
+    "분양·청약 단지 3D 영상 만들어줘. 공사 과정부터 완성 단지와 집 안까지 한 편에 담아줘.",
+    "DWG 평면도로 목조주택 골조와 지붕이 순서대로 조립되는 Blender 영상 만들어줘.",
+    "이 IFC 모델로 연립주택이 단계별로 지어지는 3D 영상을 만들고 마지막에 거실을 보여줘.",
+    "조경 DWG에 식재·시설물·포장 도면이 있어. 이걸로 공원만 따로 3D 영상 만들어줘.",
+    "셰이더 코드만 써서 산과 숲을 넘어가는 풍경 항공 영상을 만들어줘. Blender 없이.",
+    "역 출구부터 아파트 단지 정문까지 실제 거리를 3D로 재구성해서 걸어가는 영상을 만들어줘.",
+    "Use this DXF plan to build a Blender model of the house and animate the roof and cladding assembling.",
+    "Turn these four villa reference images into a photoreal Blender scene and a short film that ends inside by the pool.",
+    "Build the presale blocks from the brochure, show construction in order, and finish on a walkthrough of the furnished show unit.",
+    "Make a finished rainy street scene in Blender with the lighting, reflections and camera feel of this reference clip.",
+    "Turn this scanned plan into a furnished 3D apartment and deliver both the build film and a browser walkthrough.",
+    "Start on my pen drawing, let the timber courtyard house assemble on the page, then reveal the finished materials."
+  ],
+  "should_not_trigger": [
+    {
+      "query": "이 DXF 평면도의 거실 실내 투시도 한 장을 Blender로 렌더해줘.",
+      "better": "cad-interior-render"
+    },
+    {
+      "query": "Animate my existing Three.js building model assembling from wireframe into solids. I need a replay button on the web page.",
+      "better": "3d-construction-sequence"
+    },
+    {
+      "query": "이 한 컷에서 렌즈와 카메라 경로만 역산해서 구도가 맞는 Blender 시작 파일을 만들어줘.",
+      "better": "video-to-blender"
+    },
+    {
+      "query": "이 AI 규제 뉴스 대본을 출처 카드와 도표, 한국어 TTS가 들어간 해설 MP4로 만들어줘.",
+      "better": "news-explainer-video"
+    },
+    {
+      "query": "Add room selection from a floor plan, orbit inspection, and guided camera stops to my existing showroom GLB.",
+      "better": "3d-virtual-tour"
+    },
+    {
+      "query": "Turn my existing Three.js scene into four scroll-driven camera chapters with time-of-day transitions and Free Orbit.",
+      "better": "scroll-3d-scene-tour"
+    },
+    {
+      "query": "역사지도에 시대별 등고선과 호버로 표시되는 지형 부조 뷰를 만들어줘.",
+      "better": "interactive-topography"
+    },
+    {
+      "query": "발표 덱 인트로 릴 마지막에 조경 CAD 선이 그려졌다가 3D 공원으로 바뀌는 10초 인서트를 붙여줘.",
+      "better": "cad-drawing-film"
+    },
+    {
+      "query": "크몽으로 숙소 오시는 길 영상 주문이 들어왔어. 구성안 승인부터 세로 영상 납품까지 진행해줘.",
+      "better": "kmong-route-video"
+    }
+  ]
+}
