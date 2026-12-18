@@ -16,9 +16,12 @@
   elements marked `"carries": true` hold things up; IFC load-bearing walls are marked), a higher storey before a lower
   one, a temporary part (crane, gang form, hoist) never taken away, a lift out of every crane's reach (`cranes` in the
   file), duplicates and unscheduled parts. In seconds a landing under 0.25 s early is a warning (not seen while both
-  fly in); a real inversion is an error. An accepted one goes in the file's `accept` with its reason. The courtyard
-  film has four (2026-12-18): two beams 0.25-0.47 s before their posts, a roof strip before its valley rafter, a
-  tatami edging before its mat.
+  fly in); a real inversion is an error. An accepted one goes in the file's `accept` with its reason. A film can use the
+  same rule while it schedules: `buildorder.supports()` and `world_boxes()` give what each part rests on, and the
+  courtyard's `film.py` launches a part later (`LAND_AFTER`, 0.1 s) until it lands after what holds it up. It had four
+  visible inversions and 33 small ones (2026-12-18: beams 0.25-0.47 s before their posts, a roof strip before its
+  valley rafter, a tatami edging before its mat); 47 parts now launch up to 0.57 s later, every other time is unchanged,
+  and the check passes with no warning.
 - `caption_check.py` — the burned-in captions, from the film's `script.json` and `frames.json` (`--short N`, `--set
   NAME`) or its `.srt`: `python tools/caption_check.py script.json --frames frames.json [--short 1 --upright]`. Rows
   over 2 (warning; the film's own Shorts use 3), a line that does not fit (error), on screen under 0.8 s (error) or over

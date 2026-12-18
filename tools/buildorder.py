@@ -91,6 +91,30 @@ def _times(row, mode, label):
     return parse("t_in"), parse("t_out")
 
 
+def supports(elements, tolerance=XY_TOLERANCE):
+    """For each element (a dict with kind, bbox and optionally carries), the indices of the elements it rests on: the
+    rule of the support check, without the times. A film uses it to land nothing before what holds it up."""
+    order = sorted(range(len(elements)), key=lambda i: elements[i]["bbox"][5])
+    tops = [elements[i]["bbox"][5] for i in order]
+    out = []
+    for e in elements:
+        x0, y0, z0, x1, y1, z1 = e["bbox"]
+        kind = e["kind"].casefold()
+        below = []
+        for j in order[bisect_left(tops, z0 - SUPPORT_GAP):bisect_right(tops, z0 + SUPPORT_GAP)]:
+            s = elements[j]
+            skind = s["kind"].casefold()
+            if s is e or (kind in LOOSE and skind in FLOORS):
+                continue
+            if not s.get("carries", skind in CARRIERS) or z1 <= s["bbox"][5]:
+                continue  # it cannot hold anything up, or the part does not stand above it
+            sx0, sy0, _, sx1, sy1, _ = s["bbox"]
+            if min(x1, sx1) - max(x0, sx0) > tolerance and min(y1, sy1) - max(y0, sy0) > tolerance:
+                below.append(j)
+        out.append(below)
+    return out
+
+
 def check(doc, crane_min_z=CRANE_MIN_Z, tolerance=XY_TOLERANCE, visible_lead=VISIBLE_LEAD):
     """Return all findings, including accepted ones."""
     _expect(isinstance(doc, dict) and doc.get("schema") == SCHEMA, f"expected schema {SCHEMA}")
@@ -161,8 +185,7 @@ def check(doc, crane_min_z=CRANE_MIN_Z, tolerance=XY_TOLERANCE, visible_lead=VIS
         _expect(start is None or end is None or start <= end, f"{label} exits before it arrives")
         cranes.append((xy, radius, start, end))
 
-    by_top = sorted(scheduled, key=lambda entry: entry[0]["bbox"][5])
-    tops = [e["bbox"][5] for e, _, _ in by_top]
+    rests_on = supports([e for e, _, _ in scheduled], tolerance)
     earliest = defaultdict(dict)
     for e, start, kind in scheduled:
         if e["level"] is not None:
@@ -171,22 +194,18 @@ def check(doc, crane_min_z=CRANE_MIN_Z, tolerance=XY_TOLERANCE, visible_lead=VIS
             if level not in levels or (start, e["id"]) < (levels[level][1], levels[level][0]["id"]):
                 levels[level] = (e, start)
 
-    for e, start, kind in scheduled:
+    for (e, start, kind), below in zip(scheduled, rests_on):
         x0, y0, z0, x1, y1, _ = e["bbox"]
         eid = e["id"]
-        near = bisect_left(tops, z0 - SUPPORT_GAP), bisect_right(tops, z0 + SUPPORT_GAP)
-        for support, support_start, support_kind in by_top[near[0]:near[1]]:
-            sid = support["id"]
-            if sid == eid or support_start <= start or (kind in LOOSE and support_kind in FLOORS):
+        for j in below:
+            support, support_start, _ = scheduled[j]
+            if support_start <= start:
                 continue
-            if not support.get("carries", support_kind in CARRIERS) or e["bbox"][5] <= support["bbox"][5]:
-                continue  # it cannot hold anything up, or the part does not stand above it
-            sx0, sy0, _, sx1, sy1, _ = support["bbox"]
-            if min(x1, sx1) - max(x0, sx0) > tolerance and min(y1, sy1) - max(y0, sy0) > tolerance:
-                seen = mode == "date" or support_start - start >= visible_lead
-                issue("support", "error" if seen else "warning",
-                      f"{eid} lands at {e['t_in']} before support {sid} at {support['t_in']}",
-                      eid, sid, element=eid, support=sid, t_in=e["t_in"], support_t_in=support["t_in"])
+            sid = support["id"]
+            seen = mode == "date" or support_start - start >= visible_lead
+            issue("support", "error" if seen else "warning",
+                  f"{eid} lands at {e['t_in']} before support {sid} at {support['t_in']}",
+                  eid, sid, element=eid, support=sid, t_in=e["t_in"], support_t_in=support["t_in"])
 
         level = e["level"]
         if level is not None:
@@ -216,12 +235,29 @@ def export(objects, t_in_of, path, t_out_of=None, kind_of=None, level_of=None, s
     kind. Storey and temporary are optional object tags. Plain empties have
     point bounds; collection instances enclose the geometry they instance.
     """
+    path = Path(path)
+    _expect(path.is_absolute(), "build order output path must be absolute")
+    items = [item if isinstance(item, tuple) else (item, item.get("stage")) for item in objects]
+    elements = []
+    for (o, stage), bbox in zip(items, world_boxes([o for o, _ in items])):
+        elements.append(dict(id=o.name, name=o.name, stage=stage, bbox=bbox,
+                             kind=kind_of(o) if kind_of else o.get("kind", stage or o.type.lower()),
+                             level=level_of(o) if level_of else o.get("level"), storey=o.get("storey"),
+                             t_in=t_in_of(o), t_out=t_out_of(o) if t_out_of else None,
+                             temporary=bool(o.get("temporary", False))))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", encoding="utf-8") as stream:
+        json.dump(dict(schema=SCHEMA, source=source, time="seconds", elements=elements), stream,
+                  ensure_ascii=False, allow_nan=False, indent=2)
+        stream.write("\n")
+
+
+def world_boxes(objects):
+    """[xmin, ymin, zmin, xmax, ymax, zmax] in metres of each Blender object where it stands now (its rest pose before
+    any keying). Plain empties have point bounds; collection instances enclose the geometry they instance."""
     import bpy
     from mathutils import Matrix, Vector
 
-    path = Path(path)
-    _expect(path.is_absolute(), "build order output path must be absolute")
-    objects = list(objects)
     bpy.context.view_layer.update()
     depsgraph = bpy.context.evaluated_depsgraph_get()
     metres = bpy.context.scene.unit_settings.scale_length
@@ -240,23 +276,13 @@ def export(objects, t_in_of, path, t_out_of=None, kind_of=None, level_of=None, s
             else:
                 yield from (matrix @ Vector(c) for c in box)
 
-    elements = []
-    for item in objects:
-        o, stage = item if isinstance(item, tuple) else (item, item.get("stage"))
+    boxes = []
+    for o in objects:
         evaluated = o.evaluated_get(depsgraph)
         points = list(corners(evaluated, evaluated.matrix_world)) or [evaluated.matrix_world.translation]
         axes = list(zip(*points))
-        bbox = [measure(axis) * metres for measure in (min, max) for axis in axes]
-        elements.append(dict(id=o.name, name=o.name, stage=stage, bbox=bbox,
-                             kind=kind_of(o) if kind_of else o.get("kind", stage or o.type.lower()),
-                             level=level_of(o) if level_of else o.get("level"), storey=o.get("storey"),
-                             t_in=t_in_of(o), t_out=t_out_of(o) if t_out_of else None,
-                             temporary=bool(o.get("temporary", False))))
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w", encoding="utf-8") as stream:
-        json.dump(dict(schema=SCHEMA, source=source, time="seconds", elements=elements), stream,
-                  ensure_ascii=False, allow_nan=False, indent=2)
-        stream.write("\n")
+        boxes.append([measure(axis) * metres for measure in (min, max) for axis in axes])
+    return boxes
 
 
 class Parser(argparse.ArgumentParser):

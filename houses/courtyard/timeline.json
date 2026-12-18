@@ -1633,13 +1633,6 @@
 "size": 5.18
 },
 {
-"t": 4.233,
-"launch": 3.53,
-"stage": "frame",
-"name": "keta",
-"size": 3.5
-},
-{
 "t": 4.238,
 "launch": 3.302,
 "stage": "frame",
@@ -1822,13 +1815,6 @@
 "size": 1.007
 },
 {
-"t": 4.325,
-"launch": 3.623,
-"stage": "frame",
-"name": "keta",
-"size": 3.5
-},
-{
 "t": 4.326,
 "launch": 3.55,
 "stage": "floor",
@@ -1855,6 +1841,13 @@
 "stage": "frame",
 "name": "neda",
 "size": 3.28
+},
+{
+"t": 4.339,
+"launch": 3.637,
+"stage": "frame",
+"name": "keta",
+"size": 3.5
 },
 {
 "t": 4.339,
@@ -2279,13 +2272,6 @@
 {
 "t": 4.513,
 "launch": 3.627,
-"stage": "frame",
-"name": "keta",
-"size": 3.5
-},
-{
-"t": 4.513,
-"launch": 3.627,
 "stage": "floor",
 "name": "ita",
 "size": 1.747
@@ -2333,13 +2319,6 @@
 "size": 3.37
 },
 {
-"t": 4.52,
-"launch": 3.677,
-"stage": "frame",
-"name": "tsuka",
-"size": 0.425
-},
-{
 "t": 4.523,
 "launch": 3.67,
 "stage": "floor",
@@ -2359,13 +2338,6 @@
 "stage": "frame",
 "name": "engawa_post",
 "size": 2.524
-},
-{
-"t": 4.525,
-"launch": 3.636,
-"stage": "frame",
-"name": "tsuka",
-"size": 0.425
 },
 {
 "t": 4.525,
@@ -2393,20 +2365,6 @@
 "launch": 3.658,
 "stage": "frame",
 "name": "keta",
-"size": 3.5
-},
-{
-"t": 4.532,
-"launch": 3.767,
-"stage": "frame",
-"name": "tsuka",
-"size": 0.425
-},
-{
-"t": 4.536,
-"launch": 3.835,
-"stage": "frame",
-"name": "munagi",
 "size": 3.5
 },
 {
@@ -2506,13 +2464,6 @@
 "stage": "floor",
 "name": "ita",
 "size": 1.747
-},
-{
-"t": 4.558,
-"launch": 3.857,
-"stage": "frame",
-"name": "tsuka",
-"size": 0.425
 },
 {
 "t": 4.56,
@@ -2627,6 +2578,13 @@
 "size": 1.907
 },
 {
+"t": 4.6,
+"launch": 3.756,
+"stage": "frame",
+"name": "tsuka",
+"size": 0.425
+},
+{
 "t": 4.602,
 "launch": 3.667,
 "stage": "floor",
@@ -2662,13 +2620,6 @@
 "size": 0.425
 },
 {
-"t": 4.61,
-"launch": 3.892,
-"stage": "floor",
-"name": "kutsunugi",
-"size": 1.2
-},
-{
 "t": 4.613,
 "launch": 3.75,
 "stage": "frame",
@@ -2681,13 +2632,6 @@
 "stage": "floor",
 "name": "ita",
 "size": 1.827
-},
-{
-"t": 4.62,
-"launch": 3.805,
-"stage": "frame",
-"name": "tsuka",
-"size": 0.425
 },
 {
 "t": 4.62,
@@ -2873,17 +2817,17 @@
 },
 {
 "t": 4.675,
-"launch": 3.967,
-"stage": "floor",
-"name": "agarikamachi",
-"size": 2.8
-},
-{
-"t": 4.675,
 "launch": 3.968,
 "stage": "floor",
 "name": "ita",
 "size": 1.747
+},
+{
+"t": 4.68,
+"launch": 3.978,
+"stage": "frame",
+"name": "tsuka",
+"size": 0.425
 },
 {
 "t": 4.681,
@@ -2919,13 +2863,6 @@
 "stage": "frame",
 "name": "hashira",
 "size": 2.56
-},
-{
-"t": 4.691,
-"launch": 3.785,
-"stage": "frame",
-"name": "munagi",
-"size": 3.5
 },
 {
 "t": 4.692,
@@ -2991,6 +2928,13 @@
 "size": 3.5
 },
 {
+"t": 4.709,
+"launch": 3.803,
+"stage": "frame",
+"name": "munagi",
+"size": 3.5
+},
+{
 "t": 4.71,
 "launch": 3.961,
 "stage": "frame",
@@ -3003,6 +2947,13 @@
 "stage": "floor",
 "name": "ita",
 "size": 1.747
+},
+{
+"t": 4.713,
+"launch": 3.825,
+"stage": "frame",
+"name": "tsuka",
+"size": 0.425
 },
 {
 "t": 4.714,
@@ -3040,13 +2991,6 @@
 "size": 2.56
 },
 {
-"t": 4.728,
-"launch": 3.954,
-"stage": "frame",
-"name": "munagi",
-"size": 3.5
-},
-{
 "t": 4.731,
 "launch": 3.916,
 "stage": "floor",
@@ -3073,13 +3017,6 @@
 "stage": "frame",
 "name": "hari",
 "size": 3.37
-},
-{
-"t": 4.737,
-"launch": 4.025,
-"stage": "frame",
-"name": "munagi",
-"size": 3.5
 },
 {
 "t": 4.74,
@@ -3222,8 +3159,8 @@
 "size": 0.247
 },
 {
-"t": 4.789,
-"launch": 4.083,
+"t": 4.796,
+"launch": 4.09,
 "stage": "frame",
 "name": "hari",
 "size": 3.37
@@ -3243,11 +3180,25 @@
 "size": 0.425
 },
 {
+"t": 4.802,
+"launch": 4.037,
+"stage": "frame",
+"name": "tsuka",
+"size": 0.425
+},
+{
 "t": 4.803,
 "launch": 3.895,
 "stage": "floor",
 "name": "ita",
 "size": 1.747
+},
+{
+"t": 4.805,
+"launch": 4.101,
+"stage": "frame",
+"name": "keta",
+"size": 3.5
 },
 {
 "t": 4.806,
@@ -3383,13 +3334,6 @@
 "size": 1.747
 },
 {
-"t": 4.843,
-"launch": 4.115,
-"stage": "frame",
-"name": "tsuka",
-"size": 0.425
-},
-{
 "t": 4.844,
 "launch": 3.931,
 "stage": "floor",
@@ -3416,6 +3360,13 @@
 "stage": "floor",
 "name": "ita",
 "size": 1.747
+},
+{
+"t": 4.861,
+"launch": 4.133,
+"stage": "frame",
+"name": "tsuka",
+"size": 0.425
 },
 {
 "t": 4.861,
@@ -3447,6 +3398,13 @@
 },
 {
 "t": 4.865,
+"launch": 3.979,
+"stage": "frame",
+"name": "keta",
+"size": 3.5
+},
+{
+"t": 4.865,
 "launch": 4.015,
 "stage": "floor",
 "name": "ita",
@@ -3472,6 +3430,20 @@
 "stage": "floor",
 "name": "ita",
 "size": 1.747
+},
+{
+"t": 4.878,
+"launch": 4.16,
+"stage": "floor",
+"name": "kutsunugi",
+"size": 1.2
+},
+{
+"t": 4.878,
+"launch": 4.169,
+"stage": "floor",
+"name": "agarikamachi",
+"size": 2.8
 },
 {
 "t": 4.878,
@@ -3534,6 +3506,20 @@
 "launch": 4.122,
 "stage": "frame",
 "name": "keta",
+"size": 3.5
+},
+{
+"t": 4.902,
+"launch": 4.201,
+"stage": "frame",
+"name": "munagi",
+"size": 3.5
+},
+{
+"t": 4.902,
+"launch": 4.129,
+"stage": "frame",
+"name": "munagi",
 "size": 3.5
 },
 {
@@ -3600,6 +3586,13 @@
 "size": 1.747
 },
 {
+"t": 4.919,
+"launch": 4.104,
+"stage": "frame",
+"name": "tsuka",
+"size": 0.425
+},
+{
 "t": 4.922,
 "launch": 4.066,
 "stage": "floor",
@@ -3619,13 +3612,6 @@
 "stage": "frame",
 "name": "hari",
 "size": 3.37
-},
-{
-"t": 4.924,
-"launch": 3.981,
-"stage": "frame",
-"name": "munagi",
-"size": 3.5
 },
 {
 "t": 4.924,
@@ -3663,13 +3649,6 @@
 "size": 3.37
 },
 {
-"t": 4.947,
-"launch": 4.234,
-"stage": "frame",
-"name": "hari",
-"size": 3.37
-},
-{
 "t": 4.948,
 "launch": 4.051,
 "stage": "frame",
@@ -3682,13 +3661,6 @@
 "stage": "floor",
 "name": "ita",
 "size": 1.747
-},
-{
-"t": 4.95,
-"launch": 4.049,
-"stage": "frame",
-"name": "tsuka",
-"size": 0.425
 },
 {
 "t": 4.952,
@@ -3741,24 +3713,10 @@
 },
 {
 "t": 4.962,
-"launch": 4.191,
-"stage": "frame",
-"name": "tsuka",
-"size": 0.425
-},
-{
-"t": 4.962,
 "launch": 4.478,
 "stage": "floor",
 "name": "ita",
 "size": 0.237
-},
-{
-"t": 4.963,
-"launch": 4.141,
-"stage": "frame",
-"name": "munagi",
-"size": 3.5
 },
 {
 "t": 4.964,
@@ -3780,6 +3738,13 @@
 "stage": "frame",
 "name": "eave_beam",
 "size": 5.2
+},
+{
+"t": 4.969,
+"launch": 4.257,
+"stage": "frame",
+"name": "hari",
+"size": 3.37
 },
 {
 "t": 4.969,
@@ -3810,25 +3775,11 @@
 "size": 0.937
 },
 {
-"t": 4.974,
-"launch": 4.153,
-"stage": "frame",
-"name": "munagi",
-"size": 3.5
-},
-{
 "t": 4.975,
 "launch": 4.19,
 "stage": "floor",
 "name": "ita",
 "size": 0.707
-},
-{
-"t": 4.976,
-"launch": 4.133,
-"stage": "frame",
-"name": "munagi",
-"size": 3.5
 },
 {
 "t": 4.976,
@@ -3922,20 +3873,6 @@
 "size": 1.347
 },
 {
-"t": 5.004,
-"launch": 4.197,
-"stage": "frame",
-"name": "tsuka",
-"size": 0.425
-},
-{
-"t": 5.011,
-"launch": 4.282,
-"stage": "frame",
-"name": "tsuka",
-"size": 0.425
-},
-{
 "t": 5.013,
 "launch": 4.304,
 "stage": "floor",
@@ -3950,18 +3887,11 @@
 "size": 1.747
 },
 {
-"t": 5.015,
-"launch": 4.25,
+"t": 5.019,
+"launch": 4.076,
 "stage": "frame",
-"name": "tsuka",
-"size": 0.425
-},
-{
-"t": 5.017,
-"launch": 4.281,
-"stage": "frame",
-"name": "tsuka",
-"size": 0.425
+"name": "munagi",
+"size": 3.5
 },
 {
 "t": 5.02,
@@ -3985,8 +3915,8 @@
 "size": 1.907
 },
 {
-"t": 5.022,
-"launch": 4.293,
+"t": 5.023,
+"launch": 4.31,
 "stage": "frame",
 "name": "munagi",
 "size": 3.5
@@ -4006,11 +3936,11 @@
 "size": 0.425
 },
 {
-"t": 5.034,
-"launch": 4.325,
+"t": 5.044,
+"launch": 4.142,
 "stage": "frame",
-"name": "munagi",
-"size": 3.5
+"name": "tsuka",
+"size": 0.425
 },
 {
 "t": 5.044,
@@ -4076,18 +4006,18 @@
 "size": 3.5
 },
 {
-"t": 5.066,
-"launch": 4.142,
-"stage": "frame",
-"name": "tsuka",
-"size": 0.425
-},
-{
 "t": 5.068,
 "launch": 4.194,
 "stage": "floor",
 "name": "bath_tile",
 "size": 0.656
+},
+{
+"t": 5.069,
+"launch": 4.299,
+"stage": "frame",
+"name": "tsuka",
+"size": 0.425
 },
 {
 "t": 5.069,
@@ -4181,6 +4111,13 @@
 "size": 0.777
 },
 {
+"t": 5.088,
+"launch": 4.164,
+"stage": "frame",
+"name": "tsuka",
+"size": 0.425
+},
+{
 "t": 5.089,
 "launch": 4.293,
 "stage": "floor",
@@ -4217,17 +4154,17 @@
 },
 {
 "t": 5.097,
-"launch": 4.285,
-"stage": "frame",
-"name": "munagi",
-"size": 3.5
-},
-{
-"t": 5.097,
 "launch": 4.224,
 "stage": "floor",
 "name": "ita",
 "size": 1.747
+},
+{
+"t": 5.098,
+"launch": 4.363,
+"stage": "frame",
+"name": "tsuka",
+"size": 0.425
 },
 {
 "t": 5.098,
@@ -4370,6 +4307,27 @@
 "size": 0.337
 },
 {
+"t": 5.144,
+"launch": 4.322,
+"stage": "frame",
+"name": "munagi",
+"size": 3.5
+},
+{
+"t": 5.144,
+"launch": 4.301,
+"stage": "frame",
+"name": "munagi",
+"size": 3.5
+},
+{
+"t": 5.144,
+"launch": 4.337,
+"stage": "frame",
+"name": "tsuka",
+"size": 0.425
+},
+{
 "t": 5.148,
 "launch": 4.396,
 "stage": "floor",
@@ -4426,11 +4384,11 @@
 "size": 1.747
 },
 {
-"t": 5.171,
-"launch": 4.334,
+"t": 5.173,
+"launch": 4.444,
 "stage": "frame",
-"name": "munagi",
-"size": 3.5
+"name": "tsuka",
+"size": 0.425
 },
 {
 "t": 5.175,
@@ -4468,25 +4426,18 @@
 "size": 0.656
 },
 {
+"t": 5.188,
+"launch": 4.367,
+"stage": "frame",
+"name": "munagi",
+"size": 3.5
+},
+{
 "t": 5.193,
 "launch": 4.277,
 "stage": "floor",
 "name": "ita",
 "size": 1.297
-},
-{
-"t": 5.201,
-"launch": 4.378,
-"stage": "floor",
-"name": "heri",
-"size": 1.792
-},
-{
-"t": 5.204,
-"launch": 4.468,
-"stage": "floor",
-"name": "heri",
-"size": 1.792
 },
 {
 "t": 5.209,
@@ -4522,6 +4473,13 @@
 "stage": "floor",
 "name": "ita",
 "size": 0.627
+},
+{
+"t": 5.221,
+"launch": 4.456,
+"stage": "frame",
+"name": "tsuka",
+"size": 0.425
 },
 {
 "t": 5.223,
@@ -4594,6 +4552,20 @@
 "size": 1.747
 },
 {
+"t": 5.244,
+"launch": 4.432,
+"stage": "frame",
+"name": "munagi",
+"size": 3.5
+},
+{
+"t": 5.244,
+"launch": 4.516,
+"stage": "frame",
+"name": "munagi",
+"size": 3.5
+},
+{
 "t": 5.246,
 "launch": 4.508,
 "stage": "floor",
@@ -4634,6 +4606,13 @@
 "stage": "floor",
 "name": "bath_tile",
 "size": 0.656
+},
+{
+"t": 5.273,
+"launch": 4.564,
+"stage": "frame",
+"name": "munagi",
+"size": 3.5
 },
 {
 "t": 5.273,
@@ -4755,6 +4734,13 @@
 "size": 1.747
 },
 {
+"t": 5.314,
+"launch": 4.491,
+"stage": "floor",
+"name": "heri",
+"size": 1.792
+},
+{
 "t": 5.316,
 "launch": 4.566,
 "stage": "floor",
@@ -4781,6 +4767,13 @@
 "stage": "walls",
 "name": "yakisugi",
 "size": 0.53
+},
+{
+"t": 5.321,
+"launch": 4.484,
+"stage": "frame",
+"name": "munagi",
+"size": 3.5
 },
 {
 "t": 5.322,
@@ -4921,13 +4914,6 @@
 "stage": "engawa",
 "name": "engawa_board",
 "size": 3.191
-},
-{
-"t": 5.372,
-"launch": 4.639,
-"stage": "floor",
-"name": "heri",
-"size": 1.792
 },
 {
 "t": 5.373,
@@ -5176,24 +5162,10 @@
 },
 {
 "t": 5.446,
-"launch": 4.504,
-"stage": "floor",
-"name": "heri",
-"size": 1.792
-},
-{
-"t": 5.446,
 "launch": 4.609,
 "stage": "floor",
 "name": "ita",
 "size": 1.747
-},
-{
-"t": 5.45,
-"launch": 4.725,
-"stage": "floor",
-"name": "heri",
-"size": 1.792
 },
 {
 "t": 5.454,
@@ -5222,13 +5194,6 @@
 "stage": "floor",
 "name": "tatami",
 "size": 1.796
-},
-{
-"t": 5.465,
-"launch": 4.728,
-"stage": "floor",
-"name": "heri",
-"size": 1.792
 },
 {
 "t": 5.467,
@@ -5299,13 +5264,6 @@
 "stage": "floor",
 "name": "ita",
 "size": 1.747
-},
-{
-"t": 5.5,
-"launch": 4.795,
-"stage": "floor",
-"name": "heri",
-"size": 1.792
 },
 {
 "t": 5.506,
@@ -5512,6 +5470,13 @@
 },
 {
 "t": 5.565,
+"launch": 4.829,
+"stage": "floor",
+"name": "heri",
+"size": 1.792
+},
+{
+"t": 5.565,
 "launch": 4.802,
 "stage": "floor",
 "name": "ita",
@@ -5593,13 +5558,6 @@
 "stage": "floor",
 "name": "ita",
 "size": 1.747
-},
-{
-"t": 5.597,
-"launch": 4.686,
-"stage": "floor",
-"name": "heri",
-"size": 1.792
 },
 {
 "t": 5.597,
@@ -5694,6 +5652,13 @@
 },
 {
 "t": 5.617,
+"launch": 4.884,
+"stage": "floor",
+"name": "heri",
+"size": 1.792
+},
+{
+"t": 5.617,
 "launch": 4.683,
 "stage": "floor",
 "name": "ita",
@@ -5740,13 +5705,6 @@
 "stage": "floor",
 "name": "ita",
 "size": 1.747
-},
-{
-"t": 5.624,
-"launch": 4.83,
-"stage": "floor",
-"name": "heri",
-"size": 1.792
 },
 {
 "t": 5.624,
@@ -5812,13 +5770,6 @@
 "size": 1.747
 },
 {
-"t": 5.643,
-"launch": 4.732,
-"stage": "floor",
-"name": "heri",
-"size": 1.792
-},
-{
 "t": 5.644,
 "launch": 4.931,
 "stage": "engawa",
@@ -5838,6 +5789,20 @@
 "stage": "floor",
 "name": "ita",
 "size": 1.747
+},
+{
+"t": 5.648,
+"launch": 4.706,
+"stage": "floor",
+"name": "heri",
+"size": 1.792
+},
+{
+"t": 5.648,
+"launch": 4.737,
+"stage": "floor",
+"name": "heri",
+"size": 1.792
 },
 {
 "t": 5.651,
@@ -6120,6 +6085,20 @@
 "size": 1.747
 },
 {
+"t": 5.716,
+"launch": 4.992,
+"stage": "floor",
+"name": "heri",
+"size": 1.792
+},
+{
+"t": 5.716,
+"launch": 5.011,
+"stage": "floor",
+"name": "heri",
+"size": 1.792
+},
+{
 "t": 5.72,
 "launch": 4.892,
 "stage": "walls",
@@ -6148,13 +6127,6 @@
 "size": 0.63
 },
 {
-"t": 5.726,
-"launch": 4.888,
-"stage": "floor",
-"name": "heri",
-"size": 1.792
-},
-{
 "t": 5.73,
 "launch": 4.956,
 "stage": "walls",
@@ -6174,6 +6146,20 @@
 "stage": "floor",
 "name": "ita",
 "size": 1.747
+},
+{
+"t": 5.736,
+"launch": 4.824,
+"stage": "floor",
+"name": "heri",
+"size": 1.792
+},
+{
+"t": 5.736,
+"launch": 4.941,
+"stage": "floor",
+"name": "heri",
+"size": 1.792
 },
 {
 "t": 5.738,
@@ -6330,6 +6316,13 @@
 "size": 2.811
 },
 {
+"t": 5.784,
+"launch": 5.047,
+"stage": "floor",
+"name": "heri",
+"size": 1.792
+},
+{
 "t": 5.785,
 "launch": 4.902,
 "stage": "floor",
@@ -6407,13 +6400,6 @@
 "size": 0.869
 },
 {
-"t": 5.819,
-"launch": 5.023,
-"stage": "floor",
-"name": "heri",
-"size": 1.792
-},
-{
 "t": 5.82,
 "launch": 4.913,
 "stage": "engawa",
@@ -6489,13 +6475,6 @@
 "stage": "walls",
 "name": "yakisugi",
 "size": 0.63
-},
-{
-"t": 5.837,
-"launch": 4.916,
-"stage": "floor",
-"name": "heri",
-"size": 1.792
 },
 {
 "t": 5.837,
@@ -6580,13 +6559,6 @@
 "stage": "walls",
 "name": "win_glass",
 "size": 2.01
-},
-{
-"t": 5.87,
-"launch": 5.138,
-"stage": "floor",
-"name": "heri",
-"size": 1.792
 },
 {
 "t": 5.872,
@@ -7016,6 +6988,20 @@
 "size": 2.703
 },
 {
+"t": 5.985,
+"launch": 5.19,
+"stage": "floor",
+"name": "heri",
+"size": 1.792
+},
+{
+"t": 5.985,
+"launch": 5.254,
+"stage": "floor",
+"name": "heri",
+"size": 1.792
+},
+{
 "t": 5.988,
 "launch": 5.156,
 "stage": "walls",
@@ -7063,6 +7049,20 @@
 "stage": "floor",
 "name": "ita",
 "size": 1.747
+},
+{
+"t": 5.999,
+"launch": 5.078,
+"stage": "floor",
+"name": "heri",
+"size": 1.792
+},
+{
+"t": 5.999,
+"launch": 5.161,
+"stage": "floor",
+"name": "heri",
+"size": 1.792
 },
 {
 "t": 6.001,
@@ -14786,13 +14786,6 @@
 "size": 0.05
 },
 {
-"t": 10.597,
-"launch": 10.034,
-"stage": "roof",
-"name": "roof_strip",
-"size": 0.1
-},
-{
 "t": 10.613,
 "launch": 9.876,
 "stage": "roof",
@@ -15554,6 +15547,13 @@
 "stage": "roof",
 "name": "roof_strip",
 "size": 1.412
+},
+{
+"t": 11.048,
+"launch": 10.485,
+"stage": "roof",
+"name": "roof_strip",
+"size": 0.1
 },
 {
 "t": 11.053,
@@ -16551,6 +16551,13 @@
 },
 {
 "t": 11.965,
+"launch": 11.545,
+"stage": "garden",
+"name": "fern_02",
+"size": 1.0
+},
+{
+"t": 11.965,
 "launch": 11.138,
 "stage": "roof",
 "name": "roof_strip",
@@ -16562,13 +16569,6 @@
 "stage": "roof",
 "name": "roof_strip",
 "size": 2.3
-},
-{
-"t": 11.965,
-"launch": 11.545,
-"stage": "garden",
-"name": "fern_02",
-"size": 1.0
 },
 {
 "t": 11.966,
@@ -17069,17 +17069,17 @@
 },
 {
 "t": 12.433,
-"launch": 11.627,
-"stage": "roof",
-"name": "hip_cap",
-"size": 3.845
-},
-{
-"t": 12.433,
 "launch": 12.013,
 "stage": "garden",
 "name": "shrub_02",
 "size": 1.0
+},
+{
+"t": 12.433,
+"launch": 11.627,
+"stage": "roof",
+"name": "hip_cap",
+"size": 3.845
 },
 {
 "t": 12.444,

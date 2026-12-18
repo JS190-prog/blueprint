@@ -646,6 +646,7 @@ def key_flash(o, t_land):
 
 events = []
 landings = {}
+plans = []  # every flying part's launch and flight, drawn in the film's own order of random numbers and keyed below
 t_key = time.time()
 for st, objs in groups.items():
     if st == "site" or st not in WINDOWS:
@@ -660,31 +661,9 @@ for st, objs in groups.items():
         small = max(o.dimensions) < 0.4
         dur = (0.45 if small else 0.7) + rng.random() * 0.25
         off, tumble = offset_for(st, o)
-        rest_l, rest_r, rest_s = o.location.copy(), o.rotation_euler.copy(), o.scale.copy()
-        land = ts + dur
         axis = Vector((rng.uniform(-1, 1), rng.uniform(-1, 1), rng.uniform(-1, 1))).normalized()
         spin = axis * tumble * rng.uniform(1.0, 6.0)
-        if BUILDORDER:
-            landings[o] = round(land, 3)
-            continue
-        f0, f1 = F(ts), F(land)
-        o.scale = (0, 0, 0)
-        o.location = rest_l + off
-        o.keyframe_insert("scale", frame=max(1, f0 - 1))
-        o.keyframe_insert("location", frame=max(1, f0 - 1))
-        for f in range(f0, f1 + 1):
-            u = clamp((T(f) - ts) / dur)
-            w = 1 - back(u, 0.9)
-            o.location = rest_l + off * w
-            o.rotation_euler = (rest_r.x + spin.x * w, rest_r.y + spin.y * w, rest_r.z + spin.z * w)
-            k = 0.4 + 0.6 * clamp(u * 3)
-            o.scale = (rest_s.x * k, rest_s.y * k, rest_s.z * k)
-            o.keyframe_insert("location", frame=f)
-            o.keyframe_insert("rotation_euler", frame=f)
-            o.keyframe_insert("scale", frame=f)
-        o.location, o.rotation_euler, o.scale = rest_l, rest_r, rest_s
-        key_flash(o, land)
-        events.append({"t": round(land, 3), "launch": round(ts, 3), "stage": st, "name": o.name.split(".")[0], "size": round(max(o.dimensions), 3)})
+        plans.append(dict(o=o, st=st, ts=ts, dur=dur, off=off, spin=spin))
     for j, o in enumerate(growers):
         t0 = a + (b - a) * (j + 0.5) / max(1, len(growers)) + rng.uniform(-0.1, 0.1)
         if o.name.startswith("tree_small_02"):
@@ -706,20 +685,73 @@ for st, objs in groups.items():
             pop(o, t0, dur, o.get("base"))
         events.append({"t": round(t0 + dur * 0.6, 3), "launch": round(t0, 3), "stage": st, "name": o.name.split(".")[0], "size": 1.0})
 
+# Nothing lands before what holds it up (tools/buildorder.py's rule: footings, posts, beams and floors carry): the
+# order within a stage weighs height against the way round the court, so a beam on one side could land before the post
+# under it on the other, and the roof's strips began while the valley rafters were still flying in. A part whose
+# support lands later is launched later, LAND_AFTER behind it; nothing else moves (2026-12-18: 4 visible inversions of
+# 0.25-0.47 s and 33 smaller ones on the courtyard).
+LAND_AFTER = 0.1
+stages = {o: st for o, st in PARTS}
+kinds = {"foundation": "footing", "floor": "slab", "engawa": "floor", "walls": "wall", "roof_frame": "beam", "shoji": "door"}
+
+
+def part_kind(o):
+    stage = stages[o]
+    if stage == "frame":
+        return "column" if o.name.split(".")[0] in {"hashira", "engawa_post"} else "beam"
+    return kinds.get(stage, stage)
+
+
+import buildorder  # noqa: E402
+
+held = buildorder.supports([dict(kind=part_kind(p["o"]), bbox=box)
+                            for p, box in zip(plans, buildorder.world_boxes([p["o"] for p in plans]))])
+held = [[j for j in below if i not in held[j]] for i, below in enumerate(held)]  # two that rest on each other: neither
+moved = {}
+for _ in range(100):
+    late = 0
+    for i, below in enumerate(held):
+        p = plans[i]
+        need = max((plans[j]["ts"] + plans[j]["dur"] for j in below), default=-1.0) + LAND_AFTER
+        if p["ts"] + p["dur"] < need - 1e-9:
+            moved[i] = moved.get(i, 0.0) + need - (p["ts"] + p["dur"])
+            p["ts"] = need - p["dur"]
+            late += 1
+    if not late:
+        break
+else:
+    raise RuntimeError("the landing order does not settle: parts hold each other up in a ring")
+print(f"landing order: {len(moved)} parts launched later to land after what holds them up "
+      f"(at most {max(moved.values(), default=0.0):.2f} s)")
+
+for p in plans:
+    o, st, ts, dur, off, spin = p["o"], p["st"], p["ts"], p["dur"], p["off"], p["spin"]
+    land = ts + dur
+    if BUILDORDER:
+        landings[o] = round(land, 3)
+        continue
+    rest_l, rest_r, rest_s = o.location.copy(), o.rotation_euler.copy(), o.scale.copy()
+    f0, f1 = F(ts), F(land)
+    o.scale = (0, 0, 0)
+    o.location = rest_l + off
+    o.keyframe_insert("scale", frame=max(1, f0 - 1))
+    o.keyframe_insert("location", frame=max(1, f0 - 1))
+    for f in range(f0, f1 + 1):
+        u = clamp((T(f) - ts) / dur)
+        w = 1 - back(u, 0.9)
+        o.location = rest_l + off * w
+        o.rotation_euler = (rest_r.x + spin.x * w, rest_r.y + spin.y * w, rest_r.z + spin.z * w)
+        k = 0.4 + 0.6 * clamp(u * 3)
+        o.scale = (rest_s.x * k, rest_s.y * k, rest_s.z * k)
+        o.keyframe_insert("location", frame=f)
+        o.keyframe_insert("rotation_euler", frame=f)
+        o.keyframe_insert("scale", frame=f)
+    o.location, o.rotation_euler, o.scale = rest_l, rest_r, rest_s
+    key_flash(o, land)
+    events.append({"t": round(land, 3), "launch": round(ts, 3), "stage": st, "name": o.name.split(".")[0], "size": round(max(o.dimensions), 3)})
+
 if BUILDORDER:
-    import buildorder
-
     # Keep the wave scenery and light cues out of the construction landing schedule.
-    stages = {o: st for o, st in PARTS}
-    kinds = {"foundation": "footing", "floor": "slab", "engawa": "floor", "walls": "wall",
-             "roof_frame": "beam", "shoji": "door"}
-
-    def part_kind(o):
-        stage = stages[o]
-        if stage == "frame":
-            return "column" if o.name.split(".")[0] in {"hashira", "engawa_post"} else "beam"
-        return kinds.get(stage, stage)
-
     try:
         if not isinstance(BUILDORDER, str):
             raise ValueError("--buildorder needs an absolute output path")
