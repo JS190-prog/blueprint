@@ -39,6 +39,7 @@ spec.json for compose (paths relative to the spec):
      "script": "film/script.json",                       # where claim ids are looked up (script["claims"])
      "minimap": {"plan": "houses/unit84e/plan.json", "rooms": "houses/unit84e/rooms.json"},
      "safe_bottom": 0.2,                                  # the burned-in caption band, kept clear of tags
+     "upright": true,                                     # 9:16: safe_bottom defaults to 0.25 (a Short's player covers the bottom 25%)
      "max_depth_m": 60}                                   # optional: no tags for points farther than this
 Fonts: the film's open-licence fonts (SKILL.md: each film picks them and carries them in assets/fonts), else the
 FILM_FONT_CAPTION / FILM_FONT_BOLD environment variables as the film's other builders read them. A font from the
@@ -610,7 +611,7 @@ def context(spec, base, allow_default_font=False):
     fonts = spec.get("fonts", {})
     ctx = {"fonts": Fonts(fonts.get("regular") and rel(fonts["regular"]), fonts.get("bold") and rel(fonts["bold"]),
                           allow_default=allow_default_font),
-           "safe_bottom": spec.get("safe_bottom", 0.2), "labels": spec.get("labels", {}), "hide": set(spec.get("hide", []))}
+           "safe_bottom": spec.get("safe_bottom", 0.25 if spec.get("upright") else 0.2), "labels": spec.get("labels", {}), "hide": set(spec.get("hide", []))}
     script = _load(rel(spec["script"])) if spec.get("script") else None
     if spec.get("anchors"):
         a = _load(rel(spec["anchors"]))
