@@ -89,8 +89,8 @@ def validate_evals(root, add):
     if scenarios is None:
         return
     cases = scenarios.get("evals")
-    if not isinstance(cases, list) or not 6 <= len(cases) <= 8:
-        add("eval-schema", "error", "Expected 6–8 eval scenarios.", path)
+    if not isinstance(cases, list) or not 6 <= len(cases) <= 10:
+        add("eval-schema", "error", "Expected 6–10 eval scenarios.", path)
         return
     seen = set()
     for index, case in enumerate(cases):

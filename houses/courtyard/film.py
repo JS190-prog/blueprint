@@ -249,6 +249,8 @@ def wrap(m):
     if src is None:
         return
     N, L = m.node_tree.nodes, m.node_tree.links
+    own_light = any(n.type == "EMISSION" or (n.type == "BSDF_PRINCIPLED" and (n.inputs["Emission Strength"].links or n.inputs["Emission Strength"].default_value > 0.0))
+                    for n in N)
     g = N.new("ShaderNodeGroup")
     g.node_tree = WG
     mix = N.new("ShaderNodeMixShader")
@@ -294,6 +296,7 @@ def wrap(m):
         L.new(ed.outputs[0], add.inputs[1])
         L.new(add.outputs[0], out.inputs["Surface"])
         m["wrapped"] = True
+        m["glow_only"] = not own_light
         return
     L.new(mix.outputs[0], out.inputs["Surface"])
     m["wrapped"] = True
@@ -303,6 +306,22 @@ for m in list(bpy.data.materials):
     wrap(m)
 wave_keys()
 print("materials wrapped")
+
+# The flash and the wave line make every wrapped material an emitter, so Cycles puts each of its triangles in the light
+# tree, the instanced forest's too: 33 M emitters once it has grown, a frame 119 s with the GPU idle against 15 s. Both
+# are out once the wave stops (only a faint line stays on trees 1.4 km out), so from the next frame these materials are
+# lit only where a ray hits them. The lamps keep their own emission sampled.
+GLOW_ONLY = [m for m in bpy.data.materials if m.get("glow_only")]
+
+
+def glow_sampling(scene, *_):
+    want = "NONE" if scene.frame_current > F(WAVE_KEYS[-1][0]) else "AUTO"
+    for m in GLOW_ONLY:
+        if m.cycles.emission_sampling != want:
+            m.cycles.emission_sampling = want
+
+
+bpy.app.handlers.frame_change_pre.append(glow_sampling)
 
 # ---------------------------------------------------------------- world: a bright studio while it is built, blue hour once it is alive
 WN, WL = scene.world.node_tree.nodes, scene.world.node_tree.links
