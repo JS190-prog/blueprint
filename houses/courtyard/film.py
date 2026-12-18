@@ -319,6 +319,7 @@ def glow_sampling(scene, *_):
     for m in GLOW_ONLY:
         if m.cycles.emission_sampling != want:
             m.cycles.emission_sampling = want
+            m.update_tag()  # an add-on property: without this a running render keeps the old setting
 
 
 bpy.app.handlers.frame_change_pre.append(glow_sampling)
