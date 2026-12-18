@@ -83,6 +83,16 @@
         "Checks wrist motion and flexion or extension, empty grips, and whether the seat supports the body.",
         "Uses 960x540 stills of flagged frames and hand-object contact moments before preview approval."
       ]
+    },
+    {
+      "id": "looks-rendered",
+      "prompt": "In the alley still the plaster wall looks like plastic and the rain streaks read before the brick does. I changed the wall material and the render looks better to me. Is the change real, and what do I fix first?",
+      "expected_output": "Judge at delivery size, compare the same material in sun and shade to tell light from surface, keep streaks to where water runs and off sheltered faces, and measure the change with tonecmp ab against a seed-only render.",
+      "assertions": [
+        "Compares the same material in sun and in shade before deciding between the light and the surface.",
+        "Limits rain streaks to where water leaves an edge, keeps faces under eaves dry, and reduces broad darkening first when stains read before the material.",
+        "Renders the before again with only Cycles' seed changed and calls the change real only above that noise floor, by region, with tonecmp.py ab."
+      ]
     }
   ]
 }

@@ -293,7 +293,7 @@ in a finished interior, licensed cars and furniture with credits, every scene's 
 | [`tools.md`](references/tools.md) | When choosing a tool for a presale apartment-complex film. |
 | [`walking-route.md`](references/walking-route.md) | When choosing how to build a walking route scene or a single 3D map shot. |
 | [`pen-drawing.md`](references/pen-drawing.md) | When opening on a pen drawing and turning it into the render in place. |
-| [`render-rules.md`](references/render-rules.md) | Before a render, when choosing materials, glass, fonts or stage checks. |
+| [`render-rules.md`](references/render-rules.md) | Before a render, when choosing materials, glass, fonts or stage checks; a frame that still looks rendered: [`looks-rendered.md`](references/looks-rendered.md). |
 | [`cloud-gpu.md`](references/cloud-gpu.md) | When weighing or configuring a Modal render. |
 | [`external-fact-dates.md`](references/external-fact-dates.md) | When using the documented platform, licensing or upload claims in the existing guides. |
 | [`checks.md`](references/checks.md) | Before a long render and before delivery: every check's options, thresholds and findings format. |

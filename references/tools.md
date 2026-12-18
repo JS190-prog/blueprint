@@ -43,7 +43,9 @@ asset, the Blender ones run with `blender -b --factory-startup --python-exit-cod
   the haze is one camera-only slab of air that fades things to the horizon colour, so lighting and render noise stay as
   they were. `wear(material, ...)` takes the showroom finish off a Principled material; `weather`, `wet` and `rain` put it
   outdoors (see [Photoreal, like a reference film](photoreal-film.md)).
-- `tonecmp.py`: a render's brightness, warmth and saturation against its reference frame, with what to change in words.
+- `tonecmp.py`: a render's brightness, warmth and saturation against its reference frame, with what to change in words;
+  `tonecmp.py ab` measures one change between two renders by region against the noise of a seed-only render
+  ([When a frame still looks rendered](looks-rendered.md)).
 - `refcam.py` (Blender): a camera move from `camera_solve.json` (or a hand-written one) in a house, with clearance checks.
 - `plantgen.py`: a plant, rock or scenery piece the library lacks, from ProcThreeTree's presets (MIT) (as of 2026-12-15): `find` searches
   the catalog by name, botanical name, kind or region, `add` writes the `.blend` and the park library's manifest entry
