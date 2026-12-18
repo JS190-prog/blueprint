@@ -57,18 +57,21 @@ def setup(opts, samples=256, res="1920x1080"):
     for o in list(bpy.data.objects):
         bpy.data.objects.remove(o, do_unlink=True)
     scene = bpy.context.scene
-    prefs = bpy.context.preferences
-    cp = prefs.addons["cycles"].preferences
-    cp.compute_device_type = "OPTIX"
-    cp.get_devices()
-    for d in cp.devices:
-        d.use = d.type == "OPTIX"
+    checking_order = bool(opts.get("buildorder"))
+    if not checking_order:
+        prefs = bpy.context.preferences
+        cp = prefs.addons["cycles"].preferences
+        cp.compute_device_type = "OPTIX"
+        cp.get_devices()
+        for d in cp.devices:
+            d.use = d.type == "OPTIX"
     scene.render.engine = "CYCLES"
-    scene.cycles.device = "GPU"
+    scene.cycles.device = "CPU" if checking_order else "GPU"
     scene.cycles.samples = int(opts.get("samples", samples))
     scene.cycles.use_adaptive_sampling = True
     scene.cycles.use_denoising = True
-    scene.cycles.denoiser = "OPTIX"
+    if not checking_order:
+        scene.cycles.denoiser = "OPTIX"
     scene.cycles.max_bounces = 10
     scene.cycles.diffuse_bounces = 4
     scene.cycles.glossy_bounces = 4

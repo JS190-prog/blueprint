@@ -9,7 +9,17 @@ furniture one piece at a time, room after room. The unit builders tag every obje
 Used by a unit builder whose link() records PARTS (first used by D:/tmp/gwangju-film houses/unit59d, unit84e, unit114a2):
     sched = assemble.prepare(PARTS, skip=INTERIOR)   # before the walk's frame loop
     assemble.apply(sched, u)                         # in walk_frame, u = 0..1 along the shot
+
+A film can pass its --buildorder path as buildorder= and the shot length in seconds as seconds=.
+That mode exports the rest pose and exits with the checker result before any frame is rendered.
+For a saved unit with stage tags on its objects:
+    blender -b unit.blend -P tools/unit_assemble.py -- --buildorder <absolute path> --seconds 6
 """
+import argparse
+import math
+from pathlib import Path
+import sys
+
 from mathutils import Vector
 
 LINE = 0.03          # the walls' height in the drawing, as a fraction of their real height
@@ -42,12 +52,12 @@ def centre(o):
     return sum(box, Vector()) / 8.0
 
 
-def prepare(parts, skip=None):
+def prepare(parts, skip=None, *, buildorder=None, seconds=None):
     """The schedule: one entry per root object of the dollhouse that takes part in the build."""
-    hidden = set(skip.all_objects) if skip is not None else set()
+    hidden = set(list(skip.all_objects)) if skip is not None else set()
     # only geometry is built: a sun or camera made under a late stage label (the builders link the sun while STAGE is
     # "light") stayed hidden until 70 % of the build and lit the whole model at once (lum 96 -> 154, 2026-12-04)
-    roots = [(o, st) for o, st in parts if o.parent is None and o not in hidden and not o.hide_render
+    roots = [(o, st) for o, st in list(parts) if o.parent is None and o not in hidden and not o.hide_render
              and o.type not in {"LIGHT", "CAMERA", "LIGHT_PROBE", "SPEAKER"}]
     floors = [o for o, st in roots if st == "floor" and o.type == "MESH"]
 
@@ -132,7 +142,31 @@ def prepare(parts, skip=None):
     for i, p in enumerate(seq):
         add(p, p["stage"], a + (b - a - PIECE) * i / max(1, len(seq) - 1))
     print(f"assemble: {len(floors_sorted)} floors, {len(built)} built-in runs, {len(seq)} pieces in {len(groups)} rooms")
+    if buildorder is not None:
+        _check_buildorder(roots, sched, buildorder, seconds)
     return sched
+
+
+def _check_buildorder(roots, sched, path, seconds):
+    import buildorder
+
+    try:
+        if type(seconds) not in (int, float) or not math.isfinite(seconds) or seconds <= 0:
+            raise ValueError("build order export needs a positive shot length in seconds")
+        if not isinstance(path, (str, Path)):
+            raise ValueError("--buildorder needs an absolute output path")
+        stages = dict(roots)
+        landings = {e["o"]: e["t1"] * seconds for e in sched}
+        kinds = {"floor": "slab", "walls": "wall", "openings": "opening", "balcony": "slab",
+                 "builtin": "furniture"}
+        buildorder.export([(e["o"], stages[e["o"]]) for e in sched], landings.get, path,
+                          kind_of=lambda o: o.get("kind", kinds.get(stages[o], stages[o])),
+                          level_of=lambda o: o.get("level", 0), source="unit_assemble.py")
+    except (OSError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        sys.exit(2)
+    print(f"buildorder: exported {len(sched)} landings to {path}", file=sys.stderr)
+    sys.exit(buildorder.main(["check", str(path)]))
 
 
 def apply(sched, u):
@@ -167,3 +201,16 @@ def selftest(sched):
     assert all(e["o"].hide_render for e in sched if e["kind"] != "rise")
     apply(sched, 1.0)
     return {k: sum(e["kind"] == k for e in sched) for k in sorted(kinds)}
+
+
+if __name__ == "__main__":
+    import bpy
+
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    parser = argparse.ArgumentParser(description="Export and check a unit with stage-tagged objects")
+    parser.add_argument("--buildorder", type=Path, required=True)
+    parser.add_argument("--seconds", type=float, required=True, help="duration of the assembly shot")
+    args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [])
+    bpy.context.view_layer.update()
+    prepare([(o, o["stage"]) for o in list(bpy.context.scene.objects) if "stage" in o],
+            buildorder=args.buildorder, seconds=args.seconds)

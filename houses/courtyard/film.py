@@ -11,6 +11,7 @@ the camera, the lights and the sky, renders frames and writes timeline.json for 
 Run:
   blender -b --factory-startup -P houses/courtyard/film.py -- --res 1920x1080 --samples 64
       [--from 0 --to 24.4] [--step 3] [--out blueprint-out/courtyard/film] [--stills 0,5,12] [--no-render]
+      [--buildorder <absolute schedule.json>]  # export and check the landings without rendering
 """
 import json
 import math
@@ -32,13 +33,15 @@ G = {"__file__": BUILD, "__name__": "courtyard_build"}
 exec(compile(open(BUILD, encoding="utf-8").read(), BUILD, "exec"), G)
 K = G["K"]
 scene, OPTS, M = G["scene"], G["OPTS"], G["M"]
+BUILDORDER = OPTS.get("buildorder")
 t_start = time.time()
 
 FPS = 30
 T_END = 24.0
 NF = int(round(T_END * FPS))
 OUTDIR = os.path.abspath(str(OPTS.get("out", os.path.join(os.environ.get("BLUEPRINT_OUT", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "blueprint-out")), "courtyard", "film"))))
-os.makedirs(OUTDIR, exist_ok=True)
+if not BUILDORDER:
+    os.makedirs(OUTDIR, exist_ok=True)
 
 
 def F(t):
@@ -642,6 +645,7 @@ def key_flash(o, t_land):
 
 
 events = []
+landings = {}
 t_key = time.time()
 for st, objs in groups.items():
     if st == "site" or st not in WINDOWS:
@@ -660,6 +664,9 @@ for st, objs in groups.items():
         land = ts + dur
         axis = Vector((rng.uniform(-1, 1), rng.uniform(-1, 1), rng.uniform(-1, 1))).normalized()
         spin = axis * tumble * rng.uniform(1.0, 6.0)
+        if BUILDORDER:
+            landings[o] = round(land, 3)
+            continue
         f0, f1 = F(ts), F(land)
         o.scale = (0, 0, 0)
         o.location = rest_l + off
@@ -684,6 +691,10 @@ for st, objs in groups.items():
             t0, dur = 10.9 + 0.3 * j, 1.3
         else:
             dur = 0.7
+        if BUILDORDER:
+            # Use the same arrival marker as the sound and counter for growing parts.
+            landings[o] = round(t0 + dur * 0.6, 3)
+            continue
         if o.type == "MESH":  # the moss: rises from the gravel
             rest_l, rest_s = o.location.copy(), o.scale.copy()
             for f in range(max(1, F(t0) - 1), F(t0 + dur) + 1):
@@ -694,6 +705,32 @@ for st, objs in groups.items():
         else:
             pop(o, t0, dur, o.get("base"))
         events.append({"t": round(t0 + dur * 0.6, 3), "launch": round(t0, 3), "stage": st, "name": o.name.split(".")[0], "size": 1.0})
+
+if BUILDORDER:
+    import buildorder
+
+    # Keep the wave scenery and light cues out of the construction landing schedule.
+    stages = {o: st for o, st in PARTS}
+    kinds = {"foundation": "footing", "floor": "slab", "engawa": "floor", "walls": "wall",
+             "roof_frame": "beam", "shoji": "door"}
+
+    def part_kind(o):
+        stage = stages[o]
+        if stage == "frame":
+            return "column" if o.name.split(".")[0] in {"hashira", "engawa_post"} else "beam"
+        return kinds.get(stage, stage)
+
+    try:
+        if not isinstance(BUILDORDER, str):
+            raise ValueError("--buildorder needs an absolute output path")
+        buildorder.export([(o, stages[o]) for o in landings], landings.get, BUILDORDER,
+                          kind_of=part_kind, level_of=lambda o: 0, source="courtyard/film.py")
+    except (OSError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        sys.exit(2)
+    print(f"buildorder: exported {len(landings)} landings to {BUILDORDER}", file=sys.stderr)
+    sys.exit(buildorder.main(["check", BUILDORDER]))
+
 print(f"keyed {len(events)} parts in {time.time() - t_key:.1f} s")
 
 # the site's trees, rocks, stones and grass grow as the wave reaches them
