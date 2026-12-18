@@ -2,6 +2,9 @@
 
 A DWG goes through a DWG-to-DXF converter first (ODA File Converter). Coordinates keep the drawing's axes (x right,
 y up) and origin, scaled to metres by its $INSUNITS; a unitless drawing needs --unit (metres per drawing unit).
+For survey drawings, --recentre auto moves the lower-left output bound to (0, 0).
+--recentre x,y uses a shared offset in metres. Add the recorded offset to recover drawing coordinates.
+With recentering, dump wraps its entity list under "entities" to carry the offset.
 
   python tools/dxf_read.py layers plan.dxf
       units, extents and what each layer holds (entity types, block names): find the wall, door, window,
@@ -80,7 +83,7 @@ class Drawing:
         code = self.doc.header.get("$INSUNITS", 0)
         self.k = unit or UNITS.get(code)
         if not self.k:
-            sys.exit(f"$INSUNITS is {code}: pass --unit <metres per drawing unit> (0.001 for mm)")
+            raise ValueError(f"$INSUNITS is {code}: pass --unit <metres per drawing unit> (0.001 for mm)")
         self.units = code
 
     def m(self, v, nd=4):
@@ -195,7 +198,7 @@ def walls(d, wall_layers, seal_layers, res=100, debug=None, seal_width=0.2):
         if e.dxftype() == "ARC":  # a door swing: its two radii close the sector, one of them across the doorway
             seal.append((False, [d.xy(e.start_point), d.xy(e.dxf.center), d.xy(e.end_point)]))
     if not solid_loops:
-        sys.exit(f"no closed outline or hatch on {wall_layers}: walls drawn as loose lines need tracing by hand")
+        raise ValueError(f"no closed outline or hatch on {wall_layers}: walls drawn as loose lines need tracing by hand")
     pts = np.array([p for lp in solid_loops for p in lp] + [p for _, lp in seal for p in lp])
     ox, oy = pts[:, 0].min() - 1.0, pts[:, 1].max() + 1.0  # 1 m margin so the outside is connected
     W = int(math.ceil((pts[:, 0].max() + 1.0 - ox) * res))
@@ -239,6 +242,61 @@ def walls(d, wall_layers, seal_layers, res=100, debug=None, seal_width=0.2):
             "walls": [rm(r) for r in wr], "floor": [rm(r) for r in fr]}
 
 
+def recentre_arg(value):
+    if value in ("auto", "off"):
+        return value
+    try:
+        x, y = map(float, value.split(","))
+        if math.isfinite(x) and math.isfinite(y):
+            return [x, y]
+    except ValueError:
+        pass
+    raise argparse.ArgumentTypeError("--recentre expects auto, off or x,y in metres")
+
+
+def coordinate_values(result, command):
+    """Yield mutable coordinate lists and their X/Y indices."""
+    if command == "layers":
+        if result["extents_m"]:
+            yield result["extents_m"], (0, 2), (1, 3)
+    elif command == "walls":
+        for rect in result["walls"] + result["floor"]:
+            yield rect, ("x0", "x1"), ("y0", "y1")
+    else:
+        for entity in result:
+            for key in ("at", "a", "b", "c"):
+                if key in entity:
+                    yield entity[key], (0,), (1,)
+            if entity.get("bbox"):
+                yield entity["bbox"], (0, 2), (1, 3)
+            for loop in entity.get("loops", []):
+                for point in loop:
+                    yield point, (0,), (1,)
+
+
+def recentered(result, command, mode):
+    coords = list(coordinate_values(result, command))
+    if any(abs(values[key]) > 10_000 for values, xs, ys in coords for key in (*xs, *ys)):
+        print("warning: DXF coordinates exceed 10 km in metres; use --recentre for Blender precision",
+              file=sys.stderr)
+    if mode == "off":
+        return result
+    offset = mode
+    if mode == "auto":
+        offset = [min((entry[0][key] for entry in coords for key in entry[axis]), default=0.0)
+                  for axis in (1, 2)]
+    for values, xs, ys in coords:
+        for keys, shift in zip((xs, ys), offset):
+            for key in keys:
+                values[key] = round(values[key] - shift, 4)
+    if command == "dump":
+        result = {"entities": result}
+    if command == "walls":
+        result["_about"] = result["_about"].replace("the drawing's own origin", "a shifted origin")
+    result.update(offset=offset, offset_note="Add offset [x, y] in metres to recover drawing coordinates.")
+    return result
+
+
 def selftest():
     import tempfile
 
@@ -265,10 +323,24 @@ def selftest():
     assert min(r["x0"] for r in w["walls"]) == 0.0 and max(r["y1"] for r in w["walls"]) == 3.0
     ch = dump(d, {"FURN"})[0]
     assert ch["block"] == "CHAIR" and ch["at"] == [1.0, 1.0] and ch["bbox"] == [0.5, 1.0, 1.0, 1.45], ch
-    print("selftest ok: walls", round(area, 3), "m2, floor", w["floor_area_m2"], "m2, block", ch["bbox"])
+    import contextlib
+    import io
+
+    far = [{"type": "INSERT", "at": [200001, -300000], "bbox": [200000, -300000, 200001, -299999]}]
+    warning = io.StringIO()
+    with contextlib.redirect_stderr(warning):
+        assert recentered(far, "dump", "off") is far
+        shifted = recentered(far, "dump", "auto")
+    assert "exceed 10 km" in warning.getvalue()
+    assert shifted["offset"] == [200000, -300000]
+    assert shifted["entities"][0]["at"] == [1.0, 0.0]
+    assert shifted["entities"][0]["bbox"] == [0.0, 0.0, 1.0, 1.0]
+    assert recentered(w, "walls", recentre_arg("1,2"))["walls"][0]["x0"] == -1.0
+    print("selftest ok: walls", round(area, 3), "m2, floor", w["floor_area_m2"], "m2, block", ch["bbox"],
+          ", survey warning and auto/explicit offsets")
 
 
-if __name__ == "__main__":
+def main(argv=None) -> int:
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
@@ -282,10 +354,22 @@ if __name__ == "__main__":
     ap.add_argument("--seal-width", type=float, default=0.2, help="walls: seal lines drawn this wide in metres (about a wall, so a door line on the wall's centre closes the whole doorway)")
     ap.add_argument("--debug", help="walls: write a picture (red walls, orange seal, green floor)")
     ap.add_argument("--out", help="write JSON here instead of printing it")
-    a = ap.parse_args()
-    if a.cmd == "selftest":
-        selftest()
-        sys.exit()
+    ap.add_argument("--recentre", type=recentre_arg, default="off", help="auto, off (default), or x,y in metres")
+    a = ap.parse_args(argv)
+    try:
+        if a.cmd == "selftest":
+            selftest()
+            return 0
+        return run(a, ap)
+    except AssertionError as exc:
+        print(f"error: DXF selftest failed {exc}", file=sys.stderr)
+        return 1
+    except Exception as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+
+
+def run(a, ap):
     if not a.dxf:
         ap.error("a DXF file is needed")
     dr = Drawing(a.dxf, a.unit)
@@ -296,10 +380,17 @@ if __name__ == "__main__":
         res = dump(dr, set(split(a.layers)) or ap.error("--layers is needed"))
     else:
         res = walls(dr, split(a.walls) or ap.error("--walls is needed"), split(a.seal), a.res, a.debug, a.seal_width)
+    res = recentered(res, a.cmd, a.recentre)
     text = json.dumps(res, ensure_ascii=False, indent=1)
     if a.out:
-        open(a.out, "w", encoding="utf-8").write(text)
+        with open(a.out, "w", encoding="utf-8") as output:
+            output.write(text)
         print(f"wrote {a.out}" + (f": {len(res['walls'])} wall and {len(res['floor'])} floor rectangles, "
                                   f"floor {res['floor_area_m2']} m2" if a.cmd == "walls" else ""))
     else:
         print(text)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
