@@ -14,6 +14,9 @@ are only read:
   --spec official            only furniture and loose things; everything fixed to the building stays as the plan has it
   --spec cove=off,art=off    single items (the names are in ITEMS); the same in plan.json: "spec": {"cove": false} or "spec": "official"
   --soft <dir>               sewn sofas and beds (tools/softkit.py) to use instead of the builder's own; default ~/.blueprint/soft; one in the temp folder is refused
+  --check-json <abs path>    write the staging findings as Blueprint issues
+
+The command exits 1 before rendering if CHECK staging finds anything, also with --list.
 
 What was added that the plan does not have is printed and written to <out>/staging.json, fixed things apart from loose ones: a
 presale film has to say which is which.
@@ -2309,7 +2312,9 @@ def main(argv):
         a = argv[i]
         if a in ("--list", "--plain"):
             own[a[2:]] = True
-        elif a in ("--spec", "--out", "--soft"):
+        elif a in ("--spec", "--out", "--soft", "--check-json"):
+            if i + 1 == len(argv) or argv[i + 1].startswith("--"):
+                raise SystemExit(f"error: {a} needs a value")
             own[a[2:]] = argv[i + 1]
             i += 1
         elif a.startswith("--"):
@@ -2329,6 +2334,7 @@ def main(argv):
     with lookkit.no_render():
         with open(script, encoding="utf-8") as f:
             exec(compile(f.read(), script, "exec"), G)
+    findings = []
     if not own.get("plain"):
         S = add(G, own.get("spec") or G["PLAN"].get("spec"), own.get("soft"))
         for r in S.L.rooms:
@@ -2339,9 +2345,16 @@ def main(argv):
         if m:
             print(f"KITCHEN frame{' (set by hand)' if m.get('hand') else ''}: kitchen {m['room']:.0%}, things {m['thing']:.0%}, run and refrigerator whole {m['whole']:.0%}, bare wall near {m['bare']:.0%}, other things near {m['near']:.0%}, largest near thing {m['hog']:.0%}, hanging shade {m['lamp']:.1%}" + (f", aisle floor seen {m['aisle']:.0%}" if across_sink(S.plan) else ""))
         S.report(out)
-        print("CHECK staging:", S.check())
+        findings = S.check()
+        print("CHECK staging:", findings)
         shots = shots or ([] if own.get("list") else list(S.shots))
     print("SHOTS", " ".join(G["SHOT"]))
+    if "check-json" in own:
+        from frameqc import listed_issues, write_issues
+
+        write_issues(own["check-json"], "staging", listed_issues("staging", findings))
+    if findings:
+        return 1
     if own.get("list"):
         return
     scene = G["scene"]
@@ -2357,4 +2370,6 @@ def main(argv):
 if __name__ == "__main__":
     for stream in (sys.stdout, sys.stderr):
         stream.reconfigure(encoding="utf-8", errors="replace")
-    main(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [])
+    status = main(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [])
+    if status:
+        sys.exit(status)

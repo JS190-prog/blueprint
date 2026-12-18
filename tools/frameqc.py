@@ -2,7 +2,7 @@
 black frames, sudden jumps that are not cuts, and (with --flicker) how much the picture boils between frames.
 
     python tools/frameqc.py FRAMES [--pattern f_%04d.png] [--size 1920x1080] [--cuts 241,577] [--max-hot 50]
-                            [--flicker] [--text] [--workers 6]
+                            [--flicker] [--text] [--workers 6] [--issues <abs path>]
     python tools/frameqc.py --selftest
 
 After keep-warm's qc.py and flicker.py. Per frame, at full size:
@@ -22,15 +22,19 @@ Frozen frames are measured on the finished cut by stillness.py, not here.
 Fails (exit 1) on: a gap in the frame numbers (the step is the smallest gap, so a --step 3 preview passes), a damaged or
 unreadable PNG, a frame of another size (than --size, or than the first frame), or more than --max-hot fireflies in a
 frame. Black frames, clipped white and pops are warnings: fades and suns are allowed, so look at the frames they name.
-Prints a JSON report (--text: a few lines). Needs numpy and opencv-python.
+Prints a JSON report (--text: a few lines). --issues also writes Blueprint findings to an absolute path.
+A missing folder or a folder with no matching frames exits 2. Needs numpy and opencv-python.
 """
 import argparse
+import hashlib
 import json
 import math
 import os
 import sys
 from concurrent.futures import ProcessPoolExecutor
+from datetime import datetime, timezone
 from functools import reduce
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -38,6 +42,36 @@ from finish import frame_files, gray8, read, warp  # noqa: E402
 from longrender import png_size  # noqa: E402
 
 HOT, SMALL_W = 0.45, 240
+
+
+def issue(check, severity, message, ids, data):
+    """Use the check and its identifiers to give each finding a stable key."""
+    identity = json.dumps([check, *ids], ensure_ascii=False, separators=(",", ":"))
+    key = hashlib.sha1(identity.encode("utf-8")).hexdigest()[:12]
+    return dict(key=key, check=check, severity=severity, message=message, data=data)
+
+
+def write_issues(path, source, findings):
+    """Write a Blueprint findings file from a CLI option."""
+    if not isinstance(path, (str, Path)) or not Path(path).is_absolute():
+        raise SystemExit("error: give an absolute path for the issues file")
+    report = dict(schema="blueprint/issues@1", source=source,
+                  generated=datetime.now(timezone.utc).isoformat(), issues=findings)
+    try:
+        Path(path).write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    except OSError as exc:
+        raise SystemExit(f"error: cannot write issues file: {exc}") from exc
+
+
+def listed_issues(check, messages):
+    """Turn an existing list of plain-text findings into one error per line."""
+    seen = {}
+    findings = []
+    for message in messages:
+        occurrence = seen.get(message, 0) + 1
+        seen[message] = occurrence
+        findings.append(issue(check, "error", message, (message, occurrence), {}))
+    return findings
 
 
 def stats(path):
@@ -94,7 +128,7 @@ def pops(diff, skip, numbers, cuts):
     return out
 
 
-def check(folder, pattern="f_%04d.png", size=None, cuts=(), max_hot=50, flicker=False, workers=6):
+def check(folder, pattern="f_%04d.png", size=None, cuts=(), max_hot=50, flicker=False, workers=6, findings=None):
     import numpy as np
 
     files = frame_files(folder, pattern)
@@ -134,28 +168,39 @@ def check(folder, pattern="f_%04d.png", size=None, cuts=(), max_hot=50, flicker=
             worst = sorted(zip(res, [os.path.basename(p[0]) for p in pairs]), reverse=True)[:5]
             report["flicker"] = {"median": round(float(np.median(res)), 3), "p90": round(float(np.percentile(res, 90)), 3),
                                  "worst": [[name, round(v, 3)] for v, name in worst]}
-    fail = []
+    fail, warn = [], []
+
+    def add(check_name, severity, message, frames, **data):
+        (fail if severity == "error" else warn).append(message)
+        if findings is not None:
+            findings.append(issue(check_name, severity, message, frames, dict(frames=frames, **data)))
+
     if gaps:
-        fail.append(f"{len(gaps)} frames missing (first {gaps[0]})")
+        add("gap", "error", f"{len(gaps)} frames missing (first {gaps[0]})", gaps)
     if damaged:
-        fail.append(f"{len(damaged)} damaged or unreadable (first {damaged[0]})")
+        add("damaged", "error", f"{len(damaged)} damaged or unreadable (first {damaged[0]})", damaged)
     if other:
-        fail.append(f"{len(other)} frames not {want[0]}x{want[1]} (first {other[0]})")
+        add("size", "error", f"{len(other)} frames not {want[0]}x{want[1]} (first {other[0]})", other, size=want)
     if report["fireflies"]["over_limit"]:
-        fail.append(f"{len(report['fireflies']['over_limit'])} frames over {max_hot} fireflies (worst {report['fireflies']['at']}: {report['fireflies']['max']})")
-    warn = []
+        hot_report = report["fireflies"]
+        add("fireflies", "error", f"{len(hot_report['over_limit'])} frames over {max_hot} fireflies (worst {hot_report['at']}: {hot_report['max']})",
+            hot_report["over_limit"], limit=max_hot, worst=hot_report["at"], max=hot_report["max"])
     if report["black"]:
-        warn.append(f"{len(report['black'])} black frames (first {report['black'][0]})")
+        add("black", "warning", f"{len(report['black'])} black frames (first {report['black'][0]})", report["black"])
     if want and report["clipped"]["max"] > 0.01 * want[0] * want[1]:
-        warn.append(f"clipped white over 1% of frame {report['clipped']['at']} ({report['clipped']['max']} px)")
+        clipped_report = report["clipped"]
+        add("clipped", "warning", f"clipped white over 1% of frame {clipped_report['at']} ({clipped_report['max']} px)",
+            [clipped_report["at"]], pixels=clipped_report["max"])
     if report["pops"]:
-        warn.append(f"{len(report['pops'])} pops (first {report['pops'][0]['frame']})")
+        add("pops", "warning", f"{len(report['pops'])} pops (first {report['pops'][0]['frame']})",
+            [pop["frame"] for pop in report["pops"]], pops=report["pops"])
     report.update(fail=fail, warn=warn)
     return report
 
 
 # ---------------------------------------------------------------- selftest
 def selftest():
+    import subprocess
     import tempfile
 
     import cv2
@@ -189,8 +234,25 @@ def selftest():
         open(os.path.join(tmp, "f_0003.png"), "wb").write(data[:len(data) // 2])
         os.remove(os.path.join(tmp, "f_0005.png"))
         put(6, cv2.resize(frames[6], (80, 45)))
-        r = check(tmp, cuts=[15], workers=2)
+        put(20, np.zeros_like(frames[20]))
+        findings = []
+        r = check(tmp, cuts=[15], workers=2, findings=findings)
         assert r["damaged"] == [3] and r["gaps"] == [5] and r["other_size"] == [6] and len(r["fail"]) == 4, r
+        assert {row["check"] for row in findings} == {"gap", "damaged", "size", "fireflies", "black", "clipped", "pops"}, findings
+        issues_path = Path(tmp) / "issues.json"
+        cmd = [sys.executable, os.path.abspath(__file__)]
+        result = subprocess.run(cmd + [tmp, "--issues", str(issues_path), "--cuts", "15", "--workers", "1"],
+                                capture_output=True, text=True, encoding="utf-8")
+        report = json.loads(issues_path.read_text(encoding="utf-8"))
+        assert result.returncode == 1 and json.loads(result.stdout)["fail"] == r["fail"], result
+        assert report["schema"] == "blueprint/issues@1" and report["source"] == "frameqc", report
+        assert json.loads(json.dumps(findings)) == report["issues"], report
+        empty = Path(tmp) / "empty"
+        empty.mkdir()
+        for folder in (empty, empty / "missing"):
+            result = subprocess.run(cmd + [str(folder)], capture_output=True, text=True, encoding="utf-8")
+            assert result.returncode == 2 and not result.stdout and result.stderr.startswith("error: "), result
+            assert "Traceback" not in result.stderr, result
         # a --step 3 preview has no gaps
         step = os.path.join(tmp, "step")
         os.makedirs(step)
@@ -210,6 +272,7 @@ def main():
     ap.add_argument("--max-hot", type=int, default=50, help="fireflies allowed in one frame (default 50)")
     ap.add_argument("--flicker", action="store_true", help="also measure the motion-compensated residual (slower)")
     ap.add_argument("--text", action="store_true", help="a short summary instead of the JSON report")
+    ap.add_argument("--issues", help="absolute path to write a Blueprint findings file")
     ap.add_argument("--workers", type=int, default=max(1, min(6, (os.cpu_count() or 2) - 2)))
     ap.add_argument("--selftest", action="store_true")
     a = ap.parse_args()
@@ -219,7 +282,14 @@ def main():
         ap.error("give the frames folder")
     size = tuple(int(v) for v in a.size.lower().split("x")) if a.size else None
     cuts = [int(c) for c in a.cuts.split(",") if c.strip()]
-    r = check(a.frames, a.pattern, size, cuts, a.max_hot, a.flicker, a.workers)
+    if not os.path.isdir(a.frames):
+        print(f"error: frames folder does not exist: {a.frames}", file=sys.stderr)
+        sys.exit(2)
+    findings = [] if a.issues else None
+    r = check(a.frames, a.pattern, size, cuts, a.max_hot, a.flicker, a.workers, findings)
+    if not r["frames"]:
+        print(f"error: {a.frames}: {r['fail'][0]}", file=sys.stderr)
+        sys.exit(2)
     if a.text:
         print(f"{r['folder']}: {r['frames']} frames, step {r.get('step')}, size {r.get('size')}")
         if "fireflies" in r:
@@ -233,6 +303,8 @@ def main():
             print("  warn", line)
     else:
         print(json.dumps(r, indent=1, ensure_ascii=False))
+    if a.issues:
+        write_issues(a.issues, "frameqc", findings)
     sys.exit(1 if r["fail"] else 0)
 
 

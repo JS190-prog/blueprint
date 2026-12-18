@@ -7,6 +7,10 @@ and the camera, and renders frames. It also writes timeline.json (landings, dive
 Run:
   blender -b --factory-startup -P houses/apartment/film.py -- --res 1920x1080 --samples 96 [--step 2] [--from 0 --to 27]
       [--out blueprint-out/apartment/film] [--blend] [--no-render]
+
+--camera-json <abs path> writes the camera findings as warnings.
+--strict-camera makes them errors and exits 1 before rendering if there are any.
+Run Blender with --python-exit-code 1 to propagate Python failures.
 """
 import json
 import math
@@ -368,7 +372,8 @@ def check_camera():
         lamp = min((pos.xy - p).length for p in lamps)
         min_clear, min_lamp = min(min_clear, clear), min(min_lamp, lamp)
         if clear < 0.45 or lamp < 0.9:
-            offences.append(f"{T(f):.2f}s clearance {clear:.3f}m, pendant {lamp:.3f}m")
+            offences.append((f, "clearance", f"{T(f):.2f}s clearance {clear:.3f}m, pendant {lamp:.3f}m",
+                             dict(clearance_m=clear, pendant_m=lamp)))
 
     peak = [0, 0, 0]
     saved_frame = scene.frame_current
@@ -408,15 +413,26 @@ def check_camera():
         # The pendant hangs at eye height: walking past, it crosses the frame whole or leaves by a corner, and only
         # a lamp filling the view is a fault. Looking down to avoid it tilted every wall (tried, dropped).
         if near > 0.35 or pendant > 0.10 or (tv > 0.04 and (edge[2] or not tv_face_on)):
-            offences.append(f"{T(f):.2f}s near {near:.1%}, pendant {pendant:.1%}, TV {tv:.1%}")
+            offences.append((f, "framing", f"{T(f):.2f}s near {near:.1%}, pendant {pendant:.1%}, TV {tv:.1%}",
+                             dict(near=near, pendant=pendant, tv=tv, tv_at_edge=edge[2], tv_face_on=tv_face_on)))
     scene.frame_set(saved_frame)
     print(f"CAMERA CHECK: {len(offences)} offences; peak near {peak[0]:.1%}, pendant {peak[1]:.1%}, TV {peak[2]:.1%}; "
           f"minimum clearance {min_clear:.3f}m, pendant distance {min_lamp:.3f}m")
-    for offence in offences:
-        print(f"  {offence}")
+    for _, _, message, _ in offences:
+        print(f"  {message}")
+    return offences
 
 
-check_camera()
+camera_offences = check_camera()
+if "camera-json" in OPTS:
+    from frameqc import issue, write_issues
+
+    severity = "error" if OPTS.get("strict-camera") else "warning"
+    findings = [issue("camera", severity, message, (kind, frame), dict(frame=frame, kind=kind, **measurements))
+                for frame, kind, message, measurements in camera_offences]
+    write_issues(OPTS["camera-json"], "apartment.film", findings)
+if camera_offences and OPTS.get("strict-camera"):
+    sys.exit(1)
 
 # ---------------------------------------------------------------- timeline for the sound
 steps = []

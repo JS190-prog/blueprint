@@ -9,6 +9,8 @@ Run:
 Interior light: --exposure 0.6 --sun 12 --sky 0.6 (the defaults). --cpu renders on half the cores instead of the GPU, for a
 small comparison still (960x540, 128 samples: about 2 minutes) while another render has the card.
 Stills land in blueprint-out/apartment/render_<shot>.png; --blend also saves the scene there.
+--check builds without rendering and exits 1 for any detail or photo findings. Use Blender's --python-exit-code 1.
+--check-json <abs path> also runs the checks and writes their findings.
 """
 import json
 import math
@@ -234,7 +236,8 @@ SAMPLES = int(OPTS.get("samples", 256))
 RES = tuple(map(int, str(OPTS.get("res", "1920x1080")).split("x")))
 PLAIN = bool(OPTS.get("plain"))  # leaves out photo.py: the flat without its staging, as it was before it
 FILM = bool(OPTS.get("film"))  # film.py: walls in blocks, floor in tiles, the plan sheet as ground, no stills
-if OPTS.get("check"):
+CHECK = OPTS.get("check") or "check-json" in OPTS
+if CHECK:
     print(f"CHECK walls: steps/gaps/strips {WALL_NOISE_BEFORE} -> {WALL_NOISE_AFTER}")
 
 H = PLAN["height"]
@@ -1614,6 +1617,21 @@ def dollhouse():
 
 INSIDE = dict(exposure=0.6, sun=12.0, sky=0.6, az=238.0, el=19.0)  # the light of every inside shot and of the film's walk; photo.py sets its own
 INSIDE_OPTS = dict(exposure="exposure", sun="sun", sky="sky", az="sun_az", el="sun_el")
+if "sun_at" in OPTS:
+    # The site's own sun: --sun_at "lat,lon,2026-12-21T14:00+09:00" with --north, the degrees clockwise from the plan's +y to
+    # true north (from the site plan's north arrow). It sets the inside shots' azimuth and elevation (tools/sun.py); an
+    # explicit --sun_az or --sun_el still wins. A presale film puts `sun.py at ... --basis` in its facts for the claim.
+    import datetime as _dt
+    import sun as sunpos  # noqa: E402
+    if "north" not in OPTS:
+        sys.exit("--sun_at needs --north: the angle from the plan's +y to true north, clockwise, read off the site plan")
+    _lat, _lon, _when = str(OPTS["sun_at"]).split(",", 2)
+    _az, _el = sunpos.scene_angles(float(_lat), float(_lon), _dt.datetime.fromisoformat(_when), float(OPTS["north"]))
+    if _el <= 0:
+        sys.exit(f"--sun_at: the sun is {_el:.1f} deg below the horizon then")
+    OPTS.setdefault("sun_az", _az)
+    OPTS.setdefault("sun_el", _el)
+    print(f"SUN {OPTS['sun_at']} north {OPTS['north']}: --sun_az {float(OPTS['sun_az']):.1f} --sun_el {float(OPTS['sun_el']):.1f}")
 
 
 def inside(key):
@@ -1654,20 +1672,30 @@ sys.path.insert(0, HERE)
 import fixtures  # noqa: E402  door casings and handles, switches, sockets, ceiling cassettes, detectors
 import hardware  # noqa: E402  oven, extractor, fridge doors, wardrobe handles, kettle
 import outside  # noqa: E402  the town seen through the windows: collection OUTSIDE
+checks = {}
 for mod in (outside, fixtures, hardware):
     mod.add(globals())
-    if OPTS.get("check"):
-        print(f"CHECK {mod.__name__}: {mod.check(globals())}")
+    if CHECK:
+        checks[mod.__name__] = mod.check(globals())
+        print(f"CHECK {mod.__name__}: {checks[mod.__name__]}")
 if not PLAIN:  # the flat staged and lit for a photograph
     import photo  # noqa: E402
 
     photo.add(globals())
     SHOT.update(photo.shots(globals()))
-    if OPTS.get("check"):
-        print(f"CHECK photo: {photo.check(globals())}")
+    if CHECK:
+        checks["photo"] = photo.check(globals())
+        print(f"CHECK photo: {checks['photo']}")
+if "check-json" in OPTS:
+    from frameqc import listed_issues, write_issues
+
+    findings = [finding for name, messages in checks.items() for finding in listed_issues(name, messages)]
+    write_issues(OPTS["check-json"], "apartment.build", findings)
+if any(checks.values()):
+    sys.exit(1)
 if OPTS.get("blend"):
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "apartment.blend"))
-for s in ([] if FILM else SHOTS):
+for s in ([] if FILM or CHECK else SHOTS):
     cam = SHOT[s]()
     scene.camera = cam
     for o in scene.objects:  # outside_* look out through the window: the curtains are drawn back for them
