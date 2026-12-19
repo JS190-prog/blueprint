@@ -108,6 +108,8 @@ python tools/frameqc.py blueprint-out/courtyard/film --text
 python tools/finish.py blueprint-out/courtyard/film blueprint-out/courtyard/finished
 python houses/courtyard/hud.py --frames blueprint-out/courtyard/finished --out blueprint-out/courtyard/silent.mp4
 python tools/music.py --film blueprint-out/courtyard/silent.mp4 --score houses/courtyard/score.py --plan houses/courtyard/music_plan.json --out blueprint-out/courtyard/final.mp4
+python tools/deliver_check.py --fps 30 --seconds 24 blueprint-out/courtyard/final.mp4
+python houses/courtyard/gifs.py   # the README's GIFs from silent.mp4
 ```
 
 `film.py` resumes (`longrender.resume_frames`): frames already on disk at the render's size are skipped and a frame a
@@ -195,26 +197,24 @@ Look at a few finished frames next to the raw ones before using them.
    that makes it real (a wave of materials from the focal point, the lights coming on), a slow hold, and a move
    inside. End on the reference room's own framing.
 7. **Fit the card.** Motion blur on thousands of animated parts runs an 8 GB card out of memory. Bake bevel modifiers
-   into the meshes before keying (Cycles treats a modified mesh as deforming), and use decimated copies of heavy
-   scanned plants (`make_tree_lod.py`: Poly Haven conifers are 2-7 million polygons each (as of 2026-11-24)).
-   On a laptop, a balanced cooling profile can cut the GPU's power limit and keep it cut once the card reaches its
-   target temperature (an RTX 5050 laptop went from 40 W to 21 W for the rest of the render, frames took three times
-   as long, and a performance profile never cut it). If `~/.blueprint/render.json` exists, run its `before` command
-   ahead of any render longer than a few minutes and its `after` command when the render ends, also when it fails or
-   is stopped. Watch the first minutes with `nvidia-smi --query-gpu=power.draw,enforced.power.limit,temperature.gpu
-   --format=csv -l 10`.
-   Run `after` only when nothing else is waiting for the card: a runner that rendered one clip switched the profile
-   back while the next clip's render was running (2026-12-08). In a batch, `before` once at the start and `after` once
-   after the last stage and the assembly. If the machine switches the profile by itself (a scheduled task), read its
-   log before a long render: the switcher on this laptop had failed every minute for six days on a state file two of
-   its runs wrote at once, so a render sat at 21 W, 35 s a frame against 14 s, before anyone looked.
-   One render at a time. Start a long render only when `nvidia-smi --query-gpu=utilization.gpu,memory.used
-   --format=csv` shows an idle card, and start nothing else on the GPU (a preview of the same film, a second
-   Blender, a TTS model) until it ends. A render another session started beside a 40 s film took its frames from
-   7 s to 35 s and then blue-screened the laptop. Renders resume, so waiting costs less than sharing.
-   While the card is busy, a comparison still does not have to wait: the apartment's `build.py --cpu` renders on half
-   the cores (960x540 at 128 samples in about 2 minutes). Stills for comparing two versions only; films and final
-   stills stay on the GPU.
+   into the meshes before keying (Cycles treats a modified mesh as deforming), and use decimated copies of heavy scanned
+   plants (`make_tree_lod.py`: Poly Haven conifers are 2-7 million polygons each (as of 2026-11-24)). On a laptop, a
+   balanced cooling profile can cut the GPU's power limit and keep it cut once the card reaches its target temperature
+   (an RTX 5050 laptop went from 40 W to 21 W for the rest of the render, frames took three times as long, and a
+   performance profile never cut it). If `~/.blueprint/render.json` exists, run its `before` command ahead of any render
+   longer than a few minutes and its `after` command when the render ends, also when it fails or is stopped. Watch the
+   first minutes with `nvidia-smi --query-gpu=power.draw,enforced.power.limit,temperature.gpu --format=csv -l 10`. Run
+   `after` only when nothing else is waiting for the card: a runner that rendered one clip switched the profile back
+   while the next clip's render was running (2026-12-08). In a batch, `before` once at the start and `after` once after
+   the last stage and the assembly. If the machine switches the profile by itself (a scheduled task), read its log
+   before a long render: the switcher on this laptop had failed every minute for six days on a state file two of its
+   runs wrote at once, so a render sat at 21 W, 35 s a frame against 14 s, before anyone looked. One render at a time.
+   Start a long render only when `nvidia-smi --query-gpu=utilization.gpu,memory.used --format=csv` shows an idle card,
+   and start nothing else on the GPU (a preview of the same film, a second Blender, a TTS model) until it ends. A render
+   another session started beside a 40 s film took its frames from 7 s to 35 s and then blue-screened the laptop.
+   Renders resume, so waiting costs less than sharing. While the card is busy, a comparison still does not have to wait:
+   the apartment's `build.py --cpu` renders on half the cores (960x540 at 128 samples in about 2 minutes). Stills for
+   comparing two versions only; films and final stills stay on the GPU.
 8. **Score it on the film's clock.** `film.py` writes `timeline.json` with every landing, the wave, the lights and the
    dive; `score.py` puts a sound on each in its own material (stone, hollow wood, paper, metal). Find the music
    track's swell and pass `--offset` so it lands on the reveal.
