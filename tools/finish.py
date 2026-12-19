@@ -18,7 +18,8 @@ Not done here, on purpose: a colour grade and bloom. Blueprint frames are displa
 so exposure and contrast belong in the scene (view transform, exposure) where the light still has its range.
 
 Reads PNG frames of one size (8- or 16-bit, RGB or RGBA; alpha is kept as it is) and writes the same names, depth and size
-into OUT. Resumable: a frame already in OUT as a whole PNG is skipped, every frame is written into OUT/.partial and moved,
+into OUT. Resumable: a frame already in OUT as a whole PNG newer than its source and the two it blends is skipped (frames
+rendered again are finished again, 2026-12-19), every frame is written into OUT/.partial and moved,
 and OUT/finish.json keeps the settings: a run with other settings into the same OUT is refused (exit 2). Run it after the
 render and before hud.py / captions, and give the finished folder to the next step. Needs numpy and opencv-python. Prints
 one JSON line with the counts.
@@ -193,11 +194,12 @@ def finish(frames, out, pattern="f_%04d.png", cuts=(), workers=6, **settings):
     tasks, kept = [], 0
     for i, (number, path) in enumerate(files):
         target = os.path.join(out, os.path.basename(path))
-        if png_size(target) is not None:
-            kept += 1
-            continue
         prev_path = files[i - 1][1] if i > 0 and number not in cut else None
         next_path = files[i + 1][1] if i + 1 < len(files) and files[i + 1][0] not in cut else None
+        # kept only if newer than its frame and the neighbours it blends: frames rendered again are finished again
+        if png_size(target) is not None and os.path.getmtime(target) >= max(os.path.getmtime(p) for p in (prev_path, path, next_path) if p):
+            kept += 1
+            continue
         tasks.append((prev_path, path, next_path, target, number, opt))
     start = time.monotonic()
     with ProcessPoolExecutor(max(1, workers)) as pool:
@@ -272,6 +274,13 @@ def selftest():
         data = open(target, "rb").read()
         open(target, "wb").write(data[:len(data) // 2])
         assert finish(src, out, workers=1, grain=0) == 0 and png_size(target) is not None
+        # 6. a frame rendered again is finished again with both its neighbours; the rest are kept
+        stamp = {n: os.path.getmtime(os.path.join(out, f"f_{n:04d}.png")) for n in range(1, 10)}
+        later = max(stamp.values()) + 10
+        os.utime(os.path.join(src, "f_0007.png"), (later, later))
+        assert finish(src, out, workers=1, grain=0) == 0
+        again = {n for n in range(1, 10) if os.path.getmtime(os.path.join(out, f"f_{n:04d}.png")) != stamp[n]}
+        assert again == {6, 7, 8}, again
     print(f"finish selftest ok: boil error {err_raw:.4f} -> {err_fin:.4f}")
 
 

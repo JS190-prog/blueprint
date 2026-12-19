@@ -241,6 +241,23 @@ def output_src(m):
     return out, out.inputs["Surface"].links[0].from_socket
 
 
+RIDGE_FADE = 0.5  # s
+
+
+def ridge_fade(m, mix):
+    """A ridge is a ring at one distance from the maple, so the wave front uncovered all of it between two frames (frameqc
+    flagged the jump at 496). It fades in over RIDGE_FADE seconds round the time the front reaches its crest instead."""
+    users = [o for o in bpy.data.objects if o.type == "MESH" and m.name in o.data.materials]
+    tops = sorted((o.matrix_world @ v.co - MAPLE).length for o in users for v in o.data.vertices if v.co.z > -259.0)
+    t = reach(tops[len(tops) // 2])
+    v = m.node_tree.nodes.new("ShaderNodeValue")
+    for value, tt in ((0.0, t - RIDGE_FADE / 2), (1.0, t + RIDGE_FADE / 2)):
+        v.outputs[0].default_value = value
+        v.outputs[0].keyframe_insert("default_value", frame=F(tt))
+    m.node_tree.links.new(v.outputs[0], mix.inputs[0])
+    print(f"{m.name}: {tops[len(tops) // 2]:.0f} m, fades in {t - RIDGE_FADE / 2:.2f}-{t + RIDGE_FADE / 2:.2f} s")
+
+
 def wrap(m):
     """clay (or nothing) outside the wave, the real material inside; the sketch and the desk the other way round."""
     if not m or not m.use_nodes or m.get("wrapped"):
@@ -262,6 +279,8 @@ def wrap(m):
     elif m.name in SITE_MATS:
         L.new(tr.outputs[0], mix.inputs[1])
         L.new(src, mix.inputs[2])
+        if m.name.startswith("ridge_"):
+            ridge_fade(m, mix)
     else:
         clay = N.new("ShaderNodeBsdfPrincipled")
         K.inp(clay, "Roughness", 0.55)
