@@ -38,7 +38,9 @@ asset, the Blender ones run with `blender -b --factory-startup --python-exit-cod
   `retries` times, every stage still to do built once without rendering before the first frame); `--plan`, `--smoke`,
   `--preflight`, `--stop`, `--status`.
 - `frameqc.py`: per-frame checks of a frames folder (gaps, damaged PNGs, sizes, fireflies; warnings for black frames,
-  clipped white, flashes and jumps; `--flicker` measures boil).
+  clipped white, flashes and jumps; `--flicker` measures boil). Since 2026-12-19 a hot pixel with something as bright
+  within 30 px that is not itself hot is detail, not a firefly: sky through leaves failed 165 courtyard frames before
+  and none after. The firefly counts in notes older than that used the old rule.
 - `lookkit.py`: `clamp`, `focus`, `autofocus` and `haze` for a scene script (`--clamp`, `--fstop`, `--haze <visibility m>`):
   the haze is one camera-only slab of air that fades things to the horizon colour, so lighting and render noise stay as
   they were. `wear(material, ...)` takes the showroom finish off a Principled material; `weather`, `wet` and `rain` put it

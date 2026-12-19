@@ -6,7 +6,8 @@ black frames, sudden jumps that are not cuts, and (with --flicker) how much the 
     python tools/frameqc.py --selftest
 
 After keep-warm's qc.py and flicker.py. Per frame, at full size:
-- fireflies: isolated hot pixels, brighter than the 5x5 median around them by more than 0.45 (of 1);
+- fireflies: pixels brighter than the 5x5 median by more than 0.45 (of 1) and by at least 21 grey levels than any pixel
+  within 30 px that is not itself such a pixel (sky through leaves has a larger opening of sky near it);
 - clipped: pixels at pure white in every channel;
 - mean brightness (a frame under 0.01 is black).
 Over the sequence, on a 240-pixel-wide grey copy:
@@ -42,6 +43,7 @@ from finish import frame_files, gray8, read, warp  # noqa: E402
 from longrender import png_size  # noqa: E402
 
 HOT, SMALL_W = 0.45, 240
+RING_SIZE, RING_MARGIN = 61, 21  # px across, grey levels (of 255)
 
 
 def issue(check, severity, message, ids, data):
@@ -74,6 +76,24 @@ def listed_issues(check, messages):
     return findings
 
 
+def firefly_mask(g, g8):
+    """Hot pixels that are also brighter than everything near them that is not itself a hot pixel.
+
+    Sky seen through leaves is hot against its 5x5 median, but a larger opening of the same sky lies close by; a
+    firefly, or a burst of them, has nothing as bright around it once the hot pixels are taken out (2026-12-19: the
+    courtyard film's 165 failing frames came down to none, and 59-60 of 60 specks were still found, also when crowded)."""
+    import cv2
+    import numpy as np
+
+    median = cv2.medianBlur(g8, 5)
+    hot = g - median.astype(np.float32) / 255 > HOT
+    if hot.any():
+        clean = np.where(hot, median, g8)  # the hot pixels out, so specks in a burst do not hide one another
+        peak = cv2.dilate(clean, np.ones((RING_SIZE, RING_SIZE), dtype=np.uint8))
+        hot &= cv2.subtract(g8, peak) >= RING_MARGIN
+    return hot
+
+
 def stats(path):
     """One frame -> (size or None, mean, hot pixels, clipped pixels, small grey copy)"""
     import cv2
@@ -86,7 +106,7 @@ def stats(path):
     rgb = read(path)[0]
     g = rgb.mean(-1)
     g8 = np.clip(g * 255, 0, 255).astype(np.uint8)
-    hot = int(((g - cv2.medianBlur(g8, 5).astype(np.float32) / 255) > HOT).sum())
+    hot = int(firefly_mask(g, g8).sum())
     clipped = int((rgb >= 254.5 / 255).all(-1).sum())
     h = max(1, round(SMALL_W * rgb.shape[0] / rgb.shape[1]))
     small = cv2.resize(g, (SMALL_W, h), interpolation=cv2.INTER_AREA)
@@ -214,7 +234,7 @@ def selftest():
             cv2.imwrite(os.path.join(tmp, f"f_{n:04d}.png"), (np.clip(img, 0, 1)[..., ::-1] * 255 + 0.5).astype(np.uint8))
 
         frames = {n: base[:, 3 * n:3 * n + 160].copy() for n in range(1, 21)}
-        for k in range(60):  # 60 fireflies on frame 8
+        for k in range(60):  # 60 fireflies on frame 8, some close together: a burst must not hide itself
             frames[8][rng.integers(2, 88), rng.integers(2, 158)] = 1.0
         frames[12] = frames[12] * 0.25  # a light switches off for one frame: a flash
         for n in range(18, 21):
@@ -260,6 +280,13 @@ def selftest():
             cv2.imwrite(os.path.join(step, f"f_{n:04d}.png"), (frames[n] * 255).astype(np.uint8))
         r = check(step, workers=1)
         assert r["step"] == 3 and not r["gaps"] and not r["fail"], r
+        # Sky through a dark canopy: an opening along the top, and 30 single-pixel gaps of the same sky under it.
+        leaves = base[:, :160] * 0.4
+        leaves[:10] = (0.68, 0.76, 0.86)
+        leaves[16:40:5, 7:150:26] = (0.68, 0.76, 0.86)
+        put(21, leaves)
+        found = stats(os.path.join(tmp, "f_0021.png"))[2]
+        assert found == 0, found
     print("frameqc selftest ok")
 
 
