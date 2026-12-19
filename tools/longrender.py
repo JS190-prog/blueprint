@@ -33,7 +33,8 @@ job.json (paths are relative to the job file; {out}, {work} and {tools} are repl
                     "--python-expr", "import sys; sys.path.insert(0, r'{tools}')", "-P", "scene.py", "--", "--final"],
         "dry": ["blender", "-b", "--factory-startup", "--python-exit-code", "1", "-P", "scene.py", "--", "--dry"],
         "env": {}}],
-     "finish": [{"name": "assemble", "command": ["python", "assemble.py"], "skip_if_exists": "{out}/final.mp4"}],
+     "finish": [{"name": "assemble", "command": ["python", "assemble.py"],
+                 "skip_if_exists": "{out}/final.mp4"}],                  # skipped while newer than every stage's clip (or frames)
      "final": {"path": "{out}/final.mp4", "frames": 4749}}          # must decode with this many frames at the job's size and fps
 
 The optional final `deliver` list gives arguments to `deliver_check.py`, for example
@@ -486,11 +487,14 @@ class Render:
 
     def finish(self):
         job = self.job
+        # a stage's clip, or its frames when it has none: a finish output older than any of them is made again
+        newest = max(os.path.getmtime(p) for s in job.stages
+                     for p in ([s["clip"]] if s["clip"] else [os.path.join(s["frames"], s["pattern"] % i) for i in range(1, s["count"] + 1)]))
         for step in job.spec.get("finish", []):
             self.check_stop()
             skip = step.get("skip_if_exists")
-            if skip and os.path.exists(job.resolve(skip)):
-                self.log(f"{step['name']}: skipped, {skip} exists")
+            if skip and os.path.exists(job.resolve(skip)) and os.path.getmtime(job.resolve(skip)) >= newest:
+                self.log(f"{step['name']}: skipped, {skip} is newer than every stage")
                 continue
             self.update(stage=step["name"], phase="running")
             self.checked([job.token(str(a)) for a in step["command"]])
@@ -733,8 +737,8 @@ def selftest():
             and st["stages"]["b"]["frames_done"] == 5 and st["checks"]["frames"] == 6 and "deliver" not in st["checks"], st
         log = open(os.path.join(tmp, "work", "render.log"), encoding="utf-8").read()
         assert "a: frame 6 saved" in log and "reused" not in log.replace("valid frames reused", "")
-        # a second run renders nothing; a lost and a damaged frame are the only ones rendered again
-        os.remove(os.path.join(tmp, "out", "final.mp4"))
+        # a second run renders nothing; a lost and a damaged frame are the only ones rendered again, and the final made
+        # before them is made again
         os.remove(os.path.join(tmp, "out", "b", "frames", "f_0003.png"))
         damaged = os.path.join(tmp, "out", "b", "frames", "f_0004.png")
         open(damaged, "wb").write(good[:40])
@@ -742,6 +746,7 @@ def selftest():
         log2 = open(os.path.join(tmp, "work", "render.log"), encoding="utf-8").read()[len(log):]
         assert "a: reused valid clip (6 frames)" in log2 and "b: 3 valid frames reused, 2 to render" in log2, log2
         assert "b: frame 3 saved" in log2 and "b: frame 4 saved" in log2 and "b: frame 1 saved" not in log2 and "a: frame" not in log2, log2
+        assert "copy: skipped" not in log2, log2
         # The same video passes with silent delivery allowed and fails when audio is required.
         data = read_json(job_path)
         args = ["--preset", "preview", "--seconds", "0.25"]
@@ -751,6 +756,8 @@ def selftest():
         r = cli()
         st = read_json(os.path.join(tmp, "work", "status.json"))
         assert r.returncode == 0 and st["state"] == "done" and st["last_error"] is None and st["checks"]["deliver"] == "pass", st
+        log3 = open(os.path.join(tmp, "work", "render.log"), encoding="utf-8").read()[len(log) + len(log2):]
+        assert "copy: skipped, {out}/final.mp4 is newer than every stage" in log3, log3  # nothing rendered again since
         data["final"]["deliver"] = args
         write_json(job_path, data)
         r = cli()
