@@ -242,6 +242,7 @@ def output_src(m):
 
 
 RIDGE_FADE = 0.5  # s
+FADES = {}  # ridge material: (the fade-in's middle s, its mix shader)
 
 
 def ridge_fade(m, mix):
@@ -255,6 +256,7 @@ def ridge_fade(m, mix):
         v.outputs[0].default_value = value
         v.outputs[0].keyframe_insert("default_value", frame=F(tt))
     m.node_tree.links.new(v.outputs[0], mix.inputs[0])
+    FADES[m.name] = t, mix
     print(f"{m.name}: {tops[len(tops) // 2]:.0f} m, fades in {t - RIDGE_FADE / 2:.2f}-{t + RIDGE_FADE / 2:.2f} s")
 
 
@@ -323,6 +325,12 @@ def wrap(m):
 
 for m in list(bpy.data.materials):
     wrap(m)
+# every ridge fades in (one that was not would pop in between two frames again), the near ones first, after the wave
+# starts and before the end
+assert sorted(FADES) == [f"ridge_{i}" for i in range(4)], FADES
+ridges = [FADES[f"ridge_{i}"][0] for i in range(4)]
+assert ridges == sorted(ridges) and T_WAVE < ridges[0] - RIDGE_FADE / 2 and ridges[-1] + RIDGE_FADE / 2 < T_END, ridges
+assert all(mix.inputs[0].links[0].from_node.type == "VALUE" for _, mix in FADES.values()), FADES
 wave_keys()
 print("materials wrapped")
 
