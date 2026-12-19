@@ -65,7 +65,8 @@ first_20_average, eta_seconds and eta_local, last_error, the stop request's path
 at its measured seconds a frame, or at `seconds` before it has one.
 SLOW: when the average of the last 20 frames of a stage passes twice the average of its first 20 (kept across restarts), the
 log gets one `SLOW <stage>: <avg> vs <first> s/frame; cooling=<status>` line. On a laptop that is the cooling mode cutting
-the GPU's power limit: see "Fit the card" in SKILL.md. The job does not change the cooling mode itself.
+the GPU's power limit: see "Fit the card" in SKILL.md. The job does not change the cooling mode itself. With cooling already
+on high, the scene itself got heavier: a glow keyed into many materials puts every face in the light tree (render-rules.md).
 Only one run at a time (work/run.lock). Needs ffmpeg and ffprobe on PATH; Python 3.8+; nothing else.
 """
 import argparse
@@ -438,7 +439,8 @@ class Render:
                 item["first_20_average"] = baseline
                 self.log(f"{name}: first 20 averaged {baseline:.3f} s/frame")
             if slow:
-                self.log(f"SLOW {name}: {average:.3f} vs {baseline:.3f} s/frame; cooling={self.cooling()}")
+                self.log(f"SLOW {name}: {average:.3f} vs {baseline:.3f} s/frame; cooling={self.cooling()}"
+                         "; if cooling is high, count emitters (references/render-rules.md)")
             self.log(f"{name}: frame {frame} saved in {elapsed:.3f} s; {item['frames_done']}/{count}")
             self.update()
 

@@ -243,6 +243,15 @@ stack up. Around it:
 - **Read the caption rows before the encode.** The Short's assembler prints each line's rows; a row break inside a
   phrase ("작은 / 방이", "옆의 / 흙이", "칠한 / 뒤") was only seen after a 15-minute encode. Print the rows first
   (`shorts.py N --rows`), add the phrase to the never-break list, then encode.
+- **Captions inside the estimated safe zones from the first layout.** Upright: rows between 288 and 1440 px of 1920
+  (top 15%, bottom 25%); landscape: the band ends by 95% of the height. The Gwangju, Wangsuk and Yongin Shorts kept
+  `BOTTOM=1480`, so their last row ended at 76.5%, and the Gwangju film's band at 96.7% (`caption_check.py`,
+  2026-12-18). The zones are an estimate of YouTube's overlay, so a hit is a warning, but set new layouts inside them.
+- **Check the finished files**: `caption_check.py` (`--upright` for a Short) and `deliver_check.py` (`--preset shorts`)
+  on every cut. The Seocho film went out yuvj420p with its sound 0.09 s longer than the picture: its Remotion render
+  was already yuvj420p and the final mux copied it (`-c:v copy`), and `-shortest` did not trim the AAC to the copied
+  picture (254.122 s against 254.033 s). Run `deliver_check.py` on the raw render before the mux, encode the picture with
+  `-pix_fmt yuv420p` where it is not, and cut the sound to the picture's own length (`-t`) instead of `-shortest`.
 - **Before the upload**: music under the film, a thumbnail, chapters from the cut's subtitle times, the CC BY
   credits, the estimate notice once.
 - **Title and thumbnail give a reason to click, with facts only.** A title that only says what the film is ("2029년

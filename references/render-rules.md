@@ -2,6 +2,15 @@
 
 - **`scene.render.use_persistent_data = True`** on a film render: over twice as fast with the same frames (compared on
   three stretches of a construction film with animated parts: no pixel differed by more than 40 of 255).
+- **An animated emission makes every face of that material a light.** Cycles counts a material as an emitter when its
+  Emission Strength is linked, even while the link gives 0, and puts each of its triangles in the light tree. The
+  courtyard film keys a landing flash and a wave edge into every material: with the instanced forest that was 32.5
+  million emitters, 90-150 s a frame with the GPU idle while the light tree was built, and an out-of-memory stop at frame
+  463 (2026-12-18). Once a material's glow is over for good, set `material.cycles.emission_sampling = "NONE"` (lamps and
+  screens keep AUTO): 10,407 emitters, 119 s down to 26 s, the same picture within the seed-only noise (`tonecmp ab`).
+  Set it in `frame_change_pre` and call `material.update_tag()`, or a render already running keeps the old setting
+  (`houses/courtyard/film.py`, `glow_sampling`). A SLOW line from `longrender.py` with the cooling mode on high is the
+  sign to look for this; `--debug-cycles` prints the emitter count.
 - **A sky HDRI has its own sun.** Cap it (Vector Math MINIMUM with 2.0) and let the Sun lamp cast the only shadows, or
   shadows double and bright dots appear.
 - **Overlapping faces on one plane give black dots.** Offset them.
