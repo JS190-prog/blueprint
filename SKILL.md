@@ -98,8 +98,7 @@ timeline) and `music_plan.json` (an ElevenLabs composition plan (as of 2026-11-2
 **`houses/alley/`** is the photoreal exterior: an old Korean alley after rain with a lit corner shop, 1,900 parts, CC0 scans,
 puddles and rain, filmed by its own `move.json`; see [Photoreal, like a reference film](references/photoreal-film.md).
 
-Another template, **`houses/park/`**, builds a neighbourhood park from its landscape sheets (planting, facilities,
-paving), see [A park from landscape drawings](references/park.md).
+**`houses/park/`** builds a neighbourhood park from its landscape sheets: [A park from landscape drawings](references/park.md).
 
 ```
 blender -b --factory-startup -P houses/courtyard/build.py -- tatami engawa corner --samples 192 --res 1920x1080
@@ -114,9 +113,10 @@ python houses/courtyard/gifs.py   # the README's GIFs from silent.mp4
 
 `film.py` resumes (`longrender.resume_frames`): frames already on disk at the render's size are skipped and a frame a
 crash cut short is deleted and rendered again, so running the same line again picks up where it stopped; `--overwrite`
-renders everything again. A folder holding frames of another size is refused, so give a preview its own folder:
-`--stills 0,6,13` renders single moments for checks, and `--step 3 --res 480x270 --samples 6 --out
-blueprint-out/<house>/preview` is the preview of the whole film that the person reviews before 1080p (step 9).
+renders everything again. A fix that changes only part of the film: delete those frames and run the same line, and
+`finish.py` finishes them and their neighbours again. A folder holding frames of another size is refused, so give a
+preview its own folder: `--stills 0,6,13` renders single moments for checks, and `--step 3 --res 480x270 --samples 6
+--out blueprint-out/<house>/preview` is the preview of the whole film that the person reviews before 1080p (step 9).
 
 After the render, before captions: `frameqc.py` fails on missing or damaged frames and on fireflies and names black
 frames, blown-out white and frames that flash or jump (pass `--cuts` with the first frame of each new shot); `finish.py`
