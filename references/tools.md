@@ -35,7 +35,8 @@ asset, the Blender ones run with `blender -b --factory-startup --python-exit-cod
 - `stillness.py`: the share of still frame pairs in a caption-free band of a finished cut (under 0.12 mean luma difference).
 - `longrender.py`: the long render as a resumable job from a JSON file of stages (status file with phase and ETA, stop file,
   reuse of valid frames and clips, SLOW line, idle-GPU wait, a crashed renderer started again on what is missing up to
-  `retries` times, every stage still to do built once without rendering before the first frame); `--plan`, `--smoke`,
+  `retries` times, every stage still to do built once without rendering before the first frame, the final checked by
+  `deliver_check.py` when `final` has `"deliver": [...]`); `--plan`, `--smoke`,
   `--preflight`, `--stop`, `--status`.
 - `frameqc.py`: per-frame checks of a frames folder (gaps, damaged PNGs, sizes, fireflies; warnings for black frames,
   clipped white, flashes and jumps; `--flicker` measures boil). Since 2026-12-19 a hot pixel with something as bright

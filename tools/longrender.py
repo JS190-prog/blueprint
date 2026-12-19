@@ -36,6 +36,10 @@ job.json (paths are relative to the job file; {out}, {work} and {tools} are repl
      "finish": [{"name": "assemble", "command": ["python", "assemble.py"], "skip_if_exists": "{out}/final.mp4"}],
      "final": {"path": "{out}/final.mp4", "frames": 4749}}          # must decode with this many frames at the job's size and fps
 
+The optional final `deliver` list gives arguments to `deliver_check.py`, for example
+`"deliver": ["--preset", "web", "--seconds", "24"]`. It checks the final path after the decode check.
+A failed delivery check stops the job, with details in render.log.
+
 The scene script renders through `render_frames` of this module, from inside Blender (put the folder of this file on
 Blender's path as above, `import longrender`):
 
@@ -497,7 +501,18 @@ class Render:
             size = tuple(final.get("size", job.size))
             if not valid_video(path, final["frames"], size, final.get("fps", job.fps), decode=True):
                 raise RuntimeError(f"{path} is not a valid {final['frames']}-frame {size[0]}x{size[1]} video")
-            self.update(checks={"final": path, "frames": final["frames"]})
+            checks = {"final": path, "frames": final["frames"]}
+            if "deliver" in final:
+                args = final["deliver"]
+                if not isinstance(args, list) or not all(isinstance(arg, str) for arg in args):
+                    raise RuntimeError(f"deliver_check.py expects final.deliver to be a list of argument strings; see {self.logfile}")
+                code = self.run([sys.executable, os.path.join(HERE, "deliver_check.py"),
+                                 *[job.token(arg) for arg in args], "--", path])
+                checks["deliver"] = f"failed (exit {code})" if code else "pass"
+                if code:
+                    self.update(checks=checks)
+                    raise RuntimeError(f"deliver_check.py exited {code}; see {self.logfile}")
+            self.update(checks=checks)
 
 
 def bind_inputs(job):
@@ -564,6 +579,8 @@ def run_job(job, preflight_only=False):
             if not job.smoke:
                 render.preflight()
             if preflight_only:
+                if "deliver" in (job.spec.get("final") or {}):
+                    render.log("deliver_check.py is scheduled after final video verification")
                 render.update(state="done", stage="preflight", phase="complete")
                 render.log("PREFLIGHT OK")
                 return 0
@@ -713,7 +730,7 @@ def selftest():
         assert r.returncode == 0, (r.stdout, r.stderr, open(os.path.join(tmp, "work", "render.log")).read()[-1500:])
         st = read_json(os.path.join(tmp, "work", "status.json"))
         assert st["state"] == "done" and st["phase"] == "complete" and st["eta_seconds"] is None and st["stages"]["a"]["frames_done"] == 6 \
-            and st["stages"]["b"]["frames_done"] == 5 and st["checks"]["frames"] == 6, st
+            and st["stages"]["b"]["frames_done"] == 5 and st["checks"]["frames"] == 6 and "deliver" not in st["checks"], st
         log = open(os.path.join(tmp, "work", "render.log"), encoding="utf-8").read()
         assert "a: frame 6 saved" in log and "reused" not in log.replace("valid frames reused", "")
         # a second run renders nothing; a lost and a damaged frame are the only ones rendered again
@@ -725,6 +742,30 @@ def selftest():
         log2 = open(os.path.join(tmp, "work", "render.log"), encoding="utf-8").read()[len(log):]
         assert "a: reused valid clip (6 frames)" in log2 and "b: 3 valid frames reused, 2 to render" in log2, log2
         assert "b: frame 3 saved" in log2 and "b: frame 4 saved" in log2 and "b: frame 1 saved" not in log2 and "a: frame" not in log2, log2
+        # The same video passes with silent delivery allowed and fails when audio is required.
+        data = read_json(job_path)
+        args = ["--preset", "preview", "--seconds", "0.25"]
+        data["final"]["deliver"] = args + ["--silent-ok"]
+        write_json(job_path, data)
+        assert "deliver_check.py" in cli("--plan").stdout
+        r = cli()
+        st = read_json(os.path.join(tmp, "work", "status.json"))
+        assert r.returncode == 0 and st["state"] == "done" and st["last_error"] is None and st["checks"]["deliver"] == "pass", st
+        data["final"]["deliver"] = args
+        write_json(job_path, data)
+        r = cli()
+        st = read_json(os.path.join(tmp, "work", "status.json"))
+        logfile = os.path.join(tmp, "work", "render.log")
+        assert r.returncode == 1 and st["state"] == "failed" and st["checks"]["deliver"] == "failed (exit 1)", st
+        assert st["last_error"] == f"deliver_check.py exited 1; see {logfile}", st
+        with open(logfile, encoding="utf-8") as output:
+            assert "No audio stream" in output.read()
+        data["final"]["deliver"] = ["--preset", "invalid"]
+        write_json(job_path, data)
+        r = cli()
+        st = read_json(os.path.join(tmp, "work", "status.json"))
+        assert r.returncode == 1 and st["state"] == "failed" and st["checks"]["deliver"] == "failed (exit 2)", st
+        assert st["last_error"] == f"deliver_check.py exited 2; see {logfile}", st
         # a changed input is refused
         open(os.path.join(tmp, "input.txt"), "w").write("changed")
         bad = cli()
@@ -806,6 +847,8 @@ def main():
             valid = sum(valid_png(os.path.join(s["frames"], s["pattern"] % i), job.size) for i in range(1, s["count"] + 1))
             print(f"{s['name']:14} {s['count']:5}  {valid:5} valid  {os.path.relpath(s['frames'], job.dir)}")
         print(f"Render frames {sum(s['count'] for s in job.stages):,}; {len(job.stages)} stages; {job.size[0]}x{job.size[1]} at {job.fps} fps")
+        if "deliver" in (job.spec.get("final") or {}):
+            print("deliver_check.py runs after final video verification")
         return 0
     if a.smoke:
         job.stages = [dict(job.stages[0], clip=None)]  # a smoke run never writes a clip, wherever the job says it goes
