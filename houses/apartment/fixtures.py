@@ -316,7 +316,7 @@ def add(G):
                     ITEMS.pop()
                     DROPPED.append(group + ": casing too close to adjacent fixture " + str(p))
                     continue
-                _box(G, i, "casing", q, n, width, z0, z1, 0, 0.012, M["door"])
+                _box(G, i, "casing", q, n, width, z0, z1, 0, 0.012, M.get("leaf", M["door"]))
         leaf = opening.get("leaf")
         if leaf:
             hx, hy = leaf["hinge"]

@@ -578,6 +578,11 @@ WEAR = {"wall": dict(smudge=0.05, wave=0.0004, mottle=0.025),
         "black": dict(smudge=0.1, smudge_size=0.2)}
 for k_, w_ in WEAR.items():
     lookkit.wear(M[k_], **w_)
+# furniture, kitchen units, wardrobes and inner doors: beige by default, one material each so a film can still change one
+if lookkit.beige_default(OPTS, PLAN):
+    M.update({k_: lookkit.beige(principled, "beige_" + k_) for k_ in ("oak", "sage", "case", "leaf")})
+else:
+    M["case"], M["leaf"] = M["white"], M["door"]
 
 
 # ---------------------------------------------------------------- geometry helpers (plan coordinates in, metres)
@@ -807,9 +812,9 @@ for o in map(snap, PLAN["openings"]):
         if lf:
             (hx, hy), (tx, ty) = lf["hinge"], lf["to"]
             if abs(tx - hx) > abs(ty - hy):
-                box("door_leaf", min(hx, tx), max(hx, tx), hy - 0.02, hy + 0.02, 0.01, head - 0.01, M["door"], bevel=0.004)
+                box("door_leaf", min(hx, tx), max(hx, tx), hy - 0.02, hy + 0.02, 0.01, head - 0.01, M["leaf"], bevel=0.004)
             else:
-                box("door_leaf", hx - 0.02, hx + 0.02, min(hy, ty), max(hy, ty), 0.01, head - 0.01, M["door"], bevel=0.004)
+                box("door_leaf", hx - 0.02, hx + 0.02, min(hy, ty), max(hy, ty), 0.01, head - 0.01, M["leaf"], bevel=0.004)
         continue
     sill = o.get("sill", 0.0)
     if sill > 0:
@@ -892,7 +897,7 @@ for k in range(1, int((kx1 - fx1) / 0.6) + 1):
     box("unit_seam", xx - 0.002, xx + 0.002, ky1 - 0.032, ky1 - 0.028, 0.12, 0.83, M["black"], bevel=0.0)
     box("unit_seam", xx - 0.002, xx + 0.002, ky0 + 0.348, ky0 + 0.352, 1.5, 2.3, M["black"], bevel=0.0)
 box("worktop", fx1, kx1, ky0, ky1, 0.86, 0.9, M["marble"], bevel=0.004)
-box("wall_units", fx1, kx1, ky0, ky0 + 0.35, 1.48, 2.3, M["white"], bevel=0.004)
+box("wall_units", fx1, kx1, ky0, ky0 + 0.35, 1.48, 2.3, M["case"], bevel=0.004)
 box("wall_units_shelf", fx1, kx1, ky0, ky0 + 0.36, 1.47, 1.49, M["oak"], bevel=0.002)
 sx = K["sink"]
 box("sink", sx - 0.25, sx + 0.25, ky0 + 0.12, ky0 + 0.52, 0.86, 0.905, M["steel"], bevel=0.01)
@@ -1010,7 +1015,7 @@ def nightstand(f, interior=False):
 
 
 def wardrobe(f):
-    box("wardrobe", f["x0"], f["x1"], f["y0"], f["y1"], 0.0, 2.4, M["white"], bevel=0.004)
+    box("wardrobe", f["x0"], f["x1"], f["y0"], f["y1"], 0.0, 2.4, M["case"], bevel=0.004)
     long_x = f["x1"] - f["x0"] >= f["y1"] - f["y0"]
     a0, a1 = (f["x0"], f["x1"]) if long_x else (f["y0"], f["y1"])
     n = max(1, round((a1 - a0) / 0.5))

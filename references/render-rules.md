@@ -26,6 +26,11 @@
 - **Painted tile joints double up** once a slab is cut into real tiles for the film: drop the painted joints there.
 - **The camera never faces a blank wall at close range.** Coming in through an opening it turns round to the view
   in the opening, then pulls back into the room.
+- **Furniture is beige unless something says otherwise** (the person's rule, 2026-12-23): kitchen, bathroom, shoe and
+  wardrobe units, wooden furniture, inner doors and their frames. The plan's own `theme`, a brochure, a reference or
+  the person's word goes first. `lookkit.beige(principled, name)` makes it (linear 0.56 0.475 0.38, roughness 0.42; one
+  material per part, so a film can still change one). The apartment builder does it by itself, and `--furniture wood`
+  renders an earlier film with its old finishes. Floors keep their wood; skirting and switches stay white.
 - **Films run a length that is not round** (18-25 s), and each house gets its own.
 - **Images in the repo:** only what the person owns or CC0. A brochure plan stays with the person who brought it.
 - **Each film picks its fonts, and only from open-licence fonts the project carries.** Choose them for the film the

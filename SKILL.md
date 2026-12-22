@@ -155,7 +155,7 @@ Look at a few finished frames next to the raw ones before using them.
    before going on. When the model has an IfcWorkSchedule, the film follows its task dates (a task that removes an
    element gives it a way out); without one the order is derived by storey and class and says so in its `source`.
 2. **Pin the look with 3-4 references.** Write image-model prompts for the views you will render (one high view, one
-   room, one detail) and let the person generate them. They decide the materials, the light and the furniture.
+   room, one detail) and let the person generate them. They decide the materials, the light and the furniture. Where nothing names a finish, furniture, cabinets and inner doors are beige, not wood ([render rules](references/render-rules.md)).
 3. **Build it the way a carpenter would.** Footings, sills, joists, posts, plates, tie beams, rafters, roof panels,
    cladding boards, floor boards, every tatami mat with its edging, every shoji with every kumiko strip, the glass,
    the furniture, the garden. Each one a separate object, tagged with its stage (`K.STAGE[0] = "frame"`): the film

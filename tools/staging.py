@@ -693,6 +693,10 @@ class Stage:
                         me.materials[i] = new
         self.M[key] = new
 
+    def case_key(self, first, second):
+        """The key of the cabinets' finish: beige by default, else what the plan's own set calls it."""
+        return "case" if "case" in self.M and lookkit.beige_default(self.G["OPTS"], self.plan) else first if first in self.M else second
+
     def finishes(self):
         k, G, M = self.k, self.G, self.M
         cloths = {"boucle": ("sofa", "jogging_melange", (0.62, 0.595, 0.55), 1.3), "upholstery": ("headboard", "poly_wool_herringbone", (0.30, 0.265, 0.225), 1.2),
@@ -723,6 +727,8 @@ class Stage:
         new["white"] = new["cream"] = lookkit.wear(G["principled"]("stage_white", (0.74, 0.725, 0.695), 0.42), smudge=0.1, wave=0.0002, wave_size=0.2)
         new["sage"] = lookkit.wear(t("stage_unit", "walnut_veneer", 1.5, value=0.95, sat=0.85, rough=(0.7, 0.08)), smudge=0.05)
         new["oak"] = lookkit.wear(t("stage_oak", "walnut_veneer", 1.5, value=1.05, sat=0.85, rough=(0.7, 0.08)), smudge=0.05)
+        if lookkit.beige_default(G["OPTS"], self.plan):
+            new.update({q: lookkit.beige(G["principled"], "stage_beige_" + q) for q in ("oak", "sage", "case")})
         new["stone"] = k.marble("table_stone", (0.70, 0.685, 0.655), (0.40, 0.375, 0.34), size=0.6)
         new["marble"] = new["worktop"] = k.marble("worktop", (0.66, 0.65, 0.625), (0.48, 0.46, 0.43), size=0.7, rough=0.22)
         for key, m in new.items():
@@ -1176,7 +1182,7 @@ class Stage:
             c = ((q[0] + q[1]) / 2, (q[2] + q[3]) / 2)
             D, Lg = (q[1] - q[0], q[3] - q[2]) if d[0] else (q[3] - q[2], q[1] - q[0])
             inside = not self.on["cove"] or "band" not in r or not over(q, r["band"], -0.05)
-            self.k.doors(c, d, D, -Lg / 2, Lg / 2, 0.0, (self.H if inside else self.low) - 0.004, self.M[f.get("mat") or ("white" if "white" in self.M else "cream")])
+            self.k.doors(c, d, D, -Lg / 2, Lg / 2, 0.0, (self.H if inside else self.low) - 0.004, self.M[f.get("mat") or self.case_key("white", "cream")])
             self.note("wardrobe", r.name)
 
     def bedroom(self, r):
@@ -1496,7 +1502,7 @@ class Stage:
                 self.stage("builtin")
                 self.drop({f["name"]}, q) if f.get("name") else self.drop({"wardrobe", "wardrobe_seam"}, q)
                 self.drop({f"wardrobe_{i}_handle_{j}" for i in range(40) for j in range(1, 12)}, q, 0.08)
-                self.shoes(self.L.fit(q, r.label), d, M["cream" if "cream" in M else "white"])
+                self.shoes(self.L.fit(q, r.label), d, M[self.case_key("cream", "white")])
                 self.note("shoe_cabinet", r.name)
         if self.on["styling"]:
             self.stage("decor")

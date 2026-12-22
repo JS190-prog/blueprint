@@ -242,6 +242,18 @@ def bloom(scene, opts):
     return g
 
 
+BEIGE = (0.56, 0.475, 0.38)  # linear; the default finish of furniture, built-in units and inner doors (2026-12-23)
+
+
+def beige_default(opts, plan=None):
+    """Furniture is beige unless the plan brings its own finishes (`theme`) or the command says `--furniture wood`."""
+    return opts.get("furniture", "beige") != "wood" and not (plan or {}).get("theme")
+
+
+def beige(principled, name):
+    return wear(principled(name, BEIGE, 0.42), smudge=0.1, wave=0.00015, wave_size=0.15)
+
+
 def wear(m, smudge=0.0, wave=0.0, mottle=0.0, smudge_size=0.5, wave_size=0.3, mottle_size=1.6):
     """Take the showroom finish off a Principled material. All three follow the surface in world space, so a wall
     built of blocks or a floor of tiles reads as one surface, and none changes the mean colour or roughness.
