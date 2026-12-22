@@ -55,6 +55,14 @@ asset, the Blender ones run with `blender -b --factory-startup --python-exit-cod
   (`--profile game` for planting by the hundred, `closeup` beside the camera, `--leaf`/`--habit` for the season);
   `setup` fetches the generator once into `~/.blueprint/treegen`. Its limits (drawn-looking bark up close, flat-card
   presets, the browser preview) are in the docstring.
+- `wind.py` (Blender): plants bend and flutter, curtains billow. `wind.sway(objects, mps, toward)` for planted meshes or
+  collection instances (trees, shrubs, grass, flower clumps), `wind.cloth(sheets, mps, out)` for hung sheets. 3-4 m/s suits a
+  presale garden; indoors 1.5-2 and only where a window can be open. Buildings, benches and clipped hedges are never passed
+  to it. Off unless asked for. It follows the scene's frame, so a loop that only moves the camera must call
+  `scene.frame_set()`, and it needs `scene.render.fps` set. On the Gwangju garden (262 plants, 33 bent models, 2026-12-22) a
+  960x540 frame went from 1.9 to 2.7 s, and the towers' windows stayed within 0.1 px over five seconds. An image-to-video model (Wan
+  2.2) on the same garden held the towers too, but only at 832x480, with the brightness drifting 11%; on a living room
+  it moved the camera and invented furniture. So wind is made here, not by a video model.
 - `finish.py`: temporal stabilise, optional vignette and frame-seeded grain into a new folder, resumable. Add it to a
   long render job as a `finish` step ahead of the assembly.
 - `thumbnail.py <spec.json>`: the upload thumbnail from two frames (the pulled-out home in a red ring, the room it leads

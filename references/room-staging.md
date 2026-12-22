@@ -23,6 +23,9 @@ missing) is a wall or an opening missing in the plan, not something to place by 
 These stills are metered; a film sets its own exposure. `"staging"` in `plan.json` can give the ceiling `rise`, the
 wall for the `stone` and cameras (`shots`) where the rule's choice is not wanted. `--selftest` checks the reading of a plan without GPU or assets.
 
+`--wind 2` lets the curtains billow into the room as at an open window (`tools/wind.py`; the apartment's stills and film take
+it too). Say it only of a window that opens; the outdoor trees of the apartment stay still.
+
 What the room cameras do, and what `--list` reports with each room (`frame: ...`):
 - **Each frame is measured before anything is rendered:** rays on a coarse grid of the frame show the share inside the room,
   bare wall within 0.8 m, the inside of something the near clip cut, a thing at the lens or just behind the cut, the largest

@@ -61,5 +61,8 @@ read together into one scene, not one stage per sheet.
    - **Output:** `film/f####.png` (frame 0 and `MOVE[0]..MOVE[1]`), plus `film/film.json` for the compositor.
    - **Speed:** only the camera moves (persistent data), so a 1080p frame takes about 5 s on an 8 GB laptop card,
      and a 10 s film at 60 fps about 40 minutes.
+   - **Wind:** `--wind 4,30` (m/s, and the direction it blows to in degrees from plan +x) moves the trees, in the film
+     and in `--paths`; staked trees bend above the tie. Hedges, shrub masses and stand-in trees stay still. Every frame
+     then moves geometry, so time two frames before a long render. See `wind.py` in [the tools](tools.md).
    - **Compositing:** the line drawing turning into the 3D is done in compositing, over the static first frame. For
      example, a wipe with the plan's lines lingering behind its edge, ending in an alpha fade to whatever comes next.

@@ -6,6 +6,8 @@
       (<out>/film/f####.png + film.json); the drawing-to-3D wipe over its first frame is left to compositing.
   ... --no-stakes : leave out the tree stakes (two posts, triangle stake in paving or leaning tripod, by KDS / LHCS 34 40 10)
   ... --top cx,cy,width_m,rot_deg : the top camera's frame, when the drawing is laid out differently (a vertical film)
+  ... --wind <m/s>[,<deg>] : the trees move (tools/wind.py): 4 is a light breeze; deg is where it blows to, counter-clockwise
+      from plan +x (default 0). Staked trees bend above the tie. Clipped hedges and shrub masses stay still. Off by default.
   ... --variants "ground=facilities+planting+trees;all=" : each still once per variant, with the named groups hidden
       (trees, planting, facilities, curbs, lawn, rubber) -> park_<shot>_<variant>.png. For a build shown layer by layer.
   ... --paths paths.json [--only name,name] : camera moves, {"name": {"dur": s, "keys": [{"t", "T", "D", "p", "h", "w"}]}}
@@ -539,7 +541,7 @@ def fallback_tree(t, h, crown):
         C_TREE.objects.link(o)
 
 
-n_model, n_stake = 0, {}
+n_model, n_stake, standing = 0, {}, {}  # standing: the share of a planted tree's height its stake holds still
 for t in SITE["trees"]:
     h = t["h"] or 3.5
     crown = max(t["crown"], 1.0)
@@ -563,10 +565,19 @@ for t in SITE["trees"]:
     e.rotation_euler = (0, 0, yaw)
     e.scale = (s, s, s)
     C_TREE.objects.link(e)
+    standing[e] = 0.5 if kind else 0.0  # stake() ties at half the tree's height
     n_model += 1
     if kind:
         base = e.location + R @ (Vector((foot.x, foot.y, mn.z)) * s)      # the trunk's foot in the park
         stake(kind, base.x, base.y, h, t.get("size"), rng.uniform(0, 2 * math.pi))
+
+FPS = int(OPTS.get("fps", 30))
+scene.render.fps = FPS
+if OPTS.get("wind"):
+    import wind  # noqa: E402
+
+    mps, _, toward = str(OPTS["wind"]).partition(",")
+    wind.sway(list(standing), float(mps), float(toward or 0), hold=standing.get)
 
 # ---------------------------------------------------------------- facilities
 fac_py = os.path.join(HERE, "facilities.py")
@@ -653,7 +664,6 @@ def smoother(u):
 
 # The film's one shot, in film seconds: the reel's plan frame held while the 3D wipes in over the lines (done in
 # compositing), then the camera comes down and round to the oblique view, ending still as the film fades to the cover.
-FPS = int(OPTS.get("fps", 30))
 MOVE = (2.9, 10.5)  # the wipe (intro film.py) runs 1.3-2.8 s, on the narration's "이렇게"
 FILM_A = dict(T=(17.25, 44.0, 0.0), D=3000.0, p=90.0, h=180.0, w=1920 / 18)  # = the top camera: 18 px/m, plan -x up
 FILM_B = dict(T=(16.0, 41.0, 0.0), D=75.0, p=34.0, h=128.8, w=90.0)          # from the south-east corner, over the play floor
@@ -692,6 +702,7 @@ def film(frames):
     # what the compositor needs: frame k is film time k / fps; before MOVE[0] the camera holds frame 0's pose
     json.dump({"fps": FPS, "move": MOVE, "frames": frames, "res": RES}, open(os.path.join(d, "film.json"), "w"))
     for fr in frames:
+        scene.frame_set(fr)  # the wind reads the time from it
         loc, R, lens, near = film_pose(fr / FPS)
         o.matrix_world = Matrix.Translation(loc) @ R.to_4x4()
         cd.lens, cd.clip_start = lens, near
@@ -752,6 +763,7 @@ def paths(spec, only):
             out = os.path.join(d, f"f{fr:04d}.png")
             if os.path.exists(out) and os.path.getsize(out) > 0:   # resume: a crashed render picks up where it stopped
                 continue
+            scene.frame_set(fr)
             loc, R, lens, near = pose(path_key(sh["keys"], fr / FPS))
             o.matrix_world = Matrix.Translation(loc) @ R.to_4x4()
             cd.lens, cd.clip_start = lens, near

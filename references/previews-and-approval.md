@@ -29,7 +29,7 @@ showing it: each material is its Principled colour, roughness and normal image (
 show as the finished material throughout (the courtyard's clay-to-real wave and flashes do not play), the sky is
 the kit's for the scene's sun, lamps light without bounce, glass is a tinted mirror. Those are approved on Cycles
 stills of the moments concerned (step 4). Only object motion is exported: a mesh that deforms (a rig, cloth, shape
-keys) keeps its first pose, so shots with people keep the number checks below and get a 270p Cycles preview of
+keys, wind in leaves and curtains) keeps its first pose, so shots with people keep the number checks below and get a 270p Cycles preview of
 those shots alone. Scanned plants are thinned to `--mesh-tris` (cards kept at random and grown, bark clustered);
 a single flat sheet (the input sketch or plan) keeps its picture at 2,048 px. Measured on the courtyard
 (2026-12-15): 2,750 objects, 32 M polygons of trees thinned to 513 k triangles, 720 frames sampled on the CPU in

@@ -14,6 +14,7 @@ are only read:
   --spec official            only furniture and loose things; everything fixed to the building stays as the plan has it
   --spec cove=off,art=off    single items (the names are in ITEMS); the same in plan.json: "spec": {"cove": false} or "spec": "official"
   --soft <dir>               sewn sofas and beds (tools/softkit.py) to use instead of the builder's own; default ~/.blueprint/soft; one in the temp folder is refused
+  --wind <m/s>               the curtains billow as at an open window (tools/wind.py; 1.5 is a light draught). Off by default
   --check-json <abs path>    write the staging findings as Blueprint issues
 
 The command exits 1 before rendering if CHECK staging finds anything, also with --list.
@@ -35,6 +36,7 @@ from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import lookkit  # noqa: E402
+import wind  # noqa: E402
 from stagekit import WARM, Kit  # noqa: E402
 
 CELL = 0.03
@@ -844,7 +846,7 @@ class Stage:
                     continue
                 a0, a1 = min(keep), max(keep)
                 top = (self.high if n == 0 and "band" in r else self.low) - 0.008
-                k.curtain(ax, a0, a1, c + s * 0.042, voile, top, 0.085, 0.024, "voile", seed)
+                hung = [k.curtain(ax, a0, a1, c + s * 0.042, voile, top, 0.085, 0.024, "voile", seed)]
                 wide = min(0.52, max(0.36, (a1 - a0) * 0.2))
                 for e, q in ((a0, 1), (a1, -1)):
                     seed += 1
@@ -854,8 +856,11 @@ class Stage:
                     b = (*z, *sorted((c + s * 0.06, c + s * 0.21))) if ax == "x" else (*sorted((c + s * 0.06, c + s * 0.21)), *z)
                     if any(over(rect_of(f), b) for f in self.plan["furniture"] if f["type"] not in ("rug", "pendant", "plant", "model")):
                         continue
-                    k.curtain(ax, e, e + q * wide, c + s * 0.135, linen, top, 0.13, 0.043, "drape", seed + 20)
+                    hung.append(k.curtain(ax, e, e + q * wide, c + s * 0.135, linen, top, 0.13, 0.043, "drape", seed + 20))
                 seed += 1
+                if self.G["OPTS"].get("wind"):
+                    room = self.P(*((0, s) if ax == "x" else (s, 0))) - self.P(0, 0)  # from the glass inward, in the scene's axes
+                    wind.cloth(hung, float(str(self.G["OPTS"]["wind"]).partition(",")[0]), (room.x, room.y))
                 self.note("curtains", r.name)
 
     # -------------------------------------------------------- sofas and beds sewn anew

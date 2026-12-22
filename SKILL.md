@@ -290,7 +290,7 @@ in a finished interior, licensed cars and furniture with credits, every scene's 
 | [`camera-from-clip.md`](references/camera-from-clip.md) | When solving a reference clip or transferring its measured camera to a house. |
 | [`previews-and-approval.md`](references/previews-and-approval.md) | Before approving a film or checking people, deformations and full-size sample frames. |
 | [`park.md`](references/park.md) | Before building a standalone park film from landscape drawings. |
-| [`tools.md`](references/tools.md) | When choosing a tool for a presale apartment-complex film. |
+| [`tools.md`](references/tools.md) | When choosing a tool for a presale apartment-complex film, or when leaves, grass or curtains should move in the wind (`tools/wind.py`, `--wind`). |
 | [`walking-route.md`](references/walking-route.md) | When choosing how to build a walking route scene or a single 3D map shot. |
 | [`pen-drawing.md`](references/pen-drawing.md) | When opening on a pen drawing and turning it into the render in place. |
 | [`render-rules.md`](references/render-rules.md) | Before a render, when choosing materials, glass, fonts or stage checks; a frame that still looks rendered: [`looks-rendered.md`](references/looks-rendered.md). |
