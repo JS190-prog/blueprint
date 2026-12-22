@@ -206,6 +206,7 @@ def sway(objs, mps, toward=0.0, hold=0.0):
                     src.matrix_world = Matrix()
                     src.hide_render = src.hide_viewport = False
                     src.name = f"wind {first.data.name} {k}"
+                    src.data = first.data.copy()  # a name of its own: webpreview.py tells meshes apart by it, and the plant's is now empty
                     _sources().objects.link(src)
                     src.modifiers.new("wind", "NODES").node_group = _bend(src.name, foot, height, scale, mps, angle, phase, stands)
                     _still(src)
@@ -368,6 +369,7 @@ def _selftest():
     assert all((a - b).length < 1e-6 for a, b in zip(again, _points(trees[3], 60)[0])), "a frame is not repeatable"
     seen = _points(house, 60)[1]
     shared = {seen[o.name] for o in trees}
+    assert all(q.data.name != tree.name for q in bpy.data.collections[SOURCES].objects), "webpreview would take the plants for empty"
     assert len(shared) <= SECTORS, f"{len(shared)} meshes for nine copies of one tree"
 
     bm = bmesh.new()
