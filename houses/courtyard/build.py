@@ -1046,6 +1046,12 @@ for i in range(70):
         continue
     place_variant(TREE("fir_tree_01") if i % 3 else TREE("pine_tree_01"), x, y, site_z(x, y) - 0.2, yaw=random.uniform(0, 360), height=random.uniform(9, 17), k=i)
 
+if OPTS.get("wind"):  # --wind <m/s>[,<deg>]: the maple, ferns, shrubs and grass move. The conifers stand: 50 million points
+    # bent every frame (8 s each, on a card the film nearly fills) for trees a light wind hardly stirs
+    import wind  # noqa: E402  (tools/ is on the path through bkit)
+
+    wind.sway([o for o, _ in K.PARTS if o.name.startswith(("tree_small_", "fern_", "shrub_", "grass_"))], *wind.option(OPTS["wind"]))
+
 # ---------------------------------------------------------------- sky: blue hour, overcast, brighter low over the valley
 world = bpy.data.worlds.new("sky")
 scene.world = world

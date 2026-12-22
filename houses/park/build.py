@@ -576,8 +576,7 @@ scene.render.fps = FPS
 if OPTS.get("wind"):
     import wind  # noqa: E402
 
-    mps, _, toward = str(OPTS["wind"]).partition(",")
-    wind.sway(list(standing), float(mps), float(toward or 0), hold=standing.get)
+    wind.sway(list(standing), *wind.option(OPTS["wind"]), hold=standing.get)
 
 # ---------------------------------------------------------------- facilities
 fac_py = os.path.join(HERE, "facilities.py")

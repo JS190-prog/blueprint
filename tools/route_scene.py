@@ -136,6 +136,8 @@ def args():
     ap.add_argument("--signs", help="job sign table (signs.json): real shop sign lettering, tagged shop_sign")
     ap.add_argument("--terrain", action="store_true",
                     help="ground heights from route.json's terrain file (route.py terrain); flat without it")
+    ap.add_argument("--wind", help="<m/s>[,<deg>]: the street trees move (tools/wind.py); deg is where it blows to, "
+                                   "counter-clockwise from east; still without it")
     ap.add_argument("--placeholder-gate", action="store_true", help="the old two pillars instead of the 문주")
     ap.add_argument("--no-street", action="store_true", help="no markings, lamps, poles, signals, cars or hoarding")
     ap.add_argument("--massing-only", action="store_true", help="plain blocks, no street fronts (tools/facade.py)")
@@ -1196,6 +1198,7 @@ class Scene:
                 t = source.copy()
                 t.location = (q[0], q[1], -min(zs) * scale)
                 t.scale = (scale, scale, scale)
+                t.rotation_mode = "XYZ"  # the library's models come in as quaternions, which ignore the line below
                 t.rotation_euler = (0, 0, (placed * 2.39996) % (2 * math.pi))
                 link(t, self.col["trees"])
                 trunk = [(q[0] + 0.25 * math.cos(a), q[1] + 0.25 * math.sin(a)) for a in
@@ -1216,6 +1219,7 @@ class Scene:
             t = src_obj.copy()
             t.location = (it["x"], it["y"], -min(bz) * sc_)
             t.scale = (sc_, sc_, sc_)
+            t.rotation_mode = "XYZ"  # the library's models come in as quaternions, which ignore the line below
             t.rotation_euler = (0, 0, (k * 2.39996) % (2 * math.pi))
             link(t, self.col["trees"])
             self.obstacles.append((f"observed tree {k}", [(it["x"] + 0.25 * math.cos(a), it["y"] + 0.25 * math.sin(a))
@@ -1892,6 +1896,9 @@ def build(route, o):
     if getattr(o, "ground", None) is not None or getattr(o, "terrain", False):
         sc.ground_h = getattr(o, "ground", None) or terrain.Ground.load(terrain_file(route, o))
         sc.drape()
+    if getattr(o, "wind", None):  # after the terrain: draping lifts the trees by their origin
+        import wind
+        sc.report["wind"] = wind.sway(sc.col["trees"].objects, *wind.option(o.wind))
     frames = frame_count(o, route)
     cam = {"walk": sc.walk_camera, "opener": sc.opener_camera, "metro": sc.metro_camera}[o.shot](frames)
     sc.scene.camera = cam

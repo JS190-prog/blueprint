@@ -136,6 +136,12 @@ def _bend(name, foot, height, scale, mps, local, phase, hold):
     return t
 
 
+def option(text):
+    """A builder's --wind <m/s>[,<deg>] as (mps, toward)."""
+    mps, _, toward = str(text).partition(",")
+    return float(mps), float(toward or 0)
+
+
 def _still(o):
     """Leaves move millimetres a frame: no deformation blur, which costs a second copy of every mesh on the card."""
     if hasattr(o, "cycles") and hasattr(o.cycles, "use_deform_motion"):
@@ -192,6 +198,12 @@ def sway(objs, mps, toward=0.0, hold=0.0):
         if height <= 0:
             continue
         scale = sum(o.matrix_world.to_scale().z for o in planted) / len(planted)
+        stood = {}  # a part stored on its side: its mesh once more, turned upright, standing at a plain offset
+        for q, m in parts if key[0] == "set" else ():
+            if abs(m.to_3x3().normalized()[2][2]) < 0.999:
+                me = q.data.copy()
+                me.transform(Matrix.Translation(-m.translation) @ m)
+                stood[q.name] = me, Matrix.Translation(m.translation)
         versions = {}
         for o in planted:
             ax = o.matrix_world.to_3x3() @ Vector((1, 0, 0))
@@ -225,9 +237,12 @@ def sway(objs, mps, toward=0.0, hold=0.0):
                         new.objects.link(c)
                     for q, m in parts:
                         # the bend is written in the set's axes; a part keeps its own, so its foot and heading are brought there
+                        if q.name in stood:
+                            c, (c.data, m) = twin[q.name], stood[q.name]
+                            c.parent = None
+                            c.matrix_world = shift.inverted() @ m
                         inv, sc = m.inverted(), m.to_scale()
                         turn = m.to_euler().z
-                        assert abs(m.to_3x3().normalized()[2][2]) > 0.999, f"{q.name} in {old.name} lies on its side: apply its rotation first"
                         twin[q.name].modifiers.new("wind", "NODES").node_group = _bend(
                             f"{new.name} {q.name}", inv @ Vector(foot), height / sc.z, scale * sc.z, mps, angle - turn, phase, stands)
                         _still(twin[q.name])
@@ -323,6 +338,7 @@ def _selftest():
         return o
 
     tree = mesh("tree", 5.0, 1.5)
+    assert option("4") == (4.0, 0.0) and option("3.5,30") == (3.5, 30.0)
     trees = [put(f"t{i}", tree, 10 * i, yaw=i * 1.1) for i in range(9)]
     staked = put("staked", tree, 200)
     house = put("house", mesh("house", 5.0, 1.5), 300)
@@ -335,11 +351,22 @@ def _selftest():
         e = put(f"s{i}", None, 400 + 10 * i, yaw=i * 2.0)
         e.instance_type, e.instance_collection = "COLLECTION", box
         sets.append(e)
-    everything = [*trees, staked, *sets]
+    # the same model stored on its side and stood up by its object, as some downloaded shrubs are
+    flat = bpy.data.objects.new("flat", mesh("flat", 2.5, 0.75))
+    flat.data.transform(Matrix.Rotation(-math.pi / 2, 4, "X"))
+    flat.rotation_euler, flat.scale = (math.pi / 2, 0, 0), (2, 2, 2)
+    rack = bpy.data.collections.new("lying")
+    sc.collection.objects.link(flat)
+    bpy.context.view_layer.update()
+    sc.collection.objects.unlink(flat)
+    rack.objects.link(flat)
+    lying = put("lying", None, 440, yaw=2.0)
+    lying.instance_type, lying.instance_collection = "COLLECTION", rack
+    everything = [*trees, staked, *sets, lying]
     rest = {o.name: _points(o, 1)[0] for o in [*everything, house]}
     assert sway(everything, 0) == {"plants": 0, "versions": 0}
     got = sway(everything, 5, toward=90, hold=lambda o: 0.5 if o is staked else 0.0)
-    assert got["plants"] == 13 and got["versions"] <= 2 * SECTORS + 1, got
+    assert got["plants"] == 14 and got["versions"] <= 2 * SECTORS + 2, got
 
     def travel(o, frame):
         p, _ = _points(o, frame)

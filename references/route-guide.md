@@ -186,7 +186,9 @@ clear, and the run fails when the route leaves it by more than 3 % of the frame 
   (corten) panel on the left pylon, a grey guard house with dark glass inside the portal on the right, two barrier
   arms; its name, gate number and building number come only from `signs.json` (see "Text in 3D"). Its way in is the checkpoint's observed `facing_deg` (compass), else the walk's last
   direction. Trees are the park library's zelkova LOD every 9 m beside the walk, never coded trees, and none beside
-  the village's narrow roads (`streetscape.VILLAGE`), which have none in the road view.
+  the village's narrow roads (`streetscape.VILLAGE`), which have none in the road view. `--wind 4,30` (m/s, and the
+  direction it blows to in degrees from east) moves them, since the walk passes within a metre or two of their leaves;
+  off by default, and give every stage of a render job the same value.
 - **Buildings: VWorld first, OSM where VWorld has none.** A VWorld footprint replaces every OSM one it overlaps
   (either centroid inside the other). Height: VWorld's `height` when it fits the floor count (2.4-6 m a floor), else
   floors x storey height by use (`route.STOREY_M`: houses and apartments 3.0 m; shops and offices 4.2 m ground +

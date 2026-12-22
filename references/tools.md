@@ -58,7 +58,9 @@ asset, the Blender ones run with `blender -b --factory-startup --python-exit-cod
 - `wind.py` (Blender): plants bend and flutter, curtains billow. `wind.sway(objects, mps, toward)` for planted meshes or
   collection instances (trees, shrubs, grass, flower clumps), `wind.cloth(sheets, mps, out)` for hung sheets. 3-4 m/s suits a
   presale garden; indoors 1.5-2 and only where a window can be open. Buildings, benches and clipped hedges are never passed
-  to it. Off unless asked for. It follows the scene's frame, so a loop that only moves the camera must call
+  to it. Off unless asked for; the park, the route guide (`route_scene.py`), the courtyard and the villa take `--wind`.
+  Every moving vertex is computed again each frame, so leave heavy trees that stand far off still: the courtyard's full
+  conifers (50 M points) made a frame's setup 8 s instead of 0.7. It follows the scene's frame, so a loop that only moves the camera must call
   `scene.frame_set()`, and it needs `scene.render.fps` set. On the Gwangju garden (262 plants, 33 bent models, 2026-12-22) a
   960x540 frame went from 1.9 to 2.7 s, and the towers' windows stayed within 0.1 px over five seconds. An image-to-video model (Wan
   2.2) on the same garden held the towers too, but only at 832x480, with the brightness drifting 11%; on a living room

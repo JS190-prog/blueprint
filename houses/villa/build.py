@@ -1202,6 +1202,12 @@ for k in range(60):
         continue
     place(random.choice(("island_tree_01", "island_tree_02", "island_tree_03")), x, y, z=height(x, y) - 0.2, yaw=random.uniform(0, 360), height=random.uniform(4.0, 7.5))
 print(f"scrub {n}")
+if OPTS.get("wind"):  # --wind <m/s>[,<deg>]: the plants round the house move; the far slopes' and the potted one indoors do not
+    import wind  # noqa: E402
+
+    wind.sway([o for o, _ in PARTS if o.name.startswith(("island_tree_", "shrub_", "fern_", "grass_"))
+               and math.dist(o["base"][:2], (0, -8)) < 45 and math.dist(o["base"][:2], (GX1 - 1.0, GY1 - 1.0)) > 0.1],
+              *wind.option(OPTS["wind"]))
 
 from mathutils import Euler
 _vcache = {}
