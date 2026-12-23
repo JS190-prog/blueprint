@@ -317,6 +317,8 @@ stack up. Around it:
   and hair (CC0), posed through their rig in code, and the CMU motion-capture golf swing (64_01, free for any use)
   retargeted and resampled from 120 to 24 fps, impact near the middle of the shot and the ball flying on the screen
   after it. A thin tint over a casual suit read as a grey bodysuit; check every standing figure's clothes on a still.
+  Where a shot shows one of them taller than about a third of the frame height, the MPFB figure only carries the
+  motion and a Humanoit figure replaces it before the 270p preview (the `humanoit-people` skill, seated people so far).
   Seated people get Mixamo sway layered on the code-solved pose, never a raw Mixamo clip (Gwangju follow-up test,
   2026-12-06, the person chose this). Raw retargeted clips (sitting talking, drinking, writing) know no table: one
   diner stared up and sideways, forearms went 2-3 cm into the table top, the writing student lay face-down on the desk

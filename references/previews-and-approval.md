@@ -70,6 +70,11 @@ to the person:
   jumps between frames;
 - then 960x540 stills (CPU is enough) of every frame range the numbers flag and of the hands at the moments they
   hold a cup, chopsticks or a spoon; look at them before the 270p film is cut.
+A person a shot shows taller than about a third of the frame height is a Humanoit figure by default (the
+`humanoit-people` skill; the person, 2026-12-23): at that size an MPFB face, hands and hair read as a mannequin, more
+so at 1080p. Run the number checks above on the MPFB rig first, because the replacement copies its motion, then
+replace the figure and look at the stills of hands, mouth and hair again before the 270p preview. People smaller than
+that in every shot stay MPFB.
 Fix by the cheapest check above (a pose or a timing: stills of that range, never a new whole preview).
 Before that long render, render about one second at 1080p from the busiest stretch (`film.py --from 21.5 --to 22`):
 it measures the frame time and shows what only full size and motion blur show. On the apartment (RTX 5050, 64

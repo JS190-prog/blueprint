@@ -38,9 +38,11 @@ catalog, or read it from `~/.agents/skills/<name>/SKILL.md`. If a companion is u
   or AI. Then follow [Photoreal, like a reference film](references/photoreal-film.md) and, for its camera, [A camera move from a clip](references/camera-from-clip.md).
 - `3d-construction-sequence`: For replayable assembly on the web, keep part IDs and the wire and solid geometry aligned
   through the timeline. Use Blueprint's staged parts as the input.
-- `humanoit-people`: When a film scene's MPFB people look like mannequins in close or 1080p shots, use it to replace them
-  with Humanoit figures (motion transfer, hands, strand hair) after the scene and its motion are final and before the
-  270p preview. Checked on seated people only.
+- `humanoit-people`: The default for people the camera gets near. Load it while planning any film in which a shot shows
+  a person taller than about a third of the frame height: the MPFB figures carry the motion, and Humanoit figures
+  replace them (motion transfer, hands, strand hair) after the scene and its motion are final and before the 270p
+  preview. People who stay smaller than that in every shot remain MPFB. Its export needs the person's own agreement to
+  the editor's terms, so the plan says so. Checked on seated people at half the frame height (2026-12-23).
 
 For Blender films, adapt the applicable ideas to the scene, camera or compositing. Use browser implementations for
 requested web deliverables and retain Blueprint's drawing checks, review steps and render workflow for films.
