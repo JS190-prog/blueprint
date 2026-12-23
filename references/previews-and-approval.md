@@ -74,7 +74,9 @@ A person a shot shows taller than about a third of the frame height is a Humanoi
 `humanoit-people` skill; the person, 2026-12-23): at that size an MPFB face, hands and hair read as a mannequin, more
 so at 1080p. Run the number checks above on the MPFB rig first, because the replacement copies its motion, then
 replace the figure and look at the stills of hands, mouth and hair again before the 270p preview. People smaller than
-that in every shot stay MPFB.
+that in every shot stay MPFB. The replacement is required whatever the number checks say (they find bad motion, not a
+mannequin face), and its procedure is not here: invoke the `humanoit-people` skill, or read
+`~/.agents/skills/humanoit-people/SKILL.md`, before the first still or preview of that person.
 Fix by the cheapest check above (a pose or a timing: stills of that range, never a new whole preview).
 Before that long render, render about one second at 1080p from the busiest stretch (`film.py --from 21.5 --to 22`):
 it measures the frame time and shows what only full size and motion blur show. On the apartment (RTX 5050, 64

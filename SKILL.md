@@ -43,6 +43,9 @@ catalog, or read it from `~/.agents/skills/<name>/SKILL.md`. If a companion is u
   replace them (motion transfer, hands, strand hair) after the scene and its motion are final and before the 270p
   preview. People who stay smaller than that in every shot remain MPFB. Its export needs the person's own agreement to
   the editor's terms, so the plan says so. Checked on seated people at half the frame height (2026-12-23).
+  In production this is a required step, not a judgment after the checks: before any still or preview of such a
+  person, invoke the `humanoit-people` skill (or read `~/.agents/skills/humanoit-people/SKILL.md`) and follow it. This
+  line is not the procedure.
 
 For Blender films, adapt the applicable ideas to the scene, camera or compositing. Use browser implementations for
 requested web deliverables and retain Blueprint's drawing checks, review steps and render workflow for films.
@@ -234,7 +237,8 @@ Look at a few finished frames next to the raw ones before using them.
    **A narrated film is approved three times, cheapest first: a plan film before anything is built, a browser preview
    of the built scenes, then 1080p** (between the last two, Cycles stills for the look and a 270p preview only of the
    shots the browser cannot show; a film without narration starts at the browser preview).
-   Check people by number and on stills before approving their previews. Use a resumable job for 1080p.
+   Check people by number and on stills before approving their previews. For a person taller than about a third of
+   the frame, load the `humanoit-people` skill and replace the figure before that preview. Use a resumable job for 1080p.
    Read [Previews and approval](references/previews-and-approval.md) for the rules and measured checks.
 
 ## Checks before a long render
