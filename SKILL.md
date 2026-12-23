@@ -42,8 +42,9 @@ catalog, or read it from `~/.agents/skills/<name>/SKILL.md`. If a companion is u
   a person taller than about a third of the frame height: the MPFB figures carry the motion, and Humanoit figures
   replace them (motion transfer, hands, strand hair) after the scene and its motion are final and before the 270p
   preview. People who stay smaller than that in every shot remain MPFB. Its export needs the person's own agreement to
-  the editor's terms, so the plan says so. Checked on people who sit, stand, and walk on flat ground (2026-12-23); stairs,
-  slopes, running, sitting down or getting up and carried objects are not, so test such a shot first.
+  the editor's terms, so the plan says so. Checked in test scenes on people who sit, stand, walk, take stairs and a
+  ramp, jog, sit down and get up, pick up, pass and carry things, and shake hands (2026-12-24); backpacks, a hand on a
+  railing or armrest, sprinting and hugs are not, so test such a shot first.
   In production this is a required step, not a judgment after the checks: before any still or preview of such a
   person, invoke the `humanoit-people` skill (or read `~/.agents/skills/humanoit-people/SKILL.md`) and follow it. This
   line is not the procedure.
