@@ -50,7 +50,11 @@ read together into one scene, not one stage per sheet.
    "two" | "triangle" | "tripod" | "none"}` (or `"stakes": false`) in `look.json` with the sheet as the reason;
    `--no-stakes` leaves them all out. The standards leave pole thickness and depth to the design documents, so
    those are set in `build.py` with a reason each. Guy wires, linked stakes for groves and buried anchors are not
-   built: say so when the drawing calls for them.
+   built: say so when the drawing calls for them. A tree in a grate or planter, where a tripod does not fit, takes a
+   triangle or square stake shaped to the grate (LHCS 3.1.9 note 1); the square one is not built either, so model it
+   by hand. A scene of the park years after planting shows none, since stakes come off once the trees root: render
+   it with `--no-stakes` and say so. A park built by a script of its own, outside `houses/park/`, follows the same
+   rules.
 5. **Stills.** `blender -b --factory-startup -P houses/park/build.py -- --site site.json --look look.json --assets
    manifest.json --shots top,hero,play --res 960x540 --samples 32`. `top` is an ortho camera at 18 px/m that matches
    a 1920x1080 plan drawing of the same window; change `film_pose`'s `FILM_A` and `top()` together if your drawing
