@@ -1,5 +1,9 @@
 # Previews and approval
 
+**Approval is what the person says after seeing the last preview.** A check that passes, by you or a child agent, is not
+approval, and an approval given before the picture changed no longer counts. The 1080p render waits for it (the person,
+2026-12-23).
+
 **Check frames, not code.** Contact sheets every second of the film at low resolution before the long render.
 **A narrated film is approved three times, cheapest first: a plan film before anything is built, a browser preview
 of the built scenes, then 1080p** (between the last two, Cycles stills for the look and a 270p preview only of the

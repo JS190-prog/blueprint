@@ -9,8 +9,8 @@ by eye on a finished still in December 2026, after the number checks had passed.
 
 ## 1. Before anything
 
-- **The GPU is free.** Run `nvidia-smi --query-gpu=utilization.gpu,memory.used --format=csv`. Render only when nothing
-  else holds the GPU: two jobs at once crashed this laptop.
+- **The GPU has room.** The rule for a second job on the card is in SKILL.md step 7; an unmeasured job waits for an idle
+  card.
 - **The sewn furniture is kept in the unit's own folder.** Give `<unit>/soft` to `softkit.py --out` and to `--soft`.
   Gwangju 84E's sewn pieces were first written to a session scratchpad that a three-day cleanup empties. Once that
   folder is gone, the builder's own boxy sofa and bed come back, with only a `not sewn` line in the log. `staging.py`

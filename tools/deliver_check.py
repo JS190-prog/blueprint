@@ -4,7 +4,8 @@ Usage: python tools/deliver_check.py FILE_OR_FOLDER ... --preset web|shorts|prev
        python tools/deliver_check.py --selftest
 
 Web is 1920x1080, shorts 1080x1920, preview any size. Video must be
-H.264, yuv420p, even sized and CFR. Audio must be AAC at 48 kHz. The
+H.264, yuv420p, even sized and CFR; a transfer tag other than bt709 is a
+warning. Audio must be AAC at 48 kHz. The
 default integrated loudness is -14.5 +/- 1 LUFS: finished films measured
 around this value with the -14 LUFS voice and music bed. True peak must be
 at most -1 dBTP. These limits can be overridden. Faststart is a warning.
@@ -82,6 +83,9 @@ def check(path, a):
     size = {'web': (1920, 1080), 'shorts': (1080, 1920)}.get(a.preset)
     if v.get('codec_name') != 'h264' or v.get('pix_fmt') != 'yuv420p' or w % 2 or h % 2 or (size and (w, h) != size):
         add('video', 'Video codec, pixel format or dimensions do not match preset', {'codec': v.get('codec_name'), 'pix_fmt': v.get('pix_fmt'), 'width': w, 'height': h})
+    if v.get('color_transfer') not in (None, 'unknown', 'bt709'):
+        # PNG frames carry an sRGB tag, and ffmpeg hands it on to the film unless the filter says otherwise (2026-12-26).
+        add('colour', 'Colour transfer tag is not bt709: end the filter with setparams=color_trc=bt709', {'transfer': v.get('color_transfer')}, 'warning')
     try:
         rate = Fraction(v['avg_frame_rate'])
         nominal = Fraction(v['r_frame_rate'])
@@ -156,6 +160,12 @@ def selftest(a):
             print(f'{name}: {"PASS" if passed else "FAIL"} {sorted(checks)}')
             if not passed:
                 return 1
+        tagged = root / 'srgb.mp4'
+        run([FF, '-v', 'error', '-y', '-i', str(root / 'good.mp4'), '-c', 'copy', '-bsf:v', 'h264_metadata=transfer_characteristics=13', str(tagged)])
+        if 'colour' not in {i['check'] for i in check(tagged, a)} or 'colour' in {i['check'] for i in check(root / 'good.mp4', a)}:
+            print('srgb: FAIL')
+            return 1
+        print('srgb: PASS')
     return 0
 
 

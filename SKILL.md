@@ -1,6 +1,6 @@
 ---
 name: blueprint
-description: Turn a floor plan (image, DWG/DXF or IFC), pen sketch, brochure or references into a photoreal Blender house, apartment, villa or presale complex. Build it part by part on its plan, render stills and make an assembly film or interior walk-through. Also make standalone 3D park and walking route films, reference-matched scenes and shader-only landscape flyovers. 한국어 요청도 이 스킬이다 — "스케치로 3D 집 만들어줘", "분양 평면도(이미지)로 3D 아파트", "참고 사진처럼 집 지어줘", "집이 조립되는 영상", "도면 위에 집이 지어지는 영상", "건축 조립 애니메이션", "평면도로 집 안 걸어 들어가는 영상", "3D 집 렌더와 내레이션 영상", "DWG·DXF 도면으로 조립 영상", "CAD 평면도로 집이 지어지는 영상", "IFC·BIM 모델로 공정 순서대로 지어지는 영상", "조경 도면으로 정원·공원 3D 영상", "분양·청약 단지 3D 영상(공사 과정부터 집 안까지)", "참고 영상처럼 실사급 3D 영상", "셰이더·코드로만 만든 풍경 항공 영상(GLSL·ModernGL, Blender 없이)". DWG/DXF 도면으로 실내 렌더 한 장만 만드는 일은 cad-interior-render가 맡는다.
+description: Turn a floor plan (image, DWG/DXF or IFC), pen sketch, brochure or references into a photoreal Blender house, apartment, villa or presale complex. Build it part by part on its plan, render stills and make an assembly film or interior walk-through. Also make standalone 3D park and walking route films, reference-matched scenes and shader-only landscape flyovers. 한국어 요청도 이 스킬이다 — "스케치로 3D 집 만들어줘", "분양 평면도(이미지)로 3D 아파트", "참고 사진처럼 집 지어줘", "집이 조립되는 영상", "도면 위에 집이 지어지는 영상", "건축 조립 애니메이션", "아파트 단면 3D 해설 영상(환기·배관·누수 원리)", "평면도로 집 안 걸어 들어가는 영상", "3D 집 렌더와 내레이션 영상", "DWG·DXF 도면으로 조립 영상", "CAD 평면도로 집이 지어지는 영상", "IFC·BIM 모델로 공정 순서대로 지어지는 영상", "조경 도면으로 정원·공원 3D 영상", "분양·청약 단지 3D 영상(공사 과정부터 집 안까지)", "참고 영상처럼 실사급 3D 영상", "셰이더·코드로만 만든 풍경 항공 영상(GLSL·ModernGL, Blender 없이)". DWG/DXF 도면으로 실내 렌더 한 장만 만드는 일은 cad-interior-render가 맡는다.
 ---
 
 # Blueprint
@@ -38,6 +38,8 @@ catalog, or read it from `~/.agents/skills/<name>/SKILL.md`. If a companion is u
   or AI. Then follow [Photoreal, like a reference film](references/photoreal-film.md) and, for its camera, [A camera move from a clip](references/camera-from-clip.md).
 - `3d-construction-sequence`: For replayable assembly on the web, keep part IDs and the wire and solid geometry aligned
   through the timeline. Use Blueprint's staged parts as the input.
+- `mcpworld-promo-video`: For a narrated explainer inside a cut-open building (ducts, drains, leaks, smells), read its
+  `references/cutaway-explainer.md` first: parts checked against site photographs, scene rules, fixing in batches, the final.
 - `humanoit-people`: The default for people the camera gets near. Load it while planning any film in which a shot shows
   a person taller than about a third of the frame height: the MPFB figures carry the motion, and Humanoit figures
   replace them (motion transfer, hands, strand hair) after the scene and its motion are final and before the 270p
@@ -218,11 +220,12 @@ Look at a few finished frames next to the raw ones before using them.
    while the next clip's render was running (2026-12-08). In a batch, `before` once at the start and `after` once after
    the last stage and the assembly. If the machine switches the profile by itself (a scheduled task), read its log
    before a long render: the switcher on this laptop had failed every minute for six days on a state file two of its
-   runs wrote at once, so a render sat at 21 W, 35 s a frame against 14 s, before anyone looked. One render at a time.
-   Start a long render only when `nvidia-smi --query-gpu=utilization.gpu,memory.used --format=csv` shows an idle card,
-   and start nothing else on the GPU (a preview of the same film, a second Blender, a TTS model) until it ends. A render
-   another session started beside a 40 s film took its frames from 7 s to 35 s and then blue-screened the laptop.
-   Renders resume, so waiting costs less than sharing. While the card is busy, a comparison still does not have to wait:
+   runs wrote at once, so a render sat at 21 W, 35 s a frame against 14 s, before anyone looked.
+   Two GPU jobs may run side by side when their memory fits (the person, 2026-12-24): what `nvidia-smi
+   --query-gpu=memory.used --format=csv` shows plus this job's measured peak stays under 6.9 GB of the 8, whatever the
+   use in percent. Measure the peak on one still of the heaviest scene; an unmeasured job waits for an idle card. Never
+   beside Photoshop, or beside a job that cannot resume. Sharing slows both, and a card that overflows blue-screens
+   the laptop. While the card is busy, a comparison still does not have to wait:
    the apartment's `build.py --cpu` renders on half the cores (960x540 at 128 samples in about 2 minutes). Stills for
    comparing two versions only; films and final stills stay on the GPU.
 8. **Score it on the film's clock.** `film.py` writes `timeline.json` with every landing, the wave, the lights and the
@@ -256,6 +259,7 @@ films and the findings format (`blueprint/issues@1`): [references/checks.md](ref
 - `staging.json` spec — fixed additions against the complex's official documents.
 - `buildorder.py` — no part lands before what holds it up; storeys, temporary works, crane reach.
 - `caption_check.py` — burned-in captions: rows, time on screen, reading speed, gaps, cuts, safe zones.
+- `joinframes.py` — numbered pictures, lettering and sound into the mp4, each on its own frame (use it instead of a hand-written list).
 - `deliver_check.py` — the finished MP4 against its platform: codec, size, constant rate, length, loudness, true peak.
 
 ## A landscape film from code alone
