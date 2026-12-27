@@ -39,6 +39,11 @@ a single flat sheet (the input sketch or plan) keeps its picture at 2,048 px. Me
 (2026-12-15): 2,750 objects, 32 M polygons of trees thinned to 513 k triangles, 720 frames sampled on the CPU in
 8 minutes (`--step 3`: 4.5), a 25 MB file, about 20 ms a frame on the RTX 5050. It opens by double-click; the
 person's browser needs WebGL 2 (as of 2026-12-15).
+A planted garden exports too: a geometry-nodes scatter is written once and drawn at every place (`--scatter-frame` a
+frame where the beds stand at full height), and a film with cuts names them in `--cuts`. Measured on a 2,100 m2 garden
+(2026-12-27): 19,588 plants and 31 trees, 200 s at `--step 4`, 95 s to export, 1.7 GB of memory, a 37 MB file, 17 ms a
+frame. Small flowers keep a few cards each there: colour the bed under them with the plant's mean colour, and judge
+planting density on Cycles stills.
 After the 270p preview, a fix is checked the cheapest way that shows it, never with a whole new preview:
 a sentence, a reading or a comma: speak the line again, `clock.py frames`, and cut the approved 270p frames of the
 scenes whose length changed to the new length (trim the end, or drop frames evenly) under the new voice, minutes;

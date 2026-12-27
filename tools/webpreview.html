@@ -59,6 +59,7 @@
   const scene = new THREE.Scene();
   scene.fog = new THREE.FogExp2(new THREE.Color(0, 0, 0), head.fog);
   scene.add(real.sky);
+  if (head.sky && head.sky !== 1) real.sky.material.fragmentShader = real.sky.material.fragmentShader.replace(/gl_FragColor = vec4\(c, 1\.0\);(?![\s\S]*gl_FragColor)/, `gl_FragColor = vec4(c * ${head.sky.toFixed(3)}, 1.0);`);
 
   // Radiometric scale: the scene's strongest sun becomes the kit's sun (22, the scale its sky is made for); every lamp,
   // glow and the sun itself are Blender's values times K, and the exposure divides K out again, so a surface comes out
@@ -90,6 +91,7 @@
     if (d.map != null && textures[d.map]) m.map = tex(d.map, true);
     if (d.roughMap != null && textures[d.roughMap]) m.roughnessMap = tex(d.roughMap);
     if (d.normalMap != null && textures[d.normalMap]) { m.normalMap = tex(d.normalMap); m.normalScale.setScalar(d.normalScale ?? 1); }
+    if (d.vertexColour) m.vertexColors = true;
     if (d.emissive) m.emissive.setRGB(...d.emissive.map((v) => v * K));
     if (d.sheet) Object.assign(m, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 });
     if (d.opacity) { m.transparent = true; m.opacity = d.opacity; m.depthWrite = false; m.side = THREE.DoubleSide; }
@@ -103,6 +105,7 @@
     geo.setAttribute('position', new THREE.BufferAttribute(view(g.pos, Float32Array), 3));
     geo.setAttribute('normal', new THREE.BufferAttribute(view(g.nrm, Int16Array), 3, true));
     geo.setAttribute('uv', new THREE.BufferAttribute(view(g.uv, Float32Array), 2));
+    if (g.col) geo.setAttribute('color', new THREE.BufferAttribute(view(g.col, Uint16Array), 3, true));
     geo.setIndex(new THREE.BufferAttribute(view(g.idx, g.wide ? Uint32Array : Uint16Array), 1));
     g.groups.forEach(([s, c], i) => geo.addGroup(s, c, i));
     geo.userData.mats = g.groups.map((x) => mats[x[2]]);
@@ -111,10 +114,12 @@
 
   // Samples and poses: (x, y, z, qx, qy, qz, qw, sx, sy, sz) per sample, interpolated between samples.
   const F = head.frames, fps = head.fps, duration = (F[F.length - 1] - F[0]) / fps;
+  const cuts = new Set(head.cuts || []);
   const at = (t) => {
     const f = F[0] + Math.max(0, Math.min(duration, t)) * fps;
     let lo = 0, hi = F.length - 1;
     while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (F[mid] <= f) lo = mid; else hi = mid; }
+    if (cuts.has(F[hi]) && f < F[hi]) return [lo, 0];  // a new shot starts at hi: hold the old one until then
     return [lo, F.length > 1 ? Math.max(0, Math.min(1, (f - F[lo]) / ((F[hi] - F[lo]) || 1))) : 0];
   };
   const pa = new THREE.Vector3(), pb = new THREE.Vector3(), qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), sa = new THREE.Vector3(), sb = new THREE.Vector3();
@@ -132,31 +137,35 @@
   for (const o of head.objects) {
     const geo = geos[o.mesh];
     if (!geo) continue;
-    if (o.pose && !o.vis) {
+    if (o.pose && !o.vis && !o.places) {
       mtx.compose(tp.fromArray(o.pose), tq.fromArray(o.pose, 3), ts.fromArray(o.pose, 7));
       nmx.getNormalMatrix(mtx);
-      const P = geo.attributes.position, N = geo.attributes.normal, U = geo.attributes.uv, I = geo.index.array;
+      const P = geo.attributes.position, N = geo.attributes.normal, U = geo.attributes.uv, V = geo.attributes.color, I = geo.index.array;
       geo.groups.forEach((g, gi) => {
         const m = geo.userData.mats[gi];
-        if (!buckets.has(m)) buckets.set(m, { p: [], n: [], u: [] });
+        if (!buckets.has(m)) buckets.set(m, { p: [], n: [], u: [], c: [] });
         const b = buckets.get(m);
         for (let k = g.start; k < g.start + g.count; k += 1) {
           const j = I[k];
           v.fromBufferAttribute(P, j).applyMatrix4(mtx); b.p.push(v.x, v.y, v.z); box.expandByPoint(v);
           v.fromBufferAttribute(N, j).applyMatrix3(nmx).normalize(); b.n.push(v.x, v.y, v.z);
           b.u.push(U.getX(j), U.getY(j));
+          if (m.vertexColors) V ? b.c.push(V.getX(j), V.getY(j), V.getZ(j)) : b.c.push(1, 1, 1);
         }
       });
       continue;
     }
-    const mesh = new THREE.Mesh(geo, geo.userData.mats);
+    const places = o.places && view(o.places, Float32Array);  // a scatter: one mesh drawn at every place about its object
+    const mesh = places ? new THREE.InstancedMesh(geo, geo.userData.mats, places.length / 16) : new THREE.Mesh(geo, geo.userData.mats);
+    if (places) mesh.instanceMatrix.array.set(places);
     mesh.matrixAutoUpdate = false;
     mesh.castShadow = mesh.receiveShadow = true;
     const track = o.track ? view(o.track, Float32Array) : Float32Array.from(o.pose);
     mesh.userData = { o, track, rows: track.length / 10 };
     poseAt(track, 10, mesh.userData.rows, mesh.userData.rows - 1, 0, tp, tq, ts);
-    if (!geo.boundingBox) geo.computeBoundingBox();
-    moverBox.union(geo.boundingBox.clone().applyMatrix4(mtx.compose(tp, tq, ts)));
+    const own = places ? mesh : geo;
+    if (!own.boundingBox) own.computeBoundingBox();
+    moverBox.union(own.boundingBox.clone().applyMatrix4(mtx.compose(tp, tq, ts)));
     movers.push(mesh);
     scene.add(mesh);
   }
@@ -165,11 +174,13 @@
     geo.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3));
     geo.setAttribute('normal', new THREE.Float32BufferAttribute(b.n, 3));
     geo.setAttribute('uv', new THREE.Float32BufferAttribute(b.u, 2));
+    if (b.c.length) geo.setAttribute('color', new THREE.Float32BufferAttribute(b.c, 3));
     const mesh = new THREE.Mesh(geo, m);
     mesh.castShadow = !m.transparent;
     mesh.receiveShadow = true;
     scene.add(mesh);
   }
+  for (const m of movers) if (m.material.every((x) => x.polygonOffset)) m.castShadow = false;  // a drawing held over the ground
   for (const m of movers) if (m.material.some?.((x) => x.transparent)) m.castShadow = false;
 
   // The sun's shadow box covers what is built (the moving parts), else the whole scene.
@@ -243,7 +254,8 @@
       if (l.isSpotLight) l.target.position.copy(l.position).add(fwd.set(0, 0, -1).applyQuaternion(tq));
     }
     setCamera(camera, t);
-    setCamera(before, t - 1 / fps);
+    const f = F[0] + t * fps;  // no blur across a cut: the frame before it belongs to another shot
+    setCamera(before, (head.cuts || []).some((c) => c > f - 1 && c <= f + 1e-6) ? t : t - 1 / fps);
     const stops = head.exposure[i] + (head.exposure[j] - head.exposure[i]) * u + +exposureIn.value;
     const fx = fxIn.checked;
     real.render(scene, camera, { exposure: 2 ** stops / K, ao: fx ? 0.8 : 0, aoRadius: 0.6, shutter: fx ? 0.5 : 0,
