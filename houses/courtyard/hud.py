@@ -100,7 +100,7 @@ def main():
         im.save(path)
     print(f"hud: {nf} frames, {total} parts")
     cmd = [FFMPEG, "-y", "-hide_banner", "-loglevel", "error", "-framerate", str(fps), "-i", os.path.join(a.frames, "f_%04d.png"),
-           "-framerate", str(fps), "-i", os.path.join(a.hud_dir, "h_%04d.png"), "-filter_complex", "[0][1]overlay=0:0:format=auto:shortest=1,format=yuv420p",
+           "-framerate", str(fps), "-i", os.path.join(a.hud_dir, "h_%04d.png"), "-filter_complex", "[0][1]overlay=0:0:format=auto:shortest=1,scale=out_color_matrix=bt709:out_range=tv,format=yuv420p,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709",
            "-c:v", "libx264", "-crf", a.crf, "-preset", "slow", "-movflags", "+faststart", a.out]
     subprocess.run(cmd, check=True)
     print("wrote", a.out)

@@ -155,12 +155,16 @@ def overlay(path, s, fnt):
     img.save(path)
 
 
+# RGB pictures go into the film with the HD matrix and say so; ffmpeg's default is bt601, which shifts blues and reds (2026-12-31)
+BT709 = "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709"
+
+
 def segment(img, ovl, wav, seconds, out):
     n = round(seconds * FPS)
     zoom = f"1+{DRIFT}*on/{max(n - 1, 1)}"
     vf = (f"[0:v]scale={SIZE[0] * 2}:{SIZE[1] * 2}:force_original_aspect_ratio=increase,crop={SIZE[0] * 2}:{SIZE[1] * 2},"
           f"zoompan=z='{zoom}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d={n}:s={SIZE[0]}x{SIZE[1]}:fps={FPS}[b];"
-          f"[b][1:v]overlay=0:0,format=yuv420p[v]")
+          f"[b][1:v]overlay=0:0:format=gbrp,{BT709}[v]")
     audio = ["-i", wav] if wav else ["-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo"]
     af = "[2:a]aresample=48000,aformat=channel_layouts=stereo,apad[a]"
     clock.run([clock.FF, "-v", "error", "-y", "-i", img, "-i", ovl, *audio, "-filter_complex", vf + ";" + af,

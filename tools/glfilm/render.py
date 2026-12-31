@@ -322,7 +322,8 @@ def open_video(path: Path, w: int, h: int, fps: float):
     path.parent.mkdir(parents=True, exist_ok=True)
     return subprocess.Popen([ffmpeg_bin(), "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24",
                              "-s", f"{w}x{h}", "-r", f"{fps}", "-i", "-", "-c:v", "libx264", "-preset", "medium",
-                             "-crf", "17", "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(path)],
+                             "-crf", "17", "-vf",  # the HD matrix, and say so: ffmpeg's default is bt601
+                             "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709", "-movflags", "+faststart", str(path)],
                             stdin=subprocess.PIPE)
 
 

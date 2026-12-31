@@ -45,6 +45,9 @@
   presale cut's (voice at -14 LUFS under `clock.py`); a house film narrated by `voice.py` (-17 LUFS) passes its own
   `--lufs`. The Seocho film (2026-12-18) was yuvj420p, which players read as full-range colour: encode with
   `-pix_fmt yuv420p`. A transfer tag other than bt709 is a warning: PNG frames pass their sRGB tag on to the film.
+  So is a missing bt709 matrix tag. ffmpeg turns RGB pictures into bt601 unless told otherwise, and an HD player reads bt709: a strong blue came back
+  8 levels off (2026-12-31, nine of our encoders). In any new encoder: `scale=out_color_matrix=bt709:out_range=tv,format=yuv420p,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709`.
+  `out_color_matrix` is for pictures; for an untagged video also give `in_color_matrix`, or it is converted twice.
 
 Every check here exits 0 when it passes, 1 when it found something and 2 on bad input, and the findings files
 (`--issues`, `--check-json`, `--camera-json`, `--format json`) share one shape, `blueprint/issues@1`

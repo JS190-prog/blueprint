@@ -4,8 +4,8 @@ Usage: python tools/deliver_check.py FILE_OR_FOLDER ... --preset web|shorts|prev
        python tools/deliver_check.py --selftest
 
 Web is 1920x1080, shorts 1080x1920, preview any size. Video must be
-H.264, yuv420p, even sized and CFR; a transfer tag other than bt709 is a
-warning. Audio must be AAC at 48 kHz. The
+H.264, yuv420p, even sized and CFR; a transfer tag other than bt709, or no
+bt709 matrix tag, is a warning. Audio must be AAC at 48 kHz. The
 default integrated loudness is -14.5 +/- 1 LUFS: finished films measured
 around this value with the -14 LUFS voice and music bed. True peak must be
 at most -1 dBTP. These limits can be overridden. Faststart is a warning.
@@ -86,6 +86,11 @@ def check(path, a):
     if v.get('color_transfer') not in (None, 'unknown', 'bt709'):
         # PNG frames carry an sRGB tag, and ffmpeg hands it on to the film unless the filter says otherwise (2026-12-26).
         add('colour', 'Colour transfer tag is not bt709: end the filter with setparams=color_trc=bt709', {'transfer': v.get('color_transfer')}, 'warning')
+    if v.get('color_space') != 'bt709':
+        # Untagged, a film of 720 lines or more is read as bt709, while ffmpeg turned its RGB pictures into bt601: blues and reds
+        # shift by up to 8 levels. A file tagged bt709 but converted with bt601 looks right here; only a picture can tell.
+        add('matrix', 'Colour matrix is not tagged bt709: make it from the pictures with scale=out_color_matrix=bt709:out_range=tv,'
+            'format=yuv420p,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709', {'matrix': v.get('color_space')}, 'warning')
     try:
         rate = Fraction(v['avg_frame_rate'])
         nominal = Fraction(v['r_frame_rate'])
@@ -166,6 +171,12 @@ def selftest(a):
             print('srgb: FAIL')
             return 1
         print('srgb: PASS')
+        right = root / 'bt709.mp4'
+        run([FF, '-v', 'error', '-y', '-i', str(root / 'good.mp4'), '-c', 'copy', '-bsf:v', 'h264_metadata=matrix_coefficients=1', str(right)])
+        if 'matrix' not in {i['check'] for i in check(root / 'good.mp4', a)} or 'matrix' in {i['check'] for i in check(right, a)}:
+            print('matrix: FAIL')
+            return 1
+        print('matrix: PASS')
     return 0
 
 

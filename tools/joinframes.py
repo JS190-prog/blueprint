@@ -38,7 +38,7 @@ def numbered(folder):
 
 def filters(step, fps, size, over):
     at = f"settb=1/{fps},setpts=N*{step},"
-    tail = "format=yuv420p,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709[x]"
+    tail = "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709[x]"
     fit = (f"scale={size[0]}:{size[1]}:flags=lanczos," if size else "") + f"fps={fps},"
     if not over:
         return f"[0:v]{at}{fit}format=gbrp,{tail}"
@@ -115,6 +115,15 @@ def selftest():
             pass
         else:
             raise AssertionError("a gap was not refused")
+        # the file says bt709, so read as bt709 a flat colour must come back (a missing matrix gave 28 99 181 for 35 102 177, 2026-12-31)
+        os.makedirs(f"{tmp}/c")
+        want = (35, 102, 177)
+        for i in range(3):
+            Image.new("RGB", (64, 64), want).save(f"{tmp}/c/f_{i}.png")
+        join(f"{tmp}/c", f"{tmp}/c.mp4")
+        got = subprocess.run([FF, "-v", "error", "-i", f"{tmp}/c.mp4", "-frames:v", "1", "-vf", "scale=in_color_matrix=bt709,format=rgb24",
+                              "-f", "rawvideo", "-"], capture_output=True, check=True).stdout[:3]
+        assert max(abs(x - y) for x, y in zip(got, want)) <= 3, f"colour {want} comes back as {tuple(got)}"
     print("joinframes selftest ok")
 
 

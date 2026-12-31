@@ -19,3 +19,8 @@
   from the file (`HERE.parents[1] / "out/..."`). Measured: 1,340 upright 1080x1920 frames at 2.0-4.7 s a frame on L40S
   (4 cores, 16 GiB), 21 minutes wall clock, about $4.32 with the dry run and a four-frame measure per stage (as of 2026-12-09), against
   6.6 hours estimated on the laptop. Offer it for any final render longer than an hour.
+- **EEVEE does not run on Modal** (2026-12-30). A film drawn with EEVEE (`BLENDER_EEVEE`, `--gpu-backend opengl`) needs EGL from the driver, and
+  Modal says "GPU capability \"graphics\" isn't supported on Starter or Team plans": Blender finds no display or falls to the CPU (llvmpipe). Check the
+  render engine before offering Modal; only Cycles goes there. `modal billing summary` shows how much of the monthly credit is left.
+- **EEVEE at 1920x1080 can overflow the shadow pool** that a 270p preview never fills: the log says "Shadow buffer full" and shadows drop out of the
+  picture. Set `eevee.shadow_pool_size = "512"`, render a dozen frames over the film first, and grep the log for the words.

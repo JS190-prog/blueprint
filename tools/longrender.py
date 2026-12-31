@@ -90,6 +90,8 @@ from uuid import uuid4
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FRAME_EVENT = "FINAL_FRAME "
+# RGB pictures go into the clip with the HD matrix and say so; ffmpeg's default is bt601, which shifts blues and reds (2026-12-31)
+BT709 = "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709"
 SLOW_FACTOR, WINDOW = 2.0, 20
 
 
@@ -479,7 +481,7 @@ class Render:
             partial = os.path.splitext(stage["clip"])[0] + ".partial.mp4"
             os.makedirs(os.path.dirname(stage["clip"]), exist_ok=True)
             self.checked(["ffmpeg", "-y", "-v", "error", "-framerate", str(job.fps), "-i", os.path.join(stage["frames"], stage["pattern"]),
-                          "-frames:v", str(count), "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", str(stage["crf"]), partial])
+                          "-frames:v", str(count), "-vf", BT709, "-c:v", "libx264", "-crf", str(stage["crf"]), partial])
             if not valid_video(partial, count, job.size, job.fps):
                 raise RuntimeError(f"Invalid encoded clip: {partial}")
             os.replace(partial, stage["clip"])
@@ -735,6 +737,9 @@ def selftest():
         st = read_json(os.path.join(tmp, "work", "status.json"))
         assert st["state"] == "done" and st["phase"] == "complete" and st["eta_seconds"] is None and st["stages"]["a"]["frames_done"] == 6 \
             and st["stages"]["b"]["frames_done"] == 5 and st["checks"]["frames"] == 6 and "deliver" not in st["checks"], st
+        tags = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v", "-show_entries", "stream=color_space,color_transfer", "-of", "csv=p=0",
+                               os.path.join(tmp, "out", "a", "a.mp4")], capture_output=True, text=True).stdout.strip()
+        assert tags == "bt709,bt709", tags
         log = open(os.path.join(tmp, "work", "render.log"), encoding="utf-8").read()
         assert "a: frame 6 saved" in log and "reused" not in log.replace("valid frames reused", "")
         # a second run renders nothing; a lost and a damaged frame are the only ones rendered again, and the final made
