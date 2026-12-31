@@ -19,6 +19,12 @@
   from the file (`HERE.parents[1] / "out/..."`). Measured: 1,340 upright 1080x1920 frames at 2.0-4.7 s a frame on L40S
   (4 cores, 16 GiB), 21 minutes wall clock, about $4.32 with the dry run and a four-frame measure per stage (as of 2026-12-09), against
   6.6 hours estimated on the laptop. Offer it for any final render longer than an hour.
+- **OptiX can be missing altogether** (2026-12-27, driver 620.70.10: no `libnvoptix.so` in L40S, A10, L4 or H100
+  containers; Cycles says "OptiX initialization failed with error code 7804" and finds no OPTIX device). Pick the
+  device with a loop over OPTIX then CUDA instead of asserting OPTIX. Measured on CUDA: a 36,000-instance garden at
+  1920x1080, 128 samples, motion blur, 6-8 s a frame on L40S; 519 frames on 8 containers took 9.4 minutes of wall
+  clock and $2.33. Short retimed clips: pack the animated scene into one file (`pack_all`, no path mirroring needed),
+  render fractional source frames with `frame_set(int, subframe=)` and scale the shutter by the speed-up.
 - **EEVEE does not run on Modal** (2026-12-30). A film drawn with EEVEE (`BLENDER_EEVEE`, `--gpu-backend opengl`) needs EGL from the driver, and
   Modal says "GPU capability \"graphics\" isn't supported on Starter or Team plans": Blender finds no display or falls to the CPU (llvmpipe). Check the
   render engine before offering Modal; only Cycles goes there. `modal billing summary` shows how much of the monthly credit is left.
