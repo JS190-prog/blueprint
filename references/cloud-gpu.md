@@ -28,5 +28,11 @@
 - **EEVEE does not run on Modal** (2026-12-30). A film drawn with EEVEE (`BLENDER_EEVEE`, `--gpu-backend opengl`) needs EGL from the driver, and
   Modal says "GPU capability \"graphics\" isn't supported on Starter or Team plans": Blender finds no display or falls to the CPU (llvmpipe). Check the
   render engine before offering Modal; only Cycles goes there. `modal billing summary` shows how much of the monthly credit is left.
+- **An EEVEE film can still go to Modal by switching the same scene to Cycles** (2027-01-02, 4,257 frames at 1920x1080): at 128 samples with GPU
+  OpenImageDenoise on L40S the look matched the approved EEVEE preview (same materials, AgX, sun and HDRI), 4.4 s a frame. 48 samples smeared fine floor
+  texture. Leave `use_persistent_data` OFF when objects are hidden and shown again through `hide_render`: with it on, materials whose objects came back
+  rendered pure black (slides, posts, roofs), which a frame count, an open-every-file check and a one-frame flash scan all passed. Faces that coincide
+  exactly (bars sliding through each other) are black in Cycles and only flicker in EEVEE: offset them by a centimetre. Check by comparing every sixth
+  frame with the preview for spots that are dark now and bright there, and look at the crops.
 - **EEVEE at 1920x1080 can overflow the shadow pool** that a 270p preview never fills: the log says "Shadow buffer full" and shadows drop out of the
   picture. Set `eevee.shadow_pool_size = "512"`, render a dozen frames over the film first, and grep the log for the words.
